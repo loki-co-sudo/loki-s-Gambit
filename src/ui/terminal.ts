@@ -1,5 +1,5 @@
 import { COMMANDS } from "../commands";
-import { MissionManager } from "../missions/missionManager";
+import { Mission, MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -9,6 +9,10 @@ const BANNER = [
   "type `help` for a list of commands, `missions` to see your objectives.",
   "",
 ];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export class Terminal {
   private readonly screenEl: HTMLElement;
@@ -200,7 +204,19 @@ export class Terminal {
 
   start(): void {
     for (const line of BANNER) this.print(line);
-    this.missions.announceAll((l) => this.print(l));
+    this.updatePromptLabel();
+    this.focus();
+  }
+
+  async deliverMissionBriefing(mission: Mission): Promise<void> {
+    this.print("");
+    this.print(`>>> incoming transmission: ${mission.mail.subject}`);
+    await sleep(200);
+    for (const line of mission.briefing) {
+      await sleep(180);
+      this.print(line);
+    }
+    this.print("");
     this.updatePromptLabel();
     this.focus();
   }

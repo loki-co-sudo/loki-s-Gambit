@@ -1,7 +1,16 @@
+export interface MissionMail {
+  from: string;
+  subject: string;
+  preview: string;
+  body: string[];
+}
+
 export interface Mission {
   id: string;
   title: string;
   briefing: string[];
+  mail: MissionMail;
+  accepted: boolean;
   completed: boolean;
 }
 
@@ -16,6 +25,23 @@ export class MissionManager {
         "/var/log/auth.log を解析し、不正アクセス元のIPを特定せよ。",
         "IPを特定したら `submit <IP>` で報告せよ。",
       ],
+      mail: {
+        from: "root@corp-sec.local",
+        subject: "至急: 不正アクセスの調査依頼",
+        preview: "サーバーに何者かが侵入した形跡がある。至急調査してほしい。",
+        body: [
+          "お疲れ様です。",
+          "",
+          "昨夜、監視対象のWebサーバーで不審なログイン試行が複数記録されました。",
+          "何者かが認証を突破し、内部に侵入した可能性があります。",
+          "",
+          "端末に接続し、/var/log/auth.log を解析して侵入元のIPアドレスを",
+          "特定してください。特定でき次第 submit コマンドで報告をお願いします。",
+          "",
+          "- 社内セキュリティチーム",
+        ],
+      },
+      accepted: false,
       completed: false,
     },
     {
@@ -25,19 +51,33 @@ export class MissionManager {
         "target-server (10.0.2.15) に侵入し、root権限を奪取せよ。",
         "`sudo -l` で実行可能なコマンドを確認し、脆弱な設定を悪用せよ。",
       ],
+      mail: {
+        from: "handler@shadow-net.onion",
+        subject: "次の標的: target-server の掌握",
+        preview: "target-server (10.0.2.15) に侵入し、rootを取れ。",
+        body: [
+          "例の件、調査ご苦労だった。",
+          "",
+          "次はこちらの標的だ: target-server (10.0.2.15)。",
+          "nmap で下調べをし、必要ならパスワード辞書での突破も視野に入れろ。",
+          "",
+          "内部に入ったら sudo -l で権限設定を確認しろ。",
+          "詰めが甘い管理者なら、隙が残っているはずだ。",
+          "",
+          "- 差出人不明",
+        ],
+      },
+      accepted: false,
       completed: false,
     },
   ];
 
   private readonly correctIp = "192.168.1.100";
 
-  announceAll(print: MissionPrintFn): void {
-    print("=== ミッション一覧 ===");
-    for (const mission of this.missions) {
-      print(`- ${mission.title}`);
-      for (const line of mission.briefing) print(`    ${line}`);
-    }
-    print("");
+  accept(missionId: string): Mission | undefined {
+    const mission = this.missions.find((m) => m.id === missionId);
+    if (mission) mission.accepted = true;
+    return mission;
   }
 
   submit(flag: string, print: MissionPrintFn): void {
