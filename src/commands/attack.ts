@@ -1,0 +1,183 @@
+import { findHostByIp } from "../fs/hosts";
+import { Command } from "../shell/context";
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseUserAtHost(spec: string): { user: string; host: string } | null {
+  const match = spec.match(/^([^@]+)@(.+)$/);
+  if (!match) return null;
+  return { user: match[1], host: match[2] };
+}
+
+export const ssh: Command = {
+  name: "ssh",
+  summary: "SSHでリモートホストへ接続する",
+  usage: "ssh <user>@<IP>",
+  async run(args, ctx) {
+    const spec = args.find((a) => a.includes("@"));
+    if (!spec) {
+      ctx.print("usage: ssh <user>@<IP>");
+      return;
+    }
+    const parsed = parseUserAtHost(spec);
+    if (!parsed) {
+      ctx.print("usage: ssh <user>@<IP>");
+      return;
+    }
+    const host = findHostByIp(parsed.host);
+    if (!host) {
+      ctx.print(`ssh: connect to host ${parsed.host} port 22: Connection refused`);
+      return;
+    }
+    if (parsed.user !== host.sshUser) {
+      ctx.print(`${parsed.user}@${parsed.host}: Permission denied (publickey,password).`);
+      return;
+    }
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const password = await ctx.requestLine(`${parsed.user}@${parsed.host}'s password: `, { mask: true });
+      if (password === host.sshPassword) {
+        ctx.print(`Welcome to ${host.hostname}`);
+        ctx.session.pushHost({
+          hostname: host.hostname,
+          user: host.sshUser,
+          isRoot: false,
+          vfs: host.buildFs(),
+        });
+        return;
+      }
+      ctx.print("Permission denied, please try again.");
+    }
+    ctx.print(`${parsed.user}@${parsed.host}: Permission denied (publickey,password).`);
+  },
+};
+
+export const exitCmd: Command = {
+  name: "exit",
+  summary: "リモートホストとの接続を閉じる",
+  run(_args, ctx) {
+    if (!ctx.session.popHost()) {
+      ctx.print("exit");
+    } else {
+      ctx.print("接続を終了しました。");
+    }
+  },
+};
+
+const PRIVESC_PATTERN = /^find\b.*-exec\s+\/bin\/(sh|bash)\b/;
+
+export const sudo: Command = {
+  name: "sudo",
+  summary: "他ユーザー(既定ではroot)としてコマンドを実行する",
+  usage: "sudo -l | sudo <command>",
+  async run(args, ctx) {
+    const { hostname, isRoot } = ctx.session.current;
+
+    if (args[0] === "-l") {
+      if (hostname === "target-server") {
+        ctx.print("Matching Defaults entries for user on target-server:");
+        ctx.print("    env_reset, mail_badpass");
+        ctx.print("");
+        ctx.print("User user may run the following commands on target-server:");
+        ctx.print("    (root) NOPASSWD: /usr/bin/find");
+      } else {
+        ctx.print(`User ${ctx.session.current.user} may run the following commands on ${hostname}:`);
+        ctx.print("    (ALL : ALL) ALL");
+      }
+      return;
+    }
+
+    if (args.length === 0) {
+      ctx.print("usage: sudo -l | sudo <command>");
+      return;
+    }
+
+    if (isRoot) {
+      ctx.print(args.join(" "));
+      return;
+    }
+
+    const commandLine = args.join(" ");
+
+    if (hostname === "target-server") {
+      if (PRIVESC_PATTERN.test(commandLine) || commandLine === "su") {
+        ctx.session.becomeRoot();
+        ctx.print("# ");
+        ctx.missions.completeRootEscalation(ctx.print.bind(ctx));
+        return;
+      }
+      if (commandLine.startsWith("find")) {
+        ctx.print(".");
+        return;
+      }
+      ctx.print(`Sorry, user user is not allowed to execute '${commandLine}' as root on ${hostname}.`);
+      return;
+    }
+
+    ctx.print(`[sudo] password for ${ctx.session.current.user}: `);
+    ctx.print(`(このマシンでは ${commandLine} をroot権限で実行しました)`);
+  },
+};
+
+export const su: Command = {
+  name: "su",
+  summary: "別ユーザーに切り替える",
+  usage: "su [user]",
+  async run(args, ctx) {
+    const target = args[0] ?? "root";
+    if (target !== "root") {
+      ctx.print(`su: user ${target} does not exist`);
+      return;
+    }
+    await ctx.requestLine("Password: ", { mask: true });
+    ctx.print("su: Authentication failure");
+  },
+};
+
+export const hydra: Command = {
+  name: "hydra",
+  summary: "パスワードリストを使ったブルートフォース攻撃を行う",
+  usage: "hydra -l <user> -P <wordlist> ssh://<IP>",
+  async run(args, ctx) {
+    const lIndex = args.indexOf("-l");
+    const pIndex = args.indexOf("-P");
+    const target = args.find((a) => a.includes("://"));
+    if (lIndex === -1 || pIndex === -1 || !target) {
+      ctx.print("usage: hydra -l <user> -P <wordlist> ssh://<IP>");
+      return;
+    }
+    const user = args[lIndex + 1];
+    const wordlistPath = args[pIndex + 1];
+    const [, ip] = target.split("://");
+
+    const wordlistResult = ctx.session.vfs.readFile(wordlistPath);
+    if (!wordlistResult.ok) {
+      ctx.print(`hydra: cannot open wordlist ${wordlistPath}`);
+      return;
+    }
+    const host = findHostByIp(ip);
+    const passwords = wordlistResult.content.split("\n").filter((p) => p.length > 0);
+
+    ctx.print(`Hydra starting at ${new Date().toISOString()}`);
+    ctx.print(`[DATA] attacking ssh://${ip}:22/`);
+
+    if (!host) {
+      await sleep(400);
+      ctx.print(`[ERROR] could not connect to ssh://${ip}:22`);
+      return;
+    }
+
+    for (const password of passwords) {
+      await sleep(150);
+      ctx.print(`[ATTEMPT] login: "${user}"   password: "${password}"`);
+      if (user === host.sshUser && password === host.sshPassword) {
+        ctx.print(`[22][ssh] host: ${ip}   login: ${user}   password: ${password}`);
+        ctx.print("1 of 1 target successfully completed, 1 valid password found");
+        return;
+      }
+    }
+    ctx.print("0 of 1 target completed, 0 valid passwords found");
+  },
+};

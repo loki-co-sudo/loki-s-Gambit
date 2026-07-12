@@ -1,0 +1,109 @@
+:root {
+  --app-height: 100vh;
+  --bg: #0a0e0a;
+  --fg: #33ff33;
+  --fg-dim: #1f9d1f;
+  --accent: #d0ffd0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  height: 100%;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
+  font-size: 14px;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: var(--app-height);
+  width: 100vw;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.screen {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+.screen .line {
+  min-height: 1.4em;
+}
+
+.input-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-top: 1px solid var(--fg-dim);
+  background: var(--bg);
+}
+
+.prompt {
+  white-space: pre;
+  color: var(--accent);
+  margin-right: 4px;
+}
+
+.cmd-input {
+  flex: 1 1 auto;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--fg);
+  font: inherit;
+  caret-color: var(--fg);
+  min-width: 0;
+}
+
+.shortcut-bar {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 8px;
+  background: #05070500;
+  border-top: 1px solid var(--fg-dim);
+  -webkit-overflow-scrolling: touch;
+}
+
+.shortcut-btn {
+  flex: 0 0 auto;
+  background: #0f1a0f;
+  color: var(--fg);
+  border: 1px solid var(--fg-dim);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.shortcut-btn:active {
+  background: var(--fg-dim);
+  color: var(--bg);
+}
+
+@media (min-width: 700px) {
+  body {
+    font-size: 16px;
+  }
+}

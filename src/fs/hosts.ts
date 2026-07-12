@@ -1,0 +1,34 @@
+import { VirtualFileSystem } from "./vfs";
+import { createTargetServerFileSystem } from "./targetServer";
+
+export interface HostPort {
+  port: number;
+  service: string;
+}
+
+export interface HostDef {
+  ip: string;
+  hostname: string;
+  ports: HostPort[];
+  sshUser: string;
+  sshPassword: string;
+  buildFs: () => VirtualFileSystem;
+}
+
+const HOSTS: HostDef[] = [
+  {
+    ip: "10.0.2.15",
+    hostname: "target-server",
+    ports: [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+    ],
+    sshUser: "user",
+    sshPassword: "Summer2024!",
+    buildFs: createTargetServerFileSystem,
+  },
+];
+
+export function findHostByIp(ip: string): HostDef | undefined {
+  return HOSTS.find((h) => h.ip === ip || h.hostname === ip);
+}

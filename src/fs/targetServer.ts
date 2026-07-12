@@ -1,0 +1,27 @@
+import { dir, file, VirtualFileSystem } from "./vfs";
+
+const HINT_TEXT = `一般ユーザー user としてログインに成功した。
+
+ミッション2: root権限を奪取せよ。
+  ヒント: このサーバーの sudo 設定には脆弱性がある。
+  まずは "sudo -l" を実行し、NOPASSWD で実行できるバイナリを確認せよ。
+  find のようなバイナリがNOPASSWDで許可されている場合、
+  そのバイナリの機能を悪用してシェルを奪取できることがある
+  (GTFOBins を思い出せ)。
+`;
+
+export function createTargetServerFileSystem(): VirtualFileSystem {
+  const root = dir("/", [
+    dir("home", [
+      dir("user", [file("hint.txt", HINT_TEXT)]),
+    ]),
+    dir("etc", [
+      file("passwd", "root:x:0:0:root:/root:/bin/bash\nuser:x:1000:1000:user:/home/user:/bin/bash\n"),
+      dir("sudoers.d", [file("90-find", "user ALL=(root) NOPASSWD: /usr/bin/find\n")]),
+    ]),
+    dir("var", [dir("log", [file("auth.log", "Jul 12 09:00:00 target-server sshd[500]: Accepted password for user from 198.51.100.20 port 22 ssh2\n")])]),
+    dir("root", []),
+  ]);
+
+  return new VirtualFileSystem(root);
+}
