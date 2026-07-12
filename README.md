@@ -50,6 +50,14 @@ public/       manifest.json, service-worker.js, アイコン
 
 `target-server` へのSSHパスワードは `hydra -l user -P /usr/share/wordlists/rockyou-mini.txt ssh://10.0.2.15` で発見できる（ローカルの `/usr/share/wordlists/rockyou-mini.txt` に含まれる）。
 
+## ビジュアルデザイン
+
+映画「マトリックス」を意識したサイバーパンク風の見た目。
+
+- `src/ui/matrixRain.ts`: Canvas上にカタカナ・英数字が流れ落ちる「デジタルレイン」を背景に常時描画(`prefers-reduced-motion` 設定時は無効化、タブが非表示の間は自動停止)
+- ターミナル文字にグリーングロー(`text-shadow`)を付与
+- CRT風のスキャンライン・画面端のビネット・微弱なフリッカーを `.crt-overlay` でオーバーレイ表示
+
 ## モバイル対応
 
 - 画面下部に入力欄とショートカットボタン（Tab補完 / Ctrl+C / ls / cd / cat / grep / nmap / ssh / sudo -l / submit / clear）を固定配置

@@ -1,6 +1,7 @@
 import { createInitialFileSystem } from "./fs/world";
 import { MissionManager } from "./missions/missionManager";
 import { SessionState } from "./shell/session";
+import { MatrixRain } from "./ui/matrixRain";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
 import "./style.css";
@@ -33,9 +34,18 @@ function buildLayout(root: HTMLElement): {
   };
 }
 
+function startMatrixRain(): void {
+  const canvas = document.getElementById("matrix-bg");
+  if (!(canvas instanceof HTMLCanvasElement)) return;
+  const rain = new MatrixRain(canvas);
+  rain.start();
+}
+
 function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
+
+  startMatrixRain();
 
   const { screen, prompt, input, shortcuts } = buildLayout(root);
 
