@@ -6,7 +6,13 @@
   --fg-bright: #c8ffd8;
   --accent: #7dffb0;
   --glow: 0 0 4px rgba(57, 255, 106, 0.8), 0 0 12px rgba(57, 255, 106, 0.35);
-  --panel: #060a06;
+
+  --mail-bg: #101414;
+  --mail-panel: #181d1d;
+  --mail-border: #2a3230;
+  --mail-text: #e8ecec;
+  --mail-text-dim: #8b9795;
+  --mail-link: #4fd88a;
 }
 
 * {
@@ -34,8 +40,25 @@ button {
   font-family: inherit;
 }
 
-#matrix-bg {
+.hidden {
+  display: none !important;
+}
+
+/* --- Title screen: this is the only place the Matrix rain / CRT effect plays --- */
+
+.title-view {
   position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  overflow: hidden;
+}
+
+#matrix-bg {
+  position: absolute;
   inset: 0;
   z-index: 0;
   width: 100vw;
@@ -44,9 +67,9 @@ button {
 }
 
 .crt-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 1;
   pointer-events: none;
   background: repeating-linear-gradient(
       to bottom,
@@ -79,6 +102,63 @@ button {
     animation: none;
   }
 }
+
+.title-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+}
+
+.title-heading {
+  margin: 0;
+  color: var(--fg-bright);
+  text-shadow: var(--glow);
+  font-size: clamp(28px, 8vw, 48px);
+  letter-spacing: 0.1em;
+}
+
+.title-tagline {
+  margin: 0;
+  color: var(--fg-dim);
+  letter-spacing: 0.15em;
+  font-size: 13px;
+}
+
+.start-button {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--fg);
+  border-radius: 4px;
+  padding: 10px 32px;
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  text-shadow: var(--glow);
+  box-shadow: 0 0 12px rgba(57, 255, 106, 0.4);
+  animation: pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(57, 255, 106, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(57, 255, 106, 0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-button {
+    animation: none;
+  }
+}
+
+/* --- Main app shell --- */
 
 #app {
   position: relative;
@@ -142,7 +222,7 @@ button {
   display: none;
 }
 
-/* --- Terminal: kept as an opaque, classic terminal (no rain bleed-through) --- */
+/* --- Terminal: a plain, classic terminal. No rain, no effects. --- */
 
 .terminal-view {
   background: var(--bg);
@@ -224,149 +304,205 @@ button {
   text-shadow: none;
 }
 
-/* --- Mail view: translucent panels so the matrix rain shows through around them --- */
+/* --- Mail: styled like an ordinary email app (opaque, sans-serif, no rain) --- */
 
 .mail-view {
   overflow-y: auto;
-  padding: 12px;
+  background: var(--mail-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: normal;
 }
 
-.mail-header {
-  color: var(--fg-bright);
-  text-shadow: var(--glow);
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  margin-bottom: 10px;
+.mail-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.mail-app-header {
+  flex: 0 0 auto;
+  padding: 14px 16px 10px;
+  color: var(--mail-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mail-toolbar {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--mail-border);
+}
+
+.mail-back {
+  background: transparent;
+  border: none;
+  color: var(--mail-link);
+  font-size: 14px;
+  padding: 4px 0;
 }
 
 .mail-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
-.mail-item {
+.mail-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 12px;
   text-align: left;
-  background: rgba(4, 12, 5, 0.72);
-  border: 1px solid var(--fg-dim);
-  border-radius: 6px;
-  padding: 10px 12px;
-  color: var(--fg);
-}
-
-.mail-item--unread {
-  border-color: var(--fg);
-  box-shadow: 0 0 10px rgba(57, 255, 106, 0.2);
-}
-
-.mail-item__dot {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
-  border-radius: 50%;
   background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--mail-border);
+  padding: 12px 16px;
+  color: var(--mail-text);
 }
 
-.mail-item--unread .mail-item__dot {
-  background: var(--fg-bright);
-  box-shadow: 0 0 6px rgba(200, 255, 216, 0.9);
+.mail-row:active {
+  background: rgba(255, 255, 255, 0.04);
 }
 
-.mail-item__main {
+.mail-avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fg-dim);
+  color: #041a0a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.mail-avatar--lg {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+
+.mail-row__main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.mail-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mail-row__sender {
+  color: var(--mail-text-dim);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-row--unread .mail-row__sender,
+.mail-row--unread .mail-row__subject {
+  color: var(--mail-text);
+  font-weight: 700;
+}
+
+.mail-row__time {
+  flex: 0 0 auto;
+  color: var(--mail-text-dim);
+  font-size: 12px;
+}
+
+.mail-row__subject {
+  color: var(--mail-text-dim);
+  font-size: 14px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-row__preview {
+  color: var(--mail-text-dim);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.mail-detail {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mail-detail__subject {
+  margin: 0;
+  color: var(--mail-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.mail-detail__sender-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mail-detail__sender-info {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.mail-item__subject {
-  color: var(--fg-bright);
-  text-shadow: var(--glow);
+.mail-detail__sender-name {
+  color: var(--mail-text);
   font-size: 14px;
+  font-weight: 600;
 }
 
-.mail-item__from {
-  color: var(--fg-dim);
+.mail-detail__sender-address {
+  color: var(--mail-text-dim);
   font-size: 12px;
-  margin-top: 2px;
 }
 
-.mail-item__preview {
-  color: var(--fg);
-  font-size: 12px;
-  margin-top: 4px;
-  opacity: 0.85;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mail-item__status {
+.mail-detail__time {
   flex: 0 0 auto;
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  border: 1px solid var(--fg-dim);
-  color: var(--fg-dim);
-  white-space: nowrap;
-}
-
-.mail-item__status--完了 {
-  color: var(--bg);
-  background: var(--fg);
-  border-color: var(--fg);
-}
-
-.mail-detail {
-  background: rgba(4, 12, 5, 0.78);
-  border: 1px solid var(--fg-dim);
-  border-radius: 6px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.mail-back {
-  align-self: flex-start;
-  background: transparent;
-  border: none;
-  color: var(--fg-dim);
-  font-size: 12px;
-  padding: 0;
-}
-
-.mail-detail__subject {
-  color: var(--fg-bright);
-  text-shadow: var(--glow);
-  font-size: 16px;
-}
-
-.mail-detail__from {
-  color: var(--fg-dim);
+  color: var(--mail-text-dim);
   font-size: 12px;
 }
 
 .mail-detail__body {
-  white-space: pre-wrap;
-  line-height: 1.6;
-  font-size: 13px;
+  color: var(--mail-text);
+  font-size: 15px;
+  line-height: 1.7;
 }
 
-.mail-action {
-  align-self: flex-start;
-  background: var(--fg);
-  color: var(--bg);
-  border: none;
-  border-radius: 4px;
-  padding: 8px 16px;
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  box-shadow: 0 0 10px rgba(57, 255, 106, 0.5);
+.mail-detail__body p {
+  margin: 0 0 12px;
+}
+
+.mail-detail__cta-line {
+  margin: 4px 0 0;
+}
+
+.mail-link {
+  color: var(--mail-link);
+  text-decoration: underline;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mail-link:active {
+  opacity: 0.7;
 }
 
 ::selection {

@@ -55,18 +55,30 @@ function buildLayout(root: HTMLElement): {
   };
 }
 
-function startMatrixRain(): void {
+function setupTitleScreen(onStart: () => void): void {
+  const titleView = document.getElementById("title-view");
   const canvas = document.getElementById("matrix-bg");
-  if (!(canvas instanceof HTMLCanvasElement)) return;
+  const startButton = document.getElementById("start-button");
+  if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton) return;
+
   const rain = new MatrixRain(canvas);
   rain.start();
+
+  startButton.addEventListener(
+    "click",
+    () => {
+      rain.stop();
+      rain.clear();
+      titleView.classList.add("hidden");
+      onStart();
+    },
+    { once: true },
+  );
 }
 
 function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
-
-  startMatrixRain();
 
   const { mailView, terminalView, screen, prompt, input, shortcuts, tabMail, tabTerminal } = buildLayout(root);
 
@@ -110,6 +122,10 @@ function main(): void {
 
   terminal.start();
   showView("mail");
+
+  setupTitleScreen(() => {
+    root.classList.remove("hidden");
+  });
 }
 
 main();

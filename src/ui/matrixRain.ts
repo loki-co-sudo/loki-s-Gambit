@@ -8,6 +8,7 @@ export class MatrixRain {
   private height = 0;
   private animationId: number | null = null;
   private lastFrameTime = 0;
+  private shouldRun = false;
 
   private readonly fontSize = 16;
   private readonly frameIntervalMs = 60;
@@ -22,8 +23,11 @@ export class MatrixRain {
     this.resize();
     window.addEventListener("resize", () => this.resize());
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) this.stop();
-      else this.start();
+      if (document.hidden) {
+        this.pauseAnimation();
+      } else if (this.shouldRun) {
+        this.resumeAnimation();
+      }
     });
   }
 
@@ -35,6 +39,21 @@ export class MatrixRain {
   }
 
   start(): void {
+    this.shouldRun = true;
+    this.resumeAnimation();
+  }
+
+  stop(): void {
+    this.shouldRun = false;
+    this.pauseAnimation();
+  }
+
+  clear(): void {
+    this.ctx.fillStyle = "#000000";
+    this.ctx.fillRect(0, 0, this.width, this.height);
+  }
+
+  private resumeAnimation(): void {
     if (this.reducedMotion || this.animationId != null) return;
     const loop = (time: number) => {
       this.animationId = requestAnimationFrame(loop);
@@ -45,7 +64,7 @@ export class MatrixRain {
     this.animationId = requestAnimationFrame(loop);
   }
 
-  stop(): void {
+  private pauseAnimation(): void {
     if (this.animationId != null) {
       cancelAnimationFrame(this.animationId);
       this.animationId = null;

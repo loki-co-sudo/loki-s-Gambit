@@ -1,88 +1,171 @@
 import { Mission, MissionManager } from "../missions/missionManager";
 
+function initialOf(name: string): string {
+  return name.trim().charAt(0).toUpperCase() || "?";
+}
+
 export class MailView {
   private selectedId: string | null = null;
 
   constructor(
     private readonly container: HTMLElement,
     private readonly missions: MissionManager,
-    private readonly onSelectMission: (missionId: string) => void,
+    private readonly onStartMission: (missionId: string) => void,
   ) {}
 
   render(): void {
+    this.container.replaceChildren();
     if (this.selectedId) {
-      this.renderDetail(this.selectedId);
+      this.container.appendChild(this.buildDetail(this.selectedId));
     } else {
-      this.renderList();
+      this.container.appendChild(this.buildList());
     }
   }
 
-  private statusLabel(mission: Mission): string {
-    if (mission.completed) return "完了";
-    if (mission.accepted) return "対応中";
-    return "未読";
+  private buildList(): HTMLElement {
+    const wrapper = document.createElement("div");
+    wrapper.className = "mail-app";
+
+    const header = document.createElement("div");
+    header.className = "mail-app-header";
+    const unreadCount = this.missions.missions.filter((m) => !m.accepted).length;
+    header.textContent = unreadCount > 0 ? `受信トレイ (${unreadCount})` : "受信トレイ";
+    wrapper.appendChild(header);
+
+    const list = document.createElement("div");
+    list.className = "mail-list";
+
+    for (const mission of this.missions.missions) {
+      list.appendChild(this.buildListItem(mission));
+    }
+
+    wrapper.appendChild(list);
+    return wrapper;
   }
 
-  private renderList(): void {
-    const items = this.missions.missions
-      .map((mission) => {
-        const status = this.statusLabel(mission);
-        const unreadClass = mission.accepted ? "" : "mail-item--unread";
-        return `
-          <button type="button" class="mail-item ${unreadClass}" data-id="${mission.id}">
-            <span class="mail-item__dot" aria-hidden="true"></span>
-            <span class="mail-item__main">
-              <span class="mail-item__subject">${mission.mail.subject}</span>
-              <span class="mail-item__from">${mission.mail.from}</span>
-              <span class="mail-item__preview">${mission.mail.preview}</span>
-            </span>
-            <span class="mail-item__status mail-item__status--${status}">${status}</span>
-          </button>
-        `;
-      })
-      .join("");
+  private buildListItem(mission: Mission): HTMLElement {
+    const unread = !mission.accepted;
 
-    this.container.innerHTML = `
-      <div class="mail-header">受信トレイ</div>
-      <div class="mail-list">${items}</div>
-    `;
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = `mail-row${unread ? " mail-row--unread" : ""}`;
 
-    this.container.querySelectorAll<HTMLButtonElement>(".mail-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this.selectedId = btn.dataset.id ?? null;
-        this.render();
-      });
+    const avatar = document.createElement("span");
+    avatar.className = "mail-avatar";
+    avatar.textContent = initialOf(mission.mail.fromName);
+    item.appendChild(avatar);
+
+    const main = document.createElement("span");
+    main.className = "mail-row__main";
+
+    const topLine = document.createElement("span");
+    topLine.className = "mail-row__top";
+    const sender = document.createElement("span");
+    sender.className = "mail-row__sender";
+    sender.textContent = mission.mail.fromName;
+    const time = document.createElement("span");
+    time.className = "mail-row__time";
+    time.textContent = mission.mail.timestamp;
+    topLine.append(sender, time);
+
+    const subject = document.createElement("span");
+    subject.className = "mail-row__subject";
+    subject.textContent = mission.mail.subject;
+
+    const preview = document.createElement("span");
+    preview.className = "mail-row__preview";
+    preview.textContent = mission.completed
+      ? `✓ 完了 — ${mission.mail.preview}`
+      : mission.accepted
+        ? `対応中 — ${mission.mail.preview}`
+        : mission.mail.preview;
+
+    main.append(topLine, subject, preview);
+    item.appendChild(main);
+
+    item.addEventListener("click", () => {
+      this.selectedId = mission.id;
+      this.render();
     });
+
+    return item;
   }
 
-  private renderDetail(missionId: string): void {
+  private buildDetail(missionId: string): HTMLElement {
     const mission = this.missions.missions.find((m) => m.id === missionId);
     if (!mission) {
       this.selectedId = null;
-      this.render();
-      return;
+      return this.buildList();
     }
 
-    const actionLabel = mission.accepted ? "端末を開く" : "ミッションを開始する";
+    const wrapper = document.createElement("div");
+    wrapper.className = "mail-app";
 
-    this.container.innerHTML = `
-      <div class="mail-detail">
-        <button type="button" class="mail-back">&lt; 受信トレイに戻る</button>
-        <div class="mail-detail__subject">${mission.mail.subject}</div>
-        <div class="mail-detail__from">From: ${mission.mail.from}</div>
-        <div class="mail-detail__body">${mission.mail.body.join("\n")}</div>
-        <button type="button" class="mail-action">${actionLabel}</button>
-      </div>
-    `;
-
-    this.container.querySelector(".mail-back")?.addEventListener("click", () => {
+    const toolbar = document.createElement("div");
+    toolbar.className = "mail-toolbar";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "mail-back";
+    back.textContent = "← 受信トレイ";
+    back.addEventListener("click", () => {
       this.selectedId = null;
       this.render();
     });
+    toolbar.appendChild(back);
+    wrapper.appendChild(toolbar);
 
-    this.container.querySelector(".mail-action")?.addEventListener("click", () => {
+    const detail = document.createElement("div");
+    detail.className = "mail-detail";
+
+    const subject = document.createElement("h1");
+    subject.className = "mail-detail__subject";
+    subject.textContent = mission.mail.subject;
+    detail.appendChild(subject);
+
+    const senderRow = document.createElement("div");
+    senderRow.className = "mail-detail__sender-row";
+    const avatar = document.createElement("span");
+    avatar.className = "mail-avatar mail-avatar--lg";
+    avatar.textContent = initialOf(mission.mail.fromName);
+    const senderInfo = document.createElement("span");
+    senderInfo.className = "mail-detail__sender-info";
+    const senderName = document.createElement("span");
+    senderName.className = "mail-detail__sender-name";
+    senderName.textContent = mission.mail.fromName;
+    const senderAddress = document.createElement("span");
+    senderAddress.className = "mail-detail__sender-address";
+    senderAddress.textContent = `<${mission.mail.from}>`;
+    senderInfo.append(senderName, senderAddress);
+    const time = document.createElement("span");
+    time.className = "mail-detail__time";
+    time.textContent = mission.mail.timestamp;
+    senderRow.append(avatar, senderInfo, time);
+    detail.appendChild(senderRow);
+
+    const body = document.createElement("div");
+    body.className = "mail-detail__body";
+    for (const paragraph of mission.mail.body) {
+      const p = document.createElement("p");
+      p.textContent = paragraph.length > 0 ? paragraph : " ";
+      body.appendChild(p);
+    }
+    detail.appendChild(body);
+
+    const ctaParagraph = document.createElement("p");
+    ctaParagraph.className = "mail-detail__cta-line";
+    const link = document.createElement("a");
+    link.href = "#";
+    link.className = "mail-link";
+    link.textContent = mission.accepted ? "▶ ミッションを再開する" : "▶ ミッション開始";
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
       this.selectedId = null;
-      this.onSelectMission(mission.id);
+      this.onStartMission(mission.id);
     });
+    ctaParagraph.appendChild(link);
+    detail.appendChild(ctaParagraph);
+
+    wrapper.appendChild(detail);
+    return wrapper;
   }
 }

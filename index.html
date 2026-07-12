@@ -10,9 +10,16 @@
     <title>Loki's Gambit</title>
   </head>
   <body>
-    <canvas id="matrix-bg"></canvas>
-    <div class="crt-overlay"></div>
-    <div id="app"></div>
+    <div id="title-view" class="title-view">
+      <canvas id="matrix-bg"></canvas>
+      <div class="crt-overlay"></div>
+      <div class="title-content">
+        <h1 class="title-heading">LOKI'S GAMBIT</h1>
+        <p class="title-tagline">HACK. DEFEND. INVESTIGATE.</p>
+        <button type="button" id="start-button" class="start-button">ENTER</button>
+      </div>
+    </div>
+    <div id="app" class="hidden"></div>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

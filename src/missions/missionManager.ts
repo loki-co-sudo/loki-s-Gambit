@@ -1,7 +1,9 @@
 export interface MissionMail {
+  fromName: string;
   from: string;
   subject: string;
   preview: string;
+  timestamp: string;
   body: string[];
 }
 
@@ -26,9 +28,11 @@ export class MissionManager {
         "IPを特定したら `submit <IP>` で報告せよ。",
       ],
       mail: {
+        fromName: "社内セキュリティチーム",
         from: "root@corp-sec.local",
         subject: "至急: 不正アクセスの調査依頼",
         preview: "サーバーに何者かが侵入した形跡がある。至急調査してほしい。",
+        timestamp: "07/12 08:41",
         body: [
           "お疲れ様です。",
           "",
@@ -52,9 +56,11 @@ export class MissionManager {
         "`sudo -l` で実行可能なコマンドを確認し、脆弱な設定を悪用せよ。",
       ],
       mail: {
+        fromName: "差出人不明",
         from: "handler@shadow-net.onion",
         subject: "次の標的: target-server の掌握",
         preview: "target-server (10.0.2.15) に侵入し、rootを取れ。",
+        timestamp: "07/12 23:07",
         body: [
           "例の件、調査ご苦労だった。",
           "",
