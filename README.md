@@ -9,6 +9,7 @@
 - TypeScript (Vite, ビルドツールとして採用)
 - ターミナルUIは自作（`xterm.js` は不使用）。仮想ファイルシステム・パスワード入力・ソフトキーボード対応など、ゲーム固有の挙動を細かく制御するため
 - PWA (Web App Manifest + Service Worker) 対応。ホーム画面への追加・オフライン起動が可能
+- ファビコン／アプリアイコンは北欧神話のロキをモチーフにした角付き兜のシルエットを、マトリックス風グリーン(`#39ff6a`)で表現（`public/favicon.svg` が元データ、`public/icons/` にPNG各サイズを配置）
 - テスト: Vitest
 
 ## セットアップ
@@ -30,7 +31,7 @@ src/
   commands/   各コマンドの実装 (ls, cat, nmap, ssh, sudo, hydra, ...)
   missions/   ミッション管理(進捗・フラグ判定・メール本文)
   ui/         メール画面(MailView)・ターミナルUI・マトリックス背景・ショートカットバー
-public/       manifest.json, service-worker.js, アイコン
+public/       manifest.json, service-worker.js, favicon.svg/ico, apple-touch-icon.png, icons/(PWAアイコン)
 ```
 
 ## ゲームシステム(タイトル → メール → ターミナル)

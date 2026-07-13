@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#040a06"/>
+
+  <!-- glow halo (flat rings, no gradients) -->
+  <circle cx="256" cy="258" r="176" fill="#0c3a1c" opacity="0.55"/>
+  <circle cx="256" cy="258" r="140" fill="#0f5226" opacity="0.55"/>
+  <circle cx="256" cy="258" r="104" fill="#136b2f" opacity="0.55"/>
+
+  <!-- foreground glyph, scaled in from center to respect maskable safe zone -->
+  <g transform="translate(256,256) scale(0.76) translate(-256,-256)">
+
+    <!-- horns (back, darker) -->
+    <g fill="#1c8f3a">
+      <path d="M248,304
+               C 190,290 108,244 68,144
+               C 56,104 60,76 88,58
+               C 76,100 82,140 108,178
+               C 148,236 200,270 258,290
+               Z"/>
+      <path d="M264,304
+               C 322,290 404,244 444,144
+               C 456,104 452,76 424,58
+               C 436,100 430,140 404,178
+               C 364,236 312,270 254,290
+               Z"/>
+    </g>
+
+    <!-- horns (front highlight, brighter, inset) -->
+    <g fill="#39ff6a">
+      <path d="M244,296
+               C 194,282 122,240 86,152
+               C 76,118 80,94 102,80
+               C 92,114 98,148 120,180
+               C 156,230 202,260 254,282
+               Z"/>
+      <path d="M268,296
+               C 318,282 390,240 426,152
+               C 436,118 432,94 410,80
+               C 420,114 414,148 392,180
+               C 356,230 310,260 258,282
+               Z"/>
+    </g>
+
+    <!-- horn tip highlight -->
+    <g fill="#c8ffd8">
+      <path d="M102,80 C 96,100 96,122 104,144 C 92,126 88,102 96,82 Z"/>
+      <path d="M410,80 C 416,100 416,122 408,144 C 420,126 424,102 416,82 Z"/>
+    </g>
+
+    <!-- helmet dome (back) -->
+    <path d="M182,320
+             C182,256 214,208 256,208
+             C298,208 330,256 330,320
+             L330,338
+             C330,356 308,368 256,368
+             C204,368 182,356 182,338
+             Z" fill="#1c8f3a"/>
+
+    <!-- helmet dome (front highlight) -->
+    <path d="M198,318
+             C198,264 222,224 256,224
+             C290,224 314,264 314,318
+             L314,332
+             C314,332 292,340 256,340
+             C220,340 198,332 198,332
+             Z" fill="#39ff6a"/>
+
+    <!-- brow band -->
+    <rect x="182" y="336" width="148" height="18" rx="6" fill="#040a06"/>
+    <rect x="182" y="336" width="148" height="6" rx="3" fill="#7dffb0"/>
+
+    <!-- eye slits -->
+    <g fill="#040a06">
+      <path d="M210,338 L244,338 L237,352 L210,352 Z"/>
+      <path d="M302,338 L268,338 L275,352 L302,352 Z"/>
+    </g>
+  </g>
+</svg>
