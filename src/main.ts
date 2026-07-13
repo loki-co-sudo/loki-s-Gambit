@@ -16,7 +16,7 @@ function setViewportHeightVar(): void {
 
 function buildLayout(root: HTMLElement): {
   mailView: HTMLElement;
-  terminalView: HTMLElement;
+  terminalOverlay: HTMLElement;
   screen: HTMLElement;
   prompt: HTMLElement;
   input: HTMLInputElement;
@@ -32,20 +32,34 @@ function buildLayout(root: HTMLElement): {
         <button type="button" class="tab-btn" data-tab="terminal">TERMINAL</button>
       </nav>
     </header>
-    <div id="mail-view" class="view mail-view"></div>
-    <div id="terminal-view" class="view terminal-view">
-      <div id="screen" class="screen"></div>
-      <div id="shortcuts" class="shortcut-bar"></div>
-      <div class="input-row">
-        <span id="prompt" class="prompt"></span>
-        <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-          autocorrect="off" spellcheck="false" inputmode="text" />
+    <div class="app-body">
+      <div id="mail-view" class="view mail-view"></div>
+      <div id="terminal-overlay" class="terminal-overlay hidden">
+        <div class="terminal-window">
+          <div class="terminal-titlebar">
+            <span class="terminal-dots">
+              <span class="terminal-dot terminal-dot--red"></span>
+              <span class="terminal-dot terminal-dot--yellow"></span>
+              <span class="terminal-dot terminal-dot--green"></span>
+            </span>
+            <span class="terminal-titlebar__title">loki@gambit:~</span>
+          </div>
+          <div class="terminal-body">
+            <div id="screen" class="screen"></div>
+            <div id="shortcuts" class="shortcut-bar"></div>
+            <div class="input-row">
+              <span id="prompt" class="prompt"></span>
+              <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
+                autocorrect="off" spellcheck="false" inputmode="text" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   `;
   return {
     mailView: root.querySelector("#mail-view") as HTMLElement,
-    terminalView: root.querySelector("#terminal-view") as HTMLElement,
+    terminalOverlay: root.querySelector("#terminal-overlay") as HTMLElement,
     screen: root.querySelector("#screen") as HTMLElement,
     prompt: root.querySelector("#prompt") as HTMLElement,
     input: root.querySelector("#cmd-input") as HTMLInputElement,
@@ -80,7 +94,7 @@ function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
 
-  const { mailView, terminalView, screen, prompt, input, shortcuts, tabMail, tabTerminal } = buildLayout(root);
+  const { mailView, terminalOverlay, screen, prompt, input, shortcuts, tabMail, tabTerminal } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
   const missions = new MissionManager();
@@ -88,16 +102,15 @@ function main(): void {
 
   renderShortcutBar(shortcuts, terminal);
 
-  terminalView.addEventListener("click", () => terminal.focus());
+  terminalOverlay.addEventListener("click", () => terminal.focus());
 
   function showView(view: ViewName): void {
-    mailView.classList.toggle("hidden", view !== "mail");
-    terminalView.classList.toggle("hidden", view !== "terminal");
+    // メール画面は常時マウントしたまま（PCのデスクトップのように背景表示を維持する）。
+    terminalOverlay.classList.toggle("hidden", view !== "terminal");
     tabMail.classList.toggle("active", view === "mail");
     tabTerminal.classList.toggle("active", view === "terminal");
-    if (view === "mail") {
-      mail.render();
-    } else {
+    mail.render();
+    if (view === "terminal") {
       terminal.focus();
     }
   }
