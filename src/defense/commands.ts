@@ -5,6 +5,7 @@ export type DefensePrintFn = (line?: string) => void;
 export interface DefenseCommandContext {
   engine: DefenseEngine;
   print: DefensePrintFn;
+  printError: DefensePrintFn;
 }
 
 /**
@@ -62,7 +63,7 @@ export const crontab: DefenseCommand = {
   parts: [{ label: "オプション", getChoices: () => ["-l"] }],
   run(args, ctx) {
     if (args[0] !== "-l") {
-      ctx.print("usage: crontab -l");
+      ctx.printError("usage: crontab -l");
       return;
     }
     const entries = ctx.engine.investigatePersistence();
@@ -88,19 +89,19 @@ export const kill: DefenseCommand = {
   run(args, ctx) {
     const pid = Number(args[0]);
     if (!Number.isFinite(pid)) {
-      ctx.print("usage: kill <PID>");
+      ctx.printError("usage: kill <PID>");
       return;
     }
     const result = ctx.engine.killProcess(pid);
     if (!result.ok) {
-      ctx.print(`kill: ${result.error}`);
+      ctx.printError(`kill: ${result.error}`);
       return;
     }
-    ctx.print(
-      result.malicious
-        ? `プロセス ${pid} を停止した。不審なプロセスを排除した。`
-        : `プロセス ${pid} を停止した... これは正規のプロセスだった。巻き添えでサービスが落ちた可能性がある。`,
-    );
+    if (result.malicious) {
+      ctx.print(`プロセス ${pid} を停止した。不審なプロセスを排除した。`);
+    } else {
+      ctx.printError(`プロセス ${pid} を停止した... これは正規のプロセスだった。巻き添えでサービスが落ちた可能性がある。`);
+    }
   },
 };
 
@@ -119,19 +120,19 @@ export const block: DefenseCommand = {
   run(args, ctx) {
     const ip = args[0];
     if (!ip) {
-      ctx.print("usage: block <IP>");
+      ctx.printError("usage: block <IP>");
       return;
     }
     const result = ctx.engine.blockConnection(ip);
     if (!result.ok) {
-      ctx.print(`block: ${result.error}`);
+      ctx.printError(`block: ${result.error}`);
       return;
     }
-    ctx.print(
-      result.malicious
-        ? `${ip} への通信を遮断した。C2通信を断ち切った。`
-        : `${ip} への通信を遮断した... これは正規の通信だった。`,
-    );
+    if (result.malicious) {
+      ctx.print(`${ip} への通信を遮断した。C2通信を断ち切った。`);
+    } else {
+      ctx.printError(`${ip} への通信を遮断した... これは正規の通信だった。`);
+    }
   },
 };
 
@@ -150,19 +151,19 @@ export const remove: DefenseCommand = {
   run(args, ctx) {
     const id = args[0];
     if (!id) {
-      ctx.print("usage: remove <ID>");
+      ctx.printError("usage: remove <ID>");
       return;
     }
     const result = ctx.engine.removePersistence(id);
     if (!result.ok) {
-      ctx.print(`remove: ${result.error}`);
+      ctx.printError(`remove: ${result.error}`);
       return;
     }
-    ctx.print(
-      result.malicious
-        ? `${id} を除去した。永続化の根を断った。`
-        : `${id} を除去した... これは正規の設定だった。`,
-    );
+    if (result.malicious) {
+      ctx.print(`${id} を除去した。永続化の根を断った。`);
+    } else {
+      ctx.printError(`${id} を除去した... これは正規の設定だった。`);
+    }
   },
 };
 
@@ -191,7 +192,7 @@ export function runDefenseLine(input: string, ctx: DefenseCommandContext): void 
   const [name, ...args] = tokens;
   const command = DEFENSE_COMMANDS.get(name);
   if (!command) {
-    ctx.print(`${name}: command not found`);
+    ctx.printError(`${name}: command not found`);
     return;
   }
   command.run(args, ctx);

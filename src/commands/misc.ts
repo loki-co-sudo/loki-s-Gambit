@@ -8,12 +8,21 @@ export const ps: Command = {
   name: "ps",
   summary: "実行中のプロセスを表示する",
   usage: "ps [aux]",
-  run(_args, ctx) {
-    ctx.print("  PID TTY          TIME CMD");
-    ctx.print("    1 ?        00:00:01 systemd");
-    ctx.print("  842 ?        00:00:00 sshd");
-    ctx.print(" 1337 pts/0    00:00:00 bash");
-    ctx.print(" 2001 pts/0    00:00:00 ps");
+  run(args, ctx) {
+    // 実際のpsと同様、-a/-e/aux等のオプションなしでは自分のシェル関連プロセスしか見えない。
+    const showAll = args.some((a) => /[ae]/.test(a.replace(/^-/, "")));
+    if (!showAll) {
+      ctx.print("    PID TTY          TIME CMD");
+      ctx.print("   1337 pts/0    00:00:00 bash");
+      ctx.print("   2001 pts/0    00:00:00 ps");
+      return;
+    }
+    ctx.print("USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND");
+    ctx.print("root         1  0.0  0.1  22960  9100 ?        Ss   00:00   0:01 /sbin/init");
+    ctx.print("root        84  0.0  0.0  19356  1200 ?        Ss   00:00   0:00 /usr/sbin/cron");
+    ctx.print("root       842  0.0  0.2  72300  6244 ?        Ss   00:00   0:00 /usr/sbin/sshd -D");
+    ctx.print(`${ctx.session.current.user.padEnd(10)}1337  0.0  0.1  21456  5312 pts/0    Ss   00:00   0:00 bash`);
+    ctx.print(`${ctx.session.current.user.padEnd(10)}2001  0.0  0.0  10056  3320 pts/0    R+   00:00   0:00 ps aux`);
   },
 };
 
@@ -22,10 +31,18 @@ export const netstat: Command = {
   summary: "ネットワーク接続状態を表示する",
   usage: "netstat -tulpn",
   run(_args, ctx) {
+    // 実際のnetstat同様、PID/Program名の列はroot権限がないと "-" になる。
+    const { isRoot } = ctx.session.current;
+    const sshProgram = isRoot ? "842/sshd" : "-";
+    const httpProgram = isRoot ? "910/nginx" : "-";
     ctx.print("Active Internet connections (only servers)");
-    ctx.print("Proto Local Address           Foreign Address         State       PID/Program name");
-    ctx.print("tcp   0.0.0.0:22              0.0.0.0:*               LISTEN      842/sshd");
-    ctx.print("tcp   0.0.0.0:80              0.0.0.0:*               LISTEN      910/nginx");
+    ctx.print("Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name");
+    ctx.print(`tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      ${sshProgram}`);
+    ctx.print(`tcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      ${httpProgram}`);
+    if (!isRoot) {
+      ctx.print("(Not all processes could be identified, non-owned process info will not be shown, you would");
+      ctx.print(" have to be root to see it all.)");
+    }
   },
 };
 
@@ -36,7 +53,7 @@ export const searchsploit: Command = {
   run(args, ctx) {
     const keyword = args.join(" ");
     if (!keyword) {
-      ctx.print("usage: searchsploit <keyword>");
+      ctx.printError("usage: searchsploit <keyword>");
       return;
     }
     ctx.print("------------------------------------------------------- ---------------------------------");
@@ -55,12 +72,12 @@ export const john: Command = {
   async run(args, ctx) {
     const target = args[args.length - 1];
     if (!target) {
-      ctx.print("usage: john <hashfile>");
+      ctx.printError("usage: john <hashfile>");
       return;
     }
     const result = ctx.session.vfs.readFile(target);
     if (!result.ok) {
-      ctx.print(result.error);
+      ctx.printError(result.error);
       return;
     }
     ctx.print("Using default input encoding: UTF-8");
@@ -90,7 +107,7 @@ export const sqlmap: Command = {
   async run(args, ctx) {
     const url = args.find((a) => !a.startsWith("-"));
     if (!url) {
-      ctx.print("usage: sqlmap -u <url>");
+      ctx.printError("usage: sqlmap -u <url>");
       return;
     }
     ctx.print(`[*] starting @ sqlmap against ${url}`);
@@ -135,7 +152,7 @@ export const nikto: Command = {
   async run(args, ctx) {
     const target = args.find((a) => !a.startsWith("-"));
     if (!target) {
-      ctx.print("usage: nikto -h <url>");
+      ctx.printError("usage: nikto -h <url>");
       return;
     }
     ctx.print(`- Nikto v2.5.0 scanning ${target}`);
@@ -152,7 +169,7 @@ export const gobuster: Command = {
   async run(args, ctx) {
     const url = args.find((a) => a.startsWith("http"));
     if (!url) {
-      ctx.print("usage: gobuster dir -u <url> -w <wordlist>");
+      ctx.printError("usage: gobuster dir -u <url> -w <wordlist>");
       return;
     }
     await sleep(300);

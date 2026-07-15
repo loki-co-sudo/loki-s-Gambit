@@ -14,10 +14,10 @@ export const submit: Command = {
   ],
   run(args, ctx) {
     if (args.length === 0) {
-      ctx.print("usage: submit <answer>");
+      ctx.printError("usage: submit <answer>");
       return;
     }
-    ctx.missions.submit(args[0], ctx.print.bind(ctx));
+    ctx.missions.submit(args[0], ctx.print.bind(ctx), ctx.printError.bind(ctx));
   },
 };
 

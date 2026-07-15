@@ -29,7 +29,7 @@ export const ls: Command = {
     const target = args.find((a) => !a.startsWith("-")) ?? ".";
     const result = ctx.session.vfs.list(target);
     if (!result.ok) {
-      ctx.print(result.error);
+      ctx.printError(result.error);
       return;
     }
     const names = result.entries
@@ -55,7 +55,7 @@ export const cd: Command = {
   run(args, ctx) {
     const target = args[0] ?? "/home/user";
     const result = ctx.session.vfs.changeDir(target);
-    if (!result.ok) ctx.print(result.error);
+    if (!result.ok) ctx.printError(result.error);
   },
 };
 
@@ -80,13 +80,13 @@ export const cat: Command = {
   ],
   run(args, ctx) {
     if (args.length === 0) {
-      ctx.print("cat: 引数が必要です");
+      ctx.printError("cat: 引数が必要です");
       return;
     }
     for (const path of args) {
       const result = ctx.session.vfs.readFile(path);
       if (!result.ok) {
-        ctx.print(result.error);
+        ctx.printError(result.error);
         continue;
       }
       for (const line of result.content.split("\n")) ctx.print(line);
@@ -131,13 +131,13 @@ export const grep: Command = {
   ],
   run(args, ctx) {
     if (args.length < 2) {
-      ctx.print("grep: usage: grep <keyword> <file>");
+      ctx.printError("grep: usage: grep <keyword> <file>");
       return;
     }
     const [keyword, path] = args;
     const result = ctx.session.vfs.readFile(path);
     if (!result.ok) {
-      ctx.print(result.error);
+      ctx.printError(result.error);
       return;
     }
     const matches = result.content.split("\n").filter((line) => line.includes(keyword));

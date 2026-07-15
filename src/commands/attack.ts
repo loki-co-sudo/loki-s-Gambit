@@ -1,5 +1,6 @@
 import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
 import { Command } from "../shell/context";
+import { localTimestamp } from "./network";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -25,21 +26,21 @@ export const ssh: Command = {
   async run(args, ctx) {
     const spec = args.find((a) => a.includes("@"));
     if (!spec) {
-      ctx.print("usage: ssh <user>@<IP>");
+      ctx.printError("usage: ssh <user>@<IP>");
       return;
     }
     const parsed = parseUserAtHost(spec);
     if (!parsed) {
-      ctx.print("usage: ssh <user>@<IP>");
+      ctx.printError("usage: ssh <user>@<IP>");
       return;
     }
     const host = findHostByIp(parsed.host);
     if (!host) {
-      ctx.print(`ssh: connect to host ${parsed.host} port 22: Connection refused`);
+      ctx.printError(`ssh: connect to host ${parsed.host} port 22: Connection refused`);
       return;
     }
     if (parsed.user !== host.sshUser) {
-      ctx.print(`${parsed.user}@${parsed.host}: Permission denied (publickey,password).`);
+      ctx.printError(`${parsed.user}@${parsed.host}: Permission denied (publickey,password).`);
       return;
     }
 
@@ -55,9 +56,9 @@ export const ssh: Command = {
         });
         return;
       }
-      ctx.print("Permission denied, please try again.");
+      ctx.printError("Permission denied, please try again.");
     }
-    ctx.print(`${parsed.user}@${parsed.host}: Permission denied (publickey,password).`);
+    ctx.printError(`${parsed.user}@${parsed.host}: Permission denied (publickey,password).`);
   },
 };
 
@@ -105,7 +106,7 @@ export const sudo: Command = {
     }
 
     if (args.length === 0) {
-      ctx.print("usage: sudo -l | sudo <command>");
+      ctx.printError("usage: sudo -l | sudo <command>");
       return;
     }
 
@@ -127,7 +128,7 @@ export const sudo: Command = {
         ctx.print(".");
         return;
       }
-      ctx.print(`Sorry, user user is not allowed to execute '${commandLine}' as root on ${hostname}.`);
+      ctx.printError(`Sorry, user user is not allowed to execute '${commandLine}' as root on ${hostname}.`);
       return;
     }
 
@@ -143,11 +144,11 @@ export const su: Command = {
   async run(args, ctx) {
     const target = args[0] ?? "root";
     if (target !== "root") {
-      ctx.print(`su: user ${target} does not exist`);
+      ctx.printError(`su: user ${target} does not exist`);
       return;
     }
     await ctx.requestLine("Password: ", { mask: true });
-    ctx.print("su: Authentication failure");
+    ctx.printError("su: Authentication failure");
   },
 };
 
@@ -169,7 +170,7 @@ export const hydra: Command = {
     const pIndex = args.indexOf("-P");
     const target = args.find((a) => a.includes("://"));
     if (lIndex === -1 || pIndex === -1 || !target) {
-      ctx.print("usage: hydra -l <user> -P <wordlist> ssh://<IP>");
+      ctx.printError("usage: hydra -l <user> -P <wordlist> ssh://<IP>");
       return;
     }
     const user = args[lIndex + 1];
@@ -178,18 +179,26 @@ export const hydra: Command = {
 
     const wordlistResult = ctx.session.vfs.readFile(wordlistPath);
     if (!wordlistResult.ok) {
-      ctx.print(`hydra: cannot open wordlist ${wordlistPath}`);
+      ctx.printError(`hydra: cannot open wordlist ${wordlistPath}`);
       return;
     }
     const host = findHostByIp(ip);
     const passwords = wordlistResult.content.split("\n").filter((p) => p.length > 0);
 
-    ctx.print(`Hydra starting at ${new Date().toISOString()}`);
+    ctx.print(
+      "Hydra v9.4 (c) 2022 by van Hauser/THC & David Maciejak - Please do not use in military or secret " +
+        "service organizations, or for illegal purposes.",
+    );
+    ctx.print("");
+    ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) starting at ${localTimestamp(new Date())}`);
+    ctx.print(
+      `[DATA] max 16 tasks per 1 server, overall 16 tasks, ${passwords.length} login tries (l:1/p:${passwords.length}), ~1 try per task`,
+    );
     ctx.print(`[DATA] attacking ssh://${ip}:22/`);
 
     if (!host) {
       await sleep(400);
-      ctx.print(`[ERROR] could not connect to ssh://${ip}:22`);
+      ctx.printError(`[ERROR] could not connect to ssh://${ip}:22`);
       return;
     }
 
@@ -199,9 +208,11 @@ export const hydra: Command = {
       if (user === host.sshUser && password === host.sshPassword) {
         ctx.print(`[22][ssh] host: ${ip}   login: ${user}   password: ${password}`);
         ctx.print("1 of 1 target successfully completed, 1 valid password found");
+        ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) finished at ${localTimestamp(new Date())}`);
         return;
       }
     }
     ctx.print("0 of 1 target completed, 0 valid passwords found");
+    ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) finished at ${localTimestamp(new Date())}`);
   },
 };

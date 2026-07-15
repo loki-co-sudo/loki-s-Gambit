@@ -9,7 +9,7 @@ export async function runLine(input: string, ctx: CommandContext): Promise<void>
   const [name, ...args] = tokens;
   const command = COMMANDS.get(name);
   if (!command) {
-    ctx.print(`${name}: command not found`);
+    ctx.printError(`${name}: command not found`);
     return;
   }
   await command.run(args, ctx);

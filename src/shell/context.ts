@@ -7,6 +7,8 @@ export interface RequestLineOptions {
 
 export interface TerminalIO {
   print(line?: string): void;
+  /** エラー・失敗を表す行を出力する。画面上は赤字で表示される。 */
+  printError(line: string): void;
   clear(): void;
   requestLine(promptText: string, opts?: RequestLineOptions): Promise<string>;
 }

@@ -18,7 +18,7 @@ export interface Mission {
   kind?: "attack" | "defense";
 }
 
-export type MissionPrintFn = (line?: string) => void;
+export type MissionPrintFn = (line: string) => void;
 
 export class MissionManager {
   readonly missions: Mission[] = [
@@ -119,7 +119,7 @@ export class MissionManager {
     return mission;
   }
 
-  submit(flag: string, print: MissionPrintFn): void {
+  submit(flag: string, print: MissionPrintFn, printError: MissionPrintFn): void {
     const mission = this.missions.find((m) => m.id === "log-analysis");
     if (!mission) return;
     if (mission.completed) {
@@ -130,7 +130,7 @@ export class MissionManager {
       mission.completed = true;
       print(`正解！ 不正アクセス元IP ${flag} を特定した。ミッション1クリア。`);
     } else {
-      print(`不正解: ${flag} は侵入経路のIPと一致しない。auth.log を再確認せよ。`);
+      printError(`不正解: ${flag} は侵入経路のIPと一致しない。auth.log を再確認せよ。`);
     }
   }
 

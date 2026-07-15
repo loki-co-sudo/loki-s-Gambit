@@ -64,6 +64,7 @@ export class Terminal {
       session: this.session,
       missions: this.missions,
       print: (line = "") => this.print(line),
+      printError: (line: string) => this.printError(line),
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
     };
@@ -134,6 +135,14 @@ export class Terminal {
   print(line = ""): void {
     const row = document.createElement("div");
     row.className = "line";
+    row.textContent = line;
+    this.screenEl.appendChild(row);
+    this.screenEl.scrollTop = this.screenEl.scrollHeight;
+  }
+
+  printError(line: string): void {
+    const row = document.createElement("div");
+    row.className = "line line--error";
     row.textContent = line;
     this.screenEl.appendChild(row);
     this.screenEl.scrollTop = this.screenEl.scrollHeight;

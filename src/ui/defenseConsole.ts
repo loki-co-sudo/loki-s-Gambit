@@ -57,7 +57,7 @@ export class DefenseConsole {
       onTick: () => this.renderStageBar(),
       onStageAdvance: () => {
         this.renderStageBar();
-        this.print("--- ロキの侵攻が一段階進行した ---");
+        this.printError("--- ロキの侵攻が一段階進行した ---");
       },
       onWin: () => this.finish(true),
       onLose: () => this.finish(false),
@@ -65,6 +65,7 @@ export class DefenseConsole {
     this.ctx = {
       engine: this.engine,
       print: (line = "") => this.print(line),
+      printError: (line = "") => this.printError(line),
     };
 
     this.print(`インシデント発生: ${this.engine.title}`);
@@ -88,6 +89,14 @@ export class DefenseConsole {
   private print(line = ""): void {
     const row = document.createElement("div");
     row.className = "line";
+    row.textContent = line;
+    this.el.screenEl.appendChild(row);
+    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+  }
+
+  private printError(line = ""): void {
+    const row = document.createElement("div");
+    row.className = "line line--error";
     row.textContent = line;
     this.el.screenEl.appendChild(row);
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
@@ -174,7 +183,11 @@ export class DefenseConsole {
 
   private finish(won: boolean): void {
     this.print("");
-    this.print(won ? ">>> 対応完了。侵入を排除した。" : ">>> 対応失敗。ロキに目標を奪われた。");
+    if (won) {
+      this.print(">>> 対応完了。侵入を排除した。");
+    } else {
+      this.printError(">>> 対応失敗。ロキに目標を奪われた。");
+    }
     this.el.resultOverlayEl.classList.remove("hidden");
     this.el.resultOverlayEl.replaceChildren(this.buildResultPanel(won));
   }

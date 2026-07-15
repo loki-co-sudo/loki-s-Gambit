@@ -5,6 +5,15 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+/** 実在のnmap/hydraが出す "YYYY-MM-DD HH:MM" 形式のローカル日時文字列。 */
+export function localTimestamp(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
 export const nmap: Command = {
   name: "nmap",
   summary: "指定したホストのポートスキャンを行う",
@@ -19,24 +28,32 @@ export const nmap: Command = {
   async run(args, ctx) {
     const ip = args.find((a) => !a.startsWith("-"));
     if (!ip) {
-      ctx.print("nmap: usage: nmap <IP>");
+      ctx.printError("nmap: usage: nmap <IP>");
       return;
     }
-    ctx.print(`Starting Nmap against ${ip}`);
+    const startedAt = Date.now();
+    ctx.print(`Starting Nmap 7.94SVN ( https://nmap.org ) at ${localTimestamp(new Date(startedAt))}`);
     await sleep(400);
     const host = findHostByIp(ip);
+    const elapsed = () => ((Date.now() - startedAt) / 1000).toFixed(2);
     if (!host) {
-      await sleep(300);
+      await sleep(600);
       ctx.print(`Nmap scan report for ${ip}`);
-      ctx.print("Host seems down (0 hosts up)");
+      ctx.print("Host seems down. If it is really up, but blocking our ping probes, try -Pn");
+      ctx.print(`Nmap done: 1 IP address (0 hosts up) scanned in ${elapsed()} seconds`);
       return;
     }
+    await sleep(200);
     ctx.print(`Nmap scan report for ${host.hostname} (${host.ip})`);
-    ctx.print("PORT     STATE  SERVICE");
+    ctx.print(`Host is up (0.00${Math.floor(Math.random() * 9) + 1}s latency).`);
+    ctx.print(`Not shown: ${1000 - host.ports.length} closed tcp ports (reset)`);
+    ctx.print("PORT     STATE SERVICE");
     for (const p of host.ports) {
       await sleep(250);
-      ctx.print(`${String(p.port).padEnd(9)}open   ${p.service}`);
+      ctx.print(`${`${p.port}/tcp`.padEnd(9)}open  ${p.service}`);
     }
+    ctx.print("");
+    ctx.print(`Nmap done: 1 IP address (1 host up) scanned in ${elapsed()} seconds`);
   },
 };
 
@@ -47,17 +64,31 @@ export const ping: Command = {
   async run(args, ctx) {
     const ip = args.find((a) => !a.startsWith("-"));
     if (!ip) {
-      ctx.print("ping: usage: ping <IP>");
+      ctx.printError("ping: usage: ping <IP>");
       return;
     }
     const host = findHostByIp(ip);
+    ctx.print(`PING ${ip} (${ip}) 56(84) bytes of data.`);
+    const times: number[] = [];
     for (let i = 0; i < 3; i++) {
-      await sleep(200);
+      await sleep(300);
       if (host) {
-        ctx.print(`64 bytes from ${ip}: icmp_seq=${i + 1} ttl=64 time=${(Math.random() * 2 + 0.2).toFixed(2)} ms`);
-      } else {
-        ctx.print(`Request timeout for icmp_seq ${i + 1}`);
+        const time = Math.random() * 0.15 + 0.03;
+        times.push(time);
+        ctx.print(`64 bytes from ${ip}: icmp_seq=${i + 1} ttl=64 time=${time.toFixed(3)} ms`);
       }
+      // 実際のLinux ping同様、応答がない場合は(デフォルトでは)何も出力せず次のプローブへ進む。
+    }
+    ctx.print("");
+    ctx.print(`--- ${ip} ping statistics ---`);
+    const received = times.length;
+    const loss = Math.round(((3 - received) / 3) * 100);
+    ctx.print(`3 packets transmitted, ${received} received, ${loss}% packet loss, time 902ms`);
+    if (received > 0) {
+      const min = Math.min(...times);
+      const max = Math.max(...times);
+      const avg = times.reduce((a, b) => a + b, 0) / times.length;
+      ctx.print(`rtt min/avg/max/mdev = ${min.toFixed(3)}/${avg.toFixed(3)}/${max.toFixed(3)}/0.010 ms`);
     }
   },
 };
@@ -69,8 +100,11 @@ export const ifconfig: Command = {
     ctx.print("eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500");
     ctx.print("        inet 10.0.2.15  netmask 255.255.255.0  broadcast 10.0.2.255");
     ctx.print("        ether 08:00:27:aa:bb:cc  txqueuelen 1000  (Ethernet)");
+    ctx.print("        RX packets 4821  bytes 3245102 (3.0 MiB)");
+    ctx.print("        TX packets 2984  bytes 512044 (500.0 KiB)");
     ctx.print("lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536");
     ctx.print("        inet 127.0.0.1  netmask 255.0.0.0");
+    ctx.print("        loop  txqueuelen 1000  (Local Loopback)");
   },
 };
 
@@ -79,9 +113,11 @@ export const ipCmd: Command = {
   summary: "ネットワーク設定を表示・操作する",
   usage: "ip addr",
   run(_args, ctx) {
-    ctx.print("1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536");
+    ctx.print("1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000");
+    ctx.print("    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00");
     ctx.print("    inet 127.0.0.1/8 scope host lo");
-    ctx.print("2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500");
+    ctx.print("2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP group default qlen 1000");
+    ctx.print("    link/ether 08:00:27:aa:bb:cc brd ff:ff:ff:ff:ff:ff");
     ctx.print("    inet 10.0.2.15/24 brd 10.0.2.255 scope global eth0");
   },
 };
@@ -93,12 +129,27 @@ export const dig: Command = {
   run(args, ctx) {
     const domain = args[0];
     if (!domain) {
-      ctx.print("dig: usage: dig <domain>");
+      ctx.printError("dig: usage: dig <domain>");
       return;
     }
-    ctx.print(`; <<>> DiG 9.18 <<>> ${domain}`);
+    const id = Math.floor(Math.random() * 60000) + 1000;
+    const queryTimeMs = Math.floor(Math.random() * 30) + 5;
+    ctx.print(`; <<>> DiG 9.18.24 <<>> ${domain}`);
+    ctx.print(";; global options: +cmd");
+    ctx.print(";; Got answer:");
+    ctx.print(`;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: ${id}`);
+    ctx.print(";; flags: qr rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1");
+    ctx.print("");
+    ctx.print(";; QUESTION SECTION:");
+    ctx.print(`;${domain}.${" ".repeat(Math.max(1, 24 - domain.length))}IN      A`);
+    ctx.print("");
     ctx.print(";; ANSWER SECTION:");
     ctx.print(`${domain}.        300     IN      A       10.0.2.15`);
+    ctx.print("");
+    ctx.print(`;; Query time: ${queryTimeMs} msec`);
+    ctx.print(";; SERVER: 127.0.0.53#53(127.0.0.53)");
+    ctx.print(`;; WHEN: ${new Date().toString()}`);
+    ctx.print(`;; MSG SIZE  rcvd: ${55 + domain.length}`);
   },
 };
 
@@ -109,12 +160,21 @@ export const whois: Command = {
   run(args, ctx) {
     const domain = args[0];
     if (!domain) {
-      ctx.print("whois: usage: whois <domain>");
+      ctx.printError("whois: usage: whois <domain>");
       return;
     }
     ctx.print(`Domain Name: ${domain.toUpperCase()}`);
-    ctx.print("Registrar: Fictional Registrar Inc.");
+    ctx.print("Registry Domain ID: 22334455667-FICT");
+    ctx.print("Registrar WHOIS Server: whois.fictional-registrar.example");
+    ctx.print("Registrar URL: https://fictional-registrar.example");
+    ctx.print("Updated Date: 2024-01-15T00:00:00Z");
     ctx.print("Creation Date: 2020-01-01T00:00:00Z");
+    ctx.print("Registry Expiry Date: 2027-01-01T00:00:00Z");
+    ctx.print("Registrar: Fictional Registrar Inc.");
+    ctx.print("Domain Status: clientTransferProhibited");
+    ctx.print(`Name Server: NS1.${domain.toUpperCase()}`);
+    ctx.print(`Name Server: NS2.${domain.toUpperCase()}`);
+    ctx.print("DNSSEC: unsigned");
   },
 };
 
@@ -125,7 +185,7 @@ export const curl: Command = {
   async run(args, ctx) {
     const url = args.find((a) => !a.startsWith("-"));
     if (!url) {
-      ctx.print("curl: usage: curl <url>");
+      ctx.printError("curl: usage: curl <url>");
       return;
     }
     await sleep(300);
@@ -140,12 +200,29 @@ export const wget: Command = {
   async run(args, ctx) {
     const url = args[0];
     if (!url) {
-      ctx.print("wget: usage: wget <url>");
+      ctx.printError("wget: usage: wget <url>");
       return;
     }
-    ctx.print(`--${new Date().toISOString()}--  ${url}`);
-    await sleep(300);
+    let host = url;
+    try {
+      host = new URL(url).hostname || url;
+    } catch {
+      /* URLとして解釈できない場合はそのまま表示する */
+    }
+    ctx.print(`--${new Date().toISOString().replace("T", " ").slice(0, 19)}--  ${url}`);
+    ctx.print(`Resolving ${host} (${host})... 10.0.2.15`);
+    await sleep(200);
+    ctx.print(`Connecting to ${host} (${host})|10.0.2.15|:80... connected.`);
+    await sleep(200);
     ctx.print("HTTP request sent, awaiting response... 200 OK");
+    ctx.print("Length: 612 [text/html]");
     ctx.print("Saving to: 'index.html'");
+    ctx.print("");
+    await sleep(200);
+    ctx.print("index.html          100%[===================>]     612  --.-KB/s    in 0s");
+    ctx.print("");
+    ctx.print(
+      `${new Date().toISOString().replace("T", " ").slice(0, 19)} (5.21 MB/s) - 'index.html' saved [612/612]`,
+    );
   },
 };

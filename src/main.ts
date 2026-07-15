@@ -18,6 +18,7 @@ function setViewportHeightVar(): void {
 function buildLayout(root: HTMLElement): {
   mailView: HTMLElement;
   terminalOverlay: HTMLElement;
+  terminalCloseBtn: HTMLButtonElement;
   windowStack: HTMLElement;
   screen: HTMLElement;
   prompt: HTMLElement;
@@ -57,12 +58,13 @@ function buildLayout(root: HTMLElement): {
         <div id="window-stack" class="window-stack">
           <div class="terminal-window">
             <div class="terminal-titlebar">
-              <span class="terminal-dots">
-                <span class="terminal-dot terminal-dot--red"></span>
-                <span class="terminal-dot terminal-dot--yellow"></span>
-                <span class="terminal-dot terminal-dot--green"></span>
+              <span class="terminal-titlebar__icon">&gt;_</span>
+              <span class="terminal-titlebar__title">loki@gambit: ~</span>
+              <span class="terminal-titlebar__controls">
+                <button type="button" class="terminal-ctrl-btn" aria-label="minimize">&#8722;</button>
+                <button type="button" class="terminal-ctrl-btn" aria-label="maximize">&#9633;</button>
+                <button type="button" id="terminal-close-btn" class="terminal-ctrl-btn terminal-ctrl-btn--close" aria-label="close">&#10005;</button>
               </span>
-              <span class="terminal-titlebar__title">loki@gambit:~</span>
             </div>
             <div class="terminal-body">
               <div id="screen" class="screen"></div>
@@ -130,6 +132,7 @@ function buildLayout(root: HTMLElement): {
   return {
     mailView: root.querySelector("#mail-view") as HTMLElement,
     terminalOverlay: root.querySelector("#terminal-overlay") as HTMLElement,
+    terminalCloseBtn: root.querySelector("#terminal-close-btn") as HTMLButtonElement,
     windowStack: root.querySelector("#window-stack") as HTMLElement,
     screen: root.querySelector("#screen") as HTMLElement,
     prompt: root.querySelector("#prompt") as HTMLElement,
@@ -185,6 +188,7 @@ function main(): void {
   const {
     mailView,
     terminalOverlay,
+    terminalCloseBtn,
     windowStack,
     screen,
     prompt,
@@ -262,6 +266,8 @@ function main(): void {
       terminal.focus();
     }
   });
+  // タイトルバーの閉じるボタン(×)でもMAILへ戻れるようにする(Linux風ウィンドウ操作)。
+  terminalCloseBtn.addEventListener("click", () => showView("mail"));
   defenseOverlay.addEventListener("click", () => defenseConsole.focus());
 
   const mail = new MailView(mailView, missions, (missionId) => {
