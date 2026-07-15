@@ -30,6 +30,7 @@ export interface DefenseCommand {
 export const ps: DefenseCommand = {
   name: "ps",
   summary: "実行中のプロセスを調査する",
+  usage: "ps",
   run(_args, ctx) {
     const procs = ctx.engine.investigateProcesses();
     ctx.print("PID    COMMAND");
@@ -43,6 +44,7 @@ export const ps: DefenseCommand = {
 export const ss: DefenseCommand = {
   name: "ss",
   summary: "外部への通信を調査する",
+  usage: "ss",
   run(_args, ctx) {
     const conns = ctx.engine.investigateConnections();
     ctx.print("REMOTE ADDRESS         STATE");

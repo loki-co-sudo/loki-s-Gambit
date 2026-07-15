@@ -8,6 +8,7 @@ export interface DefenseConsoleElements {
   stageLabelEl: HTMLElement;
   timerEl: HTMLElement;
   modeToggleEl: HTMLElement;
+  windowStackEl: HTMLElement;
   builderContainerEl: HTMLElement;
   inputRowEl: HTMLElement;
   inputEl: HTMLInputElement;
@@ -111,6 +112,7 @@ export class DefenseConsole {
     return [...DEFENSE_COMMANDS.values()].map((cmd) => ({
       name: cmd.name,
       summary: cmd.summary,
+      usage: cmd.usage,
       slots: (cmd.parts ?? []).map((slot) => ({
         label: slot.label,
         choices: slot.getChoices(ctx),
@@ -133,7 +135,7 @@ export class DefenseConsole {
       .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
     this.el.inputRowEl.classList.toggle("hidden", mode !== "typed");
-    this.el.builderContainerEl.classList.toggle("hidden", mode !== "parts");
+    this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
     if (mode === "parts") {
       this.builder.render();
     } else if (!opts?.silent) {

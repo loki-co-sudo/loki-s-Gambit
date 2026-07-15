@@ -18,6 +18,7 @@ function setViewportHeightVar(): void {
 function buildLayout(root: HTMLElement): {
   mailView: HTMLElement;
   terminalOverlay: HTMLElement;
+  windowStack: HTMLElement;
   screen: HTMLElement;
   prompt: HTMLElement;
   input: HTMLInputElement;
@@ -28,6 +29,7 @@ function buildLayout(root: HTMLElement): {
   tabMail: HTMLButtonElement;
   tabTerminal: HTMLButtonElement;
   defenseOverlay: HTMLElement;
+  defenseWindowStack: HTMLElement;
   defenseScreen: HTMLElement;
   defenseStageBar: HTMLElement;
   defenseStageLabel: HTMLElement;
@@ -50,29 +52,36 @@ function buildLayout(root: HTMLElement): {
     <div class="app-body">
       <div id="mail-view" class="view mail-view"></div>
       <div id="terminal-overlay" class="terminal-overlay hidden">
-        <div class="terminal-window">
-          <div class="terminal-titlebar">
-            <span class="terminal-dots">
-              <span class="terminal-dot terminal-dot--red"></span>
-              <span class="terminal-dot terminal-dot--yellow"></span>
-              <span class="terminal-dot terminal-dot--green"></span>
-            </span>
-            <span class="terminal-titlebar__title">loki@gambit:~</span>
-          </div>
-          <div class="terminal-body">
-            <div id="screen" class="screen"></div>
-            <div id="mode-toggle" class="mode-toggle">
-              <button type="button" class="mode-toggle__btn active" data-mode="typed">手打ち</button>
-              <button type="button" class="mode-toggle__btn" data-mode="parts">パーツ選択</button>
+        <div id="window-stack" class="window-stack">
+          <div class="terminal-window">
+            <div class="terminal-titlebar">
+              <span class="terminal-dots">
+                <span class="terminal-dot terminal-dot--red"></span>
+                <span class="terminal-dot terminal-dot--yellow"></span>
+                <span class="terminal-dot terminal-dot--green"></span>
+              </span>
+              <span class="terminal-titlebar__title">loki@gambit:~</span>
             </div>
-            <div id="command-builder" class="command-builder-container hidden"></div>
-            <div id="shortcuts" class="shortcut-bar"></div>
-            <div class="input-row" id="input-row">
-              <span id="prompt" class="prompt"></span>
-              <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-                autocorrect="off" spellcheck="false" inputmode="text" />
+            <div class="terminal-body">
+              <div id="screen" class="screen"></div>
+              <div id="shortcuts" class="shortcut-bar"></div>
+              <div class="input-row" id="input-row">
+                <span id="prompt" class="prompt"></span>
+                <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
+                  autocorrect="off" spellcheck="false" inputmode="text" />
+              </div>
             </div>
           </div>
+          <div class="builder-window">
+            <div class="builder-titlebar">
+              <span class="builder-titlebar__title">COMMAND BUILDER</span>
+            </div>
+            <div id="command-builder" class="command-builder-container"></div>
+          </div>
+        </div>
+        <div id="mode-toggle" class="mode-toggle">
+          <button type="button" class="mode-toggle__btn active" data-mode="typed">手打ち</button>
+          <button type="button" class="mode-toggle__btn" data-mode="parts">パーツ選択</button>
         </div>
       </div>
       <div id="defense-overlay" class="defense-overlay hidden">
@@ -84,17 +93,26 @@ function buildLayout(root: HTMLElement): {
             <span id="defense-timer" class="defense-timer"></span>
           </div>
         </div>
-        <div id="defense-screen" class="screen defense-screen"></div>
-        <div id="defense-result" class="defense-result-overlay hidden"></div>
+        <div id="defense-window-stack" class="window-stack window-stack--defense">
+          <div class="defense-main">
+            <div id="defense-screen" class="screen defense-screen"></div>
+            <div id="defense-result" class="defense-result-overlay hidden"></div>
+            <div class="input-row" id="defense-input-row">
+              <span id="defense-prompt" class="prompt"></span>
+              <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
+                autocorrect="off" spellcheck="false" inputmode="text" />
+            </div>
+          </div>
+          <div class="builder-window">
+            <div class="builder-titlebar">
+              <span class="builder-titlebar__title">COMMAND BUILDER</span>
+            </div>
+            <div id="defense-command-builder" class="command-builder-container"></div>
+          </div>
+        </div>
         <div id="defense-mode-toggle" class="mode-toggle">
           <button type="button" class="mode-toggle__btn active" data-mode="typed">手打ち</button>
           <button type="button" class="mode-toggle__btn" data-mode="parts">パーツ選択</button>
-        </div>
-        <div id="defense-command-builder" class="command-builder-container hidden"></div>
-        <div class="input-row" id="defense-input-row">
-          <span id="defense-prompt" class="prompt"></span>
-          <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-            autocorrect="off" spellcheck="false" inputmode="text" />
         </div>
       </div>
     </div>
@@ -102,6 +120,7 @@ function buildLayout(root: HTMLElement): {
   return {
     mailView: root.querySelector("#mail-view") as HTMLElement,
     terminalOverlay: root.querySelector("#terminal-overlay") as HTMLElement,
+    windowStack: root.querySelector("#window-stack") as HTMLElement,
     screen: root.querySelector("#screen") as HTMLElement,
     prompt: root.querySelector("#prompt") as HTMLElement,
     input: root.querySelector("#cmd-input") as HTMLInputElement,
@@ -112,6 +131,7 @@ function buildLayout(root: HTMLElement): {
     tabMail: root.querySelector('[data-tab="mail"]') as HTMLButtonElement,
     tabTerminal: root.querySelector('[data-tab="terminal"]') as HTMLButtonElement,
     defenseOverlay: root.querySelector("#defense-overlay") as HTMLElement,
+    defenseWindowStack: root.querySelector("#defense-window-stack") as HTMLElement,
     defenseScreen: root.querySelector("#defense-screen") as HTMLElement,
     defenseStageBar: root.querySelector("#defense-stage-bar") as HTMLElement,
     defenseStageLabel: root.querySelector("#defense-stage-label") as HTMLElement,
@@ -153,6 +173,7 @@ function main(): void {
   const {
     mailView,
     terminalOverlay,
+    windowStack,
     screen,
     prompt,
     input,
@@ -163,6 +184,7 @@ function main(): void {
     tabMail,
     tabTerminal,
     defenseOverlay,
+    defenseWindowStack,
     defenseScreen,
     defenseStageBar,
     defenseStageLabel,
@@ -179,6 +201,7 @@ function main(): void {
   const missions = new MissionManager();
   const terminal = new Terminal(screen, input, prompt, session, missions, {
     modeToggleEl: modeToggle,
+    windowStackEl: windowStack,
     builderContainerEl: commandBuilder,
     shortcutsEl: shortcuts,
     inputRowEl: inputRow,
@@ -190,6 +213,7 @@ function main(): void {
     stageLabelEl: defenseStageLabel,
     timerEl: defenseTimer,
     modeToggleEl: defenseModeToggle,
+    windowStackEl: defenseWindowStack,
     builderContainerEl: defenseCommandBuilder,
     inputRowEl: defenseInputRow,
     inputEl: defenseInput,
@@ -198,9 +222,6 @@ function main(): void {
   });
 
   renderShortcutBar(shortcuts, terminal);
-
-  terminalOverlay.addEventListener("click", () => terminal.focus());
-  defenseOverlay.addEventListener("click", () => defenseConsole.focus());
 
   function showView(view: ViewName): void {
     // メール画面は常時マウントしたまま（PCのデスクトップのように背景表示を維持する）。
@@ -215,6 +236,17 @@ function main(): void {
       defenseConsole.focus();
     }
   }
+
+  // ターミナルは背景のメール画面を暗くしない浮き窓として振る舞う。
+  // ウィンドウの外側(見えているメール画面部分)をタップするとMAILに切り替える。
+  terminalOverlay.addEventListener("click", (e) => {
+    if (e.target === terminalOverlay) {
+      showView("mail");
+    } else {
+      terminal.focus();
+    }
+  });
+  defenseOverlay.addEventListener("click", () => defenseConsole.focus());
 
   const mail = new MailView(mailView, missions, (missionId) => {
     const mission = missions.missions.find((m) => m.id === missionId);

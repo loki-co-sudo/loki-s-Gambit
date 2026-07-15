@@ -19,6 +19,7 @@ export type InputMode = "typed" | "parts";
 
 export interface TerminalUiExtras {
   modeToggleEl: HTMLElement;
+  windowStackEl: HTMLElement;
   builderContainerEl: HTMLElement;
   shortcutsEl: HTMLElement;
   inputRowEl: HTMLElement;
@@ -81,6 +82,7 @@ export class Terminal {
     return [...COMMANDS.values()].map((cmd) => ({
       name: cmd.name,
       summary: cmd.summary,
+      usage: cmd.usage,
       slots: (
         cmd.parts ?? [{ label: "引数(任意)", getChoices: () => [], allowFreeText: true, optional: true }]
       ).map((slot) => ({
@@ -108,7 +110,7 @@ export class Terminal {
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
     this.ui.shortcutsEl.classList.toggle("hidden", mode !== "typed");
     this.ui.inputRowEl.classList.toggle("hidden", mode !== "typed");
-    this.ui.builderContainerEl.classList.toggle("hidden", mode !== "parts");
+    this.ui.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
     if (mode === "parts") {
       this.builder.render();
     } else if (!opts?.silent) {

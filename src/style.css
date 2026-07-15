@@ -232,27 +232,40 @@ button {
   display: none;
 }
 
-/* --- Terminal window: floats over the mail "desktop", dimming it behind. --- */
+/* --- Terminal window: an undimmed floating window over the mail "desktop". --- */
+/* メール画面は暗くしない(ぼかさない)。ウィンドウの外側にある地の部分は素のメール画面が */
+/* そのまま見えており、タップするとMAILへ切り替わる(実際のデスクトップOSのウィンドウ挙動に近い)。 */
 
 .terminal-overlay {
   position: absolute;
   inset: 0;
   z-index: 5;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 18px;
-  background: rgba(3, 8, 5, 0.6);
-  backdrop-filter: blur(1.5px);
+  gap: 10px;
+  padding: 14px;
+  background: transparent;
 }
 
 .terminal-overlay.hidden {
   display: none;
 }
 
-.terminal-window {
+/* ターミナル本体とコマンドビルダーの2枚を縦に並べるコンテナ。 */
+/* 手打ちモードではターミナルのみ、パーツ選択モードでは画面を上下に分割して両方を表示する。 */
+.window-stack {
+  flex: 1 1 auto;
+  min-height: 0;
   width: min(100%, 760px);
-  height: min(100%, 580px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.terminal-window {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -263,6 +276,51 @@ button {
     0 0 0 1px rgba(57, 255, 106, 0.08),
     0 0 30px rgba(57, 255, 106, 0.15);
   overflow: hidden;
+}
+
+/* コマンドビルダー(パーツ選択)専用の別ウィンドウ。ターミナルの中身には含めず、 */
+/* 完全に独立したウィンドウとして下段に表示することで、ターミナル自体は普通の */
+/* 端末の見た目(画面+入力行のみ)を保つ。 */
+.builder-window {
+  display: none;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+  border: 1px solid var(--fg-dim);
+  border-radius: 10px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(57, 255, 106, 0.08),
+    0 0 30px rgba(57, 255, 106, 0.15);
+  overflow: hidden;
+}
+
+.window-stack--split .terminal-window {
+  flex: 1 1 50%;
+}
+
+.window-stack--split .defense-main {
+  flex: 1 1 50%;
+}
+
+.window-stack--split .builder-window {
+  display: flex;
+  flex: 1 1 50%;
+}
+
+.builder-titlebar {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  background: #0d1410;
+  border-bottom: 1px solid var(--fg-dim);
+  text-align: center;
+}
+
+.builder-titlebar__title {
+  color: var(--fg-dim);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  font-weight: bold;
 }
 
 .terminal-titlebar {
@@ -318,15 +376,8 @@ button {
 
 @media (max-width: 700px) {
   .terminal-overlay {
-    padding: 0;
-  }
-
-  .terminal-window {
-    width: 100%;
-    height: 100%;
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
+    padding: 12px;
+    gap: 8px;
   }
 }
 
@@ -373,21 +424,22 @@ button {
   min-width: 0;
 }
 
+/* 手打ち/パーツ選択の切り替え。ターミナルウィンドウの中には含めず、 */
+/* window-stackの下に置く独立した操作バー(ターミナル自体の見た目に手を加えない)。 */
 .mode-toggle {
   flex: 0 0 auto;
+  width: min(100%, 760px);
   display: flex;
   gap: 6px;
-  padding: 6px 12px 0;
-  background: var(--bg);
 }
 
 .mode-toggle__btn {
   flex: 1 1 0;
-  background: transparent;
+  background: rgba(5, 14, 8, 0.85);
   color: var(--fg-dim);
   border: 1px solid var(--fg-dim);
-  border-radius: 4px;
-  padding: 6px 8px;
+  border-radius: 6px;
+  padding: 9px 8px;
   font-size: 12px;
   letter-spacing: 0.05em;
 }
@@ -400,11 +452,10 @@ button {
 }
 
 .command-builder-container {
-  flex: 0 0 auto;
-  max-height: 46vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 8px 12px;
-  border-top: 1px solid var(--fg-dim);
   background: var(--bg);
 }
 
@@ -416,8 +467,38 @@ button {
 
 .command-builder__commands {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+}
+
+.command-builder__command-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 2px;
+  border-bottom: 1px solid rgba(57, 255, 106, 0.15);
+}
+
+.command-builder__command-item--selected {
+  background: rgba(57, 255, 106, 0.08);
+}
+
+.command-builder__help {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 2px;
+}
+
+.command-builder__help-usage {
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+
+.command-builder__help-summary {
+  color: var(--fg);
+  font-size: 12px;
+  opacity: 0.85;
 }
 
 .command-builder__slots {
@@ -619,6 +700,52 @@ button {
 .defense-timer {
   font-weight: bold;
   color: #ff9a9a;
+}
+
+/* 防御コンソールは全画面の専用コンソールなので、ターミナルの浮き窓とは違い */
+/* 画面いっぱいに広がる(window-stackは中身の並び方だけをターミナルと共有する)。 */
+.window-stack--defense {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  gap: 0;
+}
+
+.defense-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.window-stack--defense .builder-window {
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  border-top: 1px solid #7a2020;
+  box-shadow: none;
+  background: #0d0505;
+}
+
+.window-stack--defense .builder-titlebar {
+  background: #150808;
+  border-bottom: 1px solid #7a2020;
+}
+
+.window-stack--defense .builder-titlebar__title {
+  color: #ff9a9a;
+}
+
+.defense-overlay .mode-toggle {
+  width: 100%;
+  padding: 8px 12px;
+}
+
+.defense-overlay .mode-toggle__btn.active {
+  background: #ff6a6a;
+  color: #1a0505;
+  box-shadow: 0 0 8px rgba(255, 90, 90, 0.5);
 }
 
 .defense-screen {
