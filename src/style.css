@@ -1,5 +1,6 @@
 :root {
   --app-height: 100vh;
+  --keyboard-offset: 0px;
   --bg: #000000;
   --fg: #39ff6a;
   --fg-dim: #1c8f3a;
@@ -432,9 +433,45 @@ button {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  gap: 6px;
   padding: 8px 12px;
   border-top: 1px solid var(--fg-dim);
   background: var(--bg);
+}
+
+/* スマホ表示専用の「実行」「削除」ボタン。デスクトップでは(物理Enterキーがあるため)不要なので隠す。 */
+.input-row__mobile-actions {
+  display: none;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+@media (max-width: 700px) {
+  .input-row__mobile-actions {
+    display: flex;
+  }
+
+  /* パーツ選択モード中は入力欄が操作不可(disabled)になるため、実行/削除ボタンも隠す。 */
+  #cmd-input:disabled ~ .input-row__mobile-actions,
+  #defense-cmd-input:disabled ~ .input-row__mobile-actions {
+    display: none;
+  }
+
+  /* 手打ちモードの入力欄は、ソフトキーボードが実際に開いている間だけ、その直上に固定表示する。 */
+  /* html.keyboard-open が付くのはキーボードでvisualViewportが縮んだ時だけなので、 */
+  /* キーボードが閉じている通常時はモード切替ボタン等の上に重ならず、通常のレイアウトのまま。 */
+  html.keyboard-open .input-row--pinned {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--keyboard-offset, 0px);
+    z-index: 20;
+  }
+
+  html.keyboard-open .terminal-body:has(.input-row--pinned),
+  html.keyboard-open .defense-main:has(.input-row--pinned) {
+    padding-bottom: 50px;
+  }
 }
 
 .prompt {

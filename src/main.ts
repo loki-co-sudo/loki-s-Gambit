@@ -10,10 +10,25 @@ import "./style.css";
 
 type ViewName = "mail" | "terminal" | "defense";
 
-function setViewportHeightVar(): void {
-  const height = window.visualViewport?.height ?? window.innerHeight;
+function setViewportMetrics(): void {
+  const vv = window.visualViewport;
+  const height = vv?.height ?? window.innerHeight;
   document.documentElement.style.setProperty("--app-height", `${height}px`);
+  // ソフトキーボード表示時、visualViewportの下端(=キーボード上端)までの距離を
+  // --keyboard-offset として持たせる。手打ちモードの入力欄をこの直上に固定する。
+  const keyboardOffset = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty("--keyboard-offset", `${keyboardOffset}px`);
+  // キーボードが実際に開いている(オフセットが生じている)時だけ、入力欄の固定表示を有効にする。
+  // これがないと、キーボードが閉じている間も固定位置が他のUI(モード切替ボタン等)に重なってしまう。
+  document.documentElement.classList.toggle("keyboard-open", keyboardOffset > 0);
 }
+
+const MOBILE_ACTIONS_HTML = `
+  <div class="input-row__mobile-actions">
+    <button type="button" class="cb-btn cb-btn--execute cb-btn--compact mobile-exec-btn">実行</button>
+    <button type="button" class="cb-btn cb-btn--clear cb-btn--compact mobile-clear-btn">削除</button>
+  </div>
+`;
 
 function buildLayout(root: HTMLElement): {
   mailView: HTMLElement;
@@ -23,6 +38,9 @@ function buildLayout(root: HTMLElement): {
   screen: HTMLElement;
   prompt: HTMLElement;
   input: HTMLInputElement;
+  inputRow: HTMLElement;
+  mobileExecBtn: HTMLButtonElement;
+  mobileClearBtn: HTMLButtonElement;
   shortcuts: HTMLElement;
   modeToggle: HTMLElement;
   commandBuilder: HTMLElement;
@@ -40,6 +58,9 @@ function buildLayout(root: HTMLElement): {
   defenseCommandBuilder: HTMLElement;
   defenseCommandBuilderExec: HTMLButtonElement;
   defenseCommandBuilderCancel: HTMLButtonElement;
+  defenseInputRow: HTMLElement;
+  defenseMobileExecBtn: HTMLButtonElement;
+  defenseMobileClearBtn: HTMLButtonElement;
   defenseInput: HTMLInputElement;
   defensePrompt: HTMLElement;
   defenseResult: HTMLElement;
@@ -69,10 +90,11 @@ function buildLayout(root: HTMLElement): {
             <div class="terminal-body">
               <div id="screen" class="screen"></div>
               <div id="shortcuts" class="shortcut-bar"></div>
-              <div class="input-row">
+              <div class="input-row" id="input-row">
                 <span id="prompt" class="prompt"></span>
                 <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
                   autocorrect="off" spellcheck="false" inputmode="text" />
+                ${MOBILE_ACTIONS_HTML}
               </div>
             </div>
           </div>
@@ -105,10 +127,11 @@ function buildLayout(root: HTMLElement): {
           <div class="defense-main">
             <div id="defense-screen" class="screen defense-screen"></div>
             <div id="defense-result" class="defense-result-overlay hidden"></div>
-            <div class="input-row">
+            <div class="input-row" id="defense-input-row">
               <span id="defense-prompt" class="prompt"></span>
               <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
                 autocorrect="off" spellcheck="false" inputmode="text" />
+              ${MOBILE_ACTIONS_HTML}
             </div>
           </div>
           <div class="builder-window">
@@ -129,6 +152,8 @@ function buildLayout(root: HTMLElement): {
       </div>
     </div>
   `;
+  const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
+  const defenseInputRow = root.querySelector("#defense-input-row") as HTMLElement;
   return {
     mailView: root.querySelector("#mail-view") as HTMLElement,
     terminalOverlay: root.querySelector("#terminal-overlay") as HTMLElement,
@@ -137,6 +162,9 @@ function buildLayout(root: HTMLElement): {
     screen: root.querySelector("#screen") as HTMLElement,
     prompt: root.querySelector("#prompt") as HTMLElement,
     input: root.querySelector("#cmd-input") as HTMLInputElement,
+    inputRow: terminalInputRow,
+    mobileExecBtn: terminalInputRow.querySelector(".mobile-exec-btn") as HTMLButtonElement,
+    mobileClearBtn: terminalInputRow.querySelector(".mobile-clear-btn") as HTMLButtonElement,
     shortcuts: root.querySelector("#shortcuts") as HTMLElement,
     modeToggle: root.querySelector("#mode-toggle") as HTMLElement,
     commandBuilder: root.querySelector("#command-builder") as HTMLElement,
@@ -154,6 +182,9 @@ function buildLayout(root: HTMLElement): {
     defenseCommandBuilder: root.querySelector("#defense-command-builder") as HTMLElement,
     defenseCommandBuilderExec: root.querySelector("#defense-command-builder-exec") as HTMLButtonElement,
     defenseCommandBuilderCancel: root.querySelector("#defense-command-builder-cancel") as HTMLButtonElement,
+    defenseInputRow,
+    defenseMobileExecBtn: defenseInputRow.querySelector(".mobile-exec-btn") as HTMLButtonElement,
+    defenseMobileClearBtn: defenseInputRow.querySelector(".mobile-clear-btn") as HTMLButtonElement,
     defenseInput: root.querySelector("#defense-cmd-input") as HTMLInputElement,
     defensePrompt: root.querySelector("#defense-prompt") as HTMLElement,
     defenseResult: root.querySelector("#defense-result") as HTMLElement,
@@ -193,6 +224,9 @@ function main(): void {
     screen,
     prompt,
     input,
+    inputRow,
+    mobileExecBtn,
+    mobileClearBtn,
     shortcuts,
     modeToggle,
     commandBuilder,
@@ -210,6 +244,9 @@ function main(): void {
     defenseCommandBuilder,
     defenseCommandBuilderExec,
     defenseCommandBuilderCancel,
+    defenseInputRow,
+    defenseMobileExecBtn,
+    defenseMobileClearBtn,
     defenseInput,
     defensePrompt,
     defenseResult,
@@ -224,6 +261,9 @@ function main(): void {
     builderExecuteBtn: commandBuilderExec,
     builderCancelBtn: commandBuilderCancel,
     shortcutsEl: shortcuts,
+    inputRowEl: inputRow,
+    mobileExecBtn,
+    mobileClearBtn,
   });
 
   const defenseConsole = new DefenseConsole({
@@ -236,9 +276,12 @@ function main(): void {
     builderContainerEl: defenseCommandBuilder,
     builderExecuteBtn: defenseCommandBuilderExec,
     builderCancelBtn: defenseCommandBuilderCancel,
+    inputRowEl: defenseInputRow,
     inputEl: defenseInput,
     promptEl: defensePrompt,
     resultOverlayEl: defenseResult,
+    mobileExecBtn: defenseMobileExecBtn,
+    mobileClearBtn: defenseMobileClearBtn,
   });
 
   renderShortcutBar(shortcuts, terminal);
@@ -273,7 +316,6 @@ function main(): void {
   const mail = new MailView(mailView, missions, (missionId) => {
     const mission = missions.missions.find((m) => m.id === missionId);
     if (!mission) return;
-    const alreadyAccepted = mission.accepted;
     missions.accept(missionId);
 
     if (mission.kind === "defense") {
@@ -285,18 +327,18 @@ function main(): void {
       return;
     }
 
+    // ミッション内容はMAILで確認できるため、TERMINALには流し込まない
+    // (本物のターミナルらしく、開いた時点では何も自動表示しない)。
     showView("terminal");
-    if (!alreadyAccepted) {
-      void terminal.deliverMissionBriefing(mission);
-    }
   });
 
   tabMail.addEventListener("click", () => showView("mail"));
   tabTerminal.addEventListener("click", () => showView("terminal"));
 
-  setViewportHeightVar();
-  window.addEventListener("resize", setViewportHeightVar);
-  window.visualViewport?.addEventListener("resize", setViewportHeightVar);
+  setViewportMetrics();
+  window.addEventListener("resize", setViewportMetrics);
+  window.visualViewport?.addEventListener("resize", setViewportMetrics);
+  window.visualViewport?.addEventListener("scroll", setViewportMetrics);
 
   terminal.start();
   showView("mail");

@@ -12,9 +12,13 @@ export interface DefenseConsoleElements {
   builderContainerEl: HTMLElement;
   builderExecuteBtn: HTMLButtonElement;
   builderCancelBtn: HTMLButtonElement;
+  inputRowEl: HTMLElement;
   inputEl: HTMLInputElement;
   promptEl: HTMLElement;
   resultOverlayEl: HTMLElement;
+  /** スマホ表示専用の「実行」「削除」ボタン(手打ちモードの時だけ表示される)。 */
+  mobileExecBtn: HTMLButtonElement;
+  mobileClearBtn: HTMLButtonElement;
 }
 
 type DefenseInputMode = "typed" | "parts";
@@ -43,6 +47,11 @@ export class DefenseConsole {
       cancelBtn: this.el.builderCancelBtn,
     });
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
+    this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
+    this.el.mobileClearBtn.addEventListener("click", () => {
+      this.el.inputEl.value = "";
+      this.focus();
+    });
     this.el.promptEl.textContent = PROMPT;
     this.setupModeToggle();
   }
@@ -83,6 +92,9 @@ export class DefenseConsole {
   }
 
   focus(): void {
+    // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
+    // (スマホでソフトキーボードが不用意に開くのを防ぐ)。
+    if (this.el.inputEl.disabled) return;
     this.el.inputEl.focus({ preventScroll: true });
   }
 
@@ -148,6 +160,9 @@ export class DefenseConsole {
       .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
     this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
+    // 手打ちモードの入力欄はキーボード表示中に固定される対象になる(実際に固定するかは
+    // <html class="keyboard-open">が付いているか=ソフトキーボードが開いているかで決まる。CSS側参照)。
+    this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
     // 上画面(防御コンソール本体)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
     this.el.inputEl.disabled = mode === "parts";
     this.el.inputEl.value = "";
@@ -167,10 +182,14 @@ export class DefenseConsole {
   private onKeyDown(e: KeyboardEvent): void {
     if (e.key === "Enter") {
       e.preventDefault();
-      const value = this.el.inputEl.value;
-      this.el.inputEl.value = "";
-      this.submitLine(value);
+      this.submitCurrentInput();
     }
+  }
+
+  private submitCurrentInput(): void {
+    const value = this.el.inputEl.value;
+    this.el.inputEl.value = "";
+    this.submitLine(value);
   }
 
   private submitLine(value: string): void {
@@ -178,7 +197,7 @@ export class DefenseConsole {
     this.print(`${PROMPT}${value}`);
     runDefenseLine(value, this.ctx);
     if (this.mode === "parts") this.builder.render();
-    this.focus();
+    if (this.mode === "typed") this.focus();
   }
 
   private finish(won: boolean): void {

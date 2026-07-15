@@ -1,5 +1,5 @@
 import { COMMANDS } from "../commands";
-import { Mission, MissionManager } from "../missions/missionManager";
+import { MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -11,10 +11,6 @@ const BANNER = [
   "",
 ];
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export type InputMode = "typed" | "parts";
 
 export interface TerminalUiExtras {
@@ -24,6 +20,10 @@ export interface TerminalUiExtras {
   builderExecuteBtn: HTMLButtonElement;
   builderCancelBtn: HTMLButtonElement;
   shortcutsEl: HTMLElement;
+  inputRowEl: HTMLElement;
+  /** スマホ表示専用の「実行」「削除」ボタン(手打ちモードの時だけ表示される)。 */
+  mobileExecBtn: HTMLButtonElement;
+  mobileClearBtn: HTMLButtonElement;
 }
 
 export class Terminal {
@@ -79,6 +79,11 @@ export class Terminal {
     });
 
     this.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
+    this.ui.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
+    this.ui.mobileClearBtn.addEventListener("click", () => {
+      this.inputEl.value = "";
+      this.focus();
+    });
     this.setupModeToggle();
     this.applyMode("typed", { silent: true });
   }
@@ -115,6 +120,9 @@ export class Terminal {
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
     this.ui.shortcutsEl.classList.toggle("hidden", mode !== "typed");
     this.ui.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
+    // 手打ちモードの入力欄はキーボード表示中に固定される対象になる(実際に固定するかは
+    // <html class="keyboard-open">が付いているか=ソフトキーボードが開いているかで決まる。CSS側参照)。
+    this.ui.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
     // 上画面(ターミナル)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
     this.inputEl.disabled = mode === "parts";
     if (mode === "parts") {
@@ -153,6 +161,9 @@ export class Terminal {
   }
 
   focus(): void {
+    // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
+    // (スマホでソフトキーボードが不用意に開くのを防ぐ)。
+    if (this.inputEl.disabled) return;
     this.inputEl.focus({ preventScroll: true });
   }
 
@@ -228,7 +239,8 @@ export class Terminal {
     try {
       await runLine(value, this.ctx);
     } finally {
-      this.inputEl.disabled = false;
+      // パーツ選択モードでは実行中も含め常に無効化しておく(手打ちモードでのみ再度有効化)。
+      this.inputEl.disabled = this.mode === "parts";
       this.updatePromptLabel();
       if (this.mode === "parts") {
         this.builder.render();
@@ -309,19 +321,6 @@ export class Terminal {
 
   start(): void {
     for (const line of BANNER) this.print(line);
-    this.updatePromptLabel();
-    this.focus();
-  }
-
-  async deliverMissionBriefing(mission: Mission): Promise<void> {
-    this.print("");
-    this.print(`>>> incoming transmission: ${mission.mail.subject}`);
-    await sleep(200);
-    for (const line of mission.briefing) {
-      await sleep(180);
-      this.print(line);
-    }
-    this.print("");
     this.updatePromptLabel();
     this.focus();
   }
