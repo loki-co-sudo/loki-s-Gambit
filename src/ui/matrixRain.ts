@@ -9,9 +9,13 @@ export class MatrixRain {
   private animationId: number | null = null;
   private lastFrameTime = 0;
   private shouldRun = false;
+  /** タイトル→メール遷移時の「サイバー空間に潜り込む」演出中はtrue。落下速度・密度・残像を強める。 */
+  private diving = false;
+  private speedMultiplier = 1;
 
   private readonly fontSize = 16;
   private readonly frameIntervalMs = 60;
+  private readonly divingFrameIntervalMs = 20;
   private readonly reducedMotion: boolean;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -48,6 +52,13 @@ export class MatrixRain {
     this.pauseAnimation();
   }
 
+  /** タイトル→メール遷移の「潜り込む」演出用に、落下速度・密度・残像を一時的に強める。 */
+  accelerate(): void {
+    if (this.reducedMotion) return;
+    this.diving = true;
+    this.speedMultiplier = 3;
+  }
+
   clear(): void {
     this.ctx.fillStyle = "#000000";
     this.ctx.fillRect(0, 0, this.width, this.height);
@@ -57,7 +68,8 @@ export class MatrixRain {
     if (this.reducedMotion || this.animationId != null) return;
     const loop = (time: number) => {
       this.animationId = requestAnimationFrame(loop);
-      if (time - this.lastFrameTime < this.frameIntervalMs) return;
+      const interval = this.diving ? this.divingFrameIntervalMs : this.frameIntervalMs;
+      if (time - this.lastFrameTime < interval) return;
       this.lastFrameTime = time;
       this.drawFrame();
     };
@@ -73,24 +85,27 @@ export class MatrixRain {
 
   private drawFrame(): void {
     const ctx = this.ctx;
-    ctx.fillStyle = "rgba(4, 7, 4, 0.18)";
+    // 潜り込み演出中は残像を長く(=薄い上塗り)して、光の筋が流れるような見た目にする。
+    ctx.fillStyle = this.diving ? "rgba(4, 7, 4, 0.08)" : "rgba(4, 7, 4, 0.18)";
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.font = `${this.fontSize}px monospace`;
     ctx.textBaseline = "top";
+
+    const headThreshold = this.diving ? 0.9 : 0.975;
 
     for (let i = 0; i < this.columnDrops.length; i++) {
       const glyph = GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
       const x = i * this.fontSize;
       const y = this.columnDrops[i] * this.fontSize;
 
-      const isHead = Math.random() > 0.975;
+      const isHead = Math.random() > headThreshold;
       ctx.fillStyle = isHead ? "#c8ffd8" : "rgba(40, 200, 90, 0.75)";
       ctx.fillText(glyph, x, y);
 
       if (y > this.height && Math.random() > 0.975) {
         this.columnDrops[i] = 0;
       } else {
-        this.columnDrops[i]++;
+        this.columnDrops[i] += this.speedMultiplier;
       }
     }
   }

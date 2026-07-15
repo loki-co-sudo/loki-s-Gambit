@@ -19,6 +19,24 @@
         <p class="title-tagline">HACK. DEFEND. INVESTIGATE.</p>
         <button type="button" id="start-button" class="start-button">ENTER</button>
       </div>
+      <div id="warp-flash" class="warp-flash"></div>
+    </div>
+    <div id="desktop-view" class="desktop-view hidden">
+      <div class="desktop-wallpaper">
+        <div id="desktop-boot" class="desktop-boot">
+          <div id="desktop-boot-lines" class="desktop-boot-lines"></div>
+        </div>
+        <div class="desktop-icons">
+          <button type="button" id="desktop-mail-icon" class="desktop-icon">
+            <span class="desktop-icon__glyph">&#9993;</span>
+            <span class="desktop-icon__label">MAIL</span>
+          </button>
+        </div>
+      </div>
+      <div class="desktop-taskbar">
+        <span class="desktop-taskbar__brand">LOKI OS</span>
+        <span id="desktop-clock" class="desktop-taskbar__clock"></span>
+      </div>
     </div>
     <div id="app" class="hidden"></div>
     <script type="module" src="./src/main.ts"></script>

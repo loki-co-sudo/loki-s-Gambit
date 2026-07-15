@@ -2,6 +2,7 @@ import { createInitialFileSystem } from "./fs/world";
 import { MissionManager } from "./missions/missionManager";
 import { SessionState } from "./shell/session";
 import { DefenseConsole } from "./ui/defenseConsole";
+import { DesktopView } from "./ui/desktopView";
 import { MailView } from "./ui/mailView";
 import { MatrixRain } from "./ui/matrixRain";
 import { renderShortcutBar } from "./ui/shortcutBar";
@@ -198,11 +199,20 @@ function buildLayout(root: HTMLElement): {
   };
 }
 
-function setupTitleScreen(onStart: () => void): void {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * ENTERタップ後、「サイバー空間に潜り込む」演出(マトリックスレインの加速+フラッシュ)を
+ * 再生してからタイトル画面を隠す。この後にデスクトップ画面の起動シーケンスへつながる。
+ */
+function setupTitleScreen(onDive: () => void): void {
   const titleView = document.getElementById("title-view");
   const canvas = document.getElementById("matrix-bg");
   const startButton = document.getElementById("start-button");
-  if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton) return;
+  const warpFlash = document.getElementById("warp-flash");
+  if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton || !warpFlash) return;
 
   const rain = new MatrixRain(canvas);
   rain.start();
@@ -210,10 +220,27 @@ function setupTitleScreen(onStart: () => void): void {
   startButton.addEventListener(
     "click",
     () => {
-      rain.stop();
-      rain.clear();
-      titleView.classList.add("hidden");
-      onStart();
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      if (reducedMotion) {
+        rain.stop();
+        rain.clear();
+        titleView.classList.add("hidden");
+        onDive();
+        return;
+      }
+
+      titleView.classList.add("diving");
+      rain.accelerate();
+
+      void (async () => {
+        await sleep(650);
+        titleView.classList.add("flash");
+        await sleep(180);
+        rain.stop();
+        rain.clear();
+        titleView.classList.add("hidden");
+        onDive();
+      })();
     },
     { once: true },
   );
@@ -358,8 +385,23 @@ function main(): void {
   terminal.start();
   showView("mail");
 
+  const desktop = new DesktopView(
+    {
+      desktopViewEl: document.getElementById("desktop-view") as HTMLElement,
+      bootEl: document.getElementById("desktop-boot") as HTMLElement,
+      bootLinesEl: document.getElementById("desktop-boot-lines") as HTMLElement,
+      mailIconEl: document.getElementById("desktop-mail-icon") as HTMLButtonElement,
+      clockEl: document.getElementById("desktop-clock") as HTMLElement,
+    },
+    () => {
+      // デスクトップのMAILアイコンを選ぶと、今までのメール画面(#app)に切り替わる。
+      desktop.hide();
+      root.classList.remove("hidden");
+    },
+  );
+
   setupTitleScreen(() => {
-    root.classList.remove("hidden");
+    void desktop.bootAndShow();
   });
 }
 
