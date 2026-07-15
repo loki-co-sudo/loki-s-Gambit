@@ -25,7 +25,8 @@ function buildLayout(root: HTMLElement): {
   shortcuts: HTMLElement;
   modeToggle: HTMLElement;
   commandBuilder: HTMLElement;
-  inputRow: HTMLElement;
+  commandBuilderExec: HTMLButtonElement;
+  commandBuilderCancel: HTMLButtonElement;
   tabMail: HTMLButtonElement;
   tabTerminal: HTMLButtonElement;
   defenseOverlay: HTMLElement;
@@ -36,7 +37,8 @@ function buildLayout(root: HTMLElement): {
   defenseTimer: HTMLElement;
   defenseModeToggle: HTMLElement;
   defenseCommandBuilder: HTMLElement;
-  defenseInputRow: HTMLElement;
+  defenseCommandBuilderExec: HTMLButtonElement;
+  defenseCommandBuilderCancel: HTMLButtonElement;
   defenseInput: HTMLInputElement;
   defensePrompt: HTMLElement;
   defenseResult: HTMLElement;
@@ -65,7 +67,7 @@ function buildLayout(root: HTMLElement): {
             <div class="terminal-body">
               <div id="screen" class="screen"></div>
               <div id="shortcuts" class="shortcut-bar"></div>
-              <div class="input-row" id="input-row">
+              <div class="input-row">
                 <span id="prompt" class="prompt"></span>
                 <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
                   autocorrect="off" spellcheck="false" inputmode="text" />
@@ -75,6 +77,10 @@ function buildLayout(root: HTMLElement): {
           <div class="builder-window">
             <div class="builder-titlebar">
               <span class="builder-titlebar__title">COMMAND BUILDER</span>
+              <div class="builder-titlebar__actions">
+                <button type="button" id="command-builder-exec" class="cb-btn cb-btn--execute cb-btn--compact" disabled>実行</button>
+                <button type="button" id="command-builder-cancel" class="cb-btn cb-btn--clear cb-btn--compact">取り消し</button>
+              </div>
             </div>
             <div id="command-builder" class="command-builder-container"></div>
           </div>
@@ -97,7 +103,7 @@ function buildLayout(root: HTMLElement): {
           <div class="defense-main">
             <div id="defense-screen" class="screen defense-screen"></div>
             <div id="defense-result" class="defense-result-overlay hidden"></div>
-            <div class="input-row" id="defense-input-row">
+            <div class="input-row">
               <span id="defense-prompt" class="prompt"></span>
               <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
                 autocorrect="off" spellcheck="false" inputmode="text" />
@@ -106,6 +112,10 @@ function buildLayout(root: HTMLElement): {
           <div class="builder-window">
             <div class="builder-titlebar">
               <span class="builder-titlebar__title">COMMAND BUILDER</span>
+              <div class="builder-titlebar__actions">
+                <button type="button" id="defense-command-builder-exec" class="cb-btn cb-btn--execute cb-btn--compact" disabled>実行</button>
+                <button type="button" id="defense-command-builder-cancel" class="cb-btn cb-btn--clear cb-btn--compact">取り消し</button>
+              </div>
             </div>
             <div id="defense-command-builder" class="command-builder-container"></div>
           </div>
@@ -127,7 +137,8 @@ function buildLayout(root: HTMLElement): {
     shortcuts: root.querySelector("#shortcuts") as HTMLElement,
     modeToggle: root.querySelector("#mode-toggle") as HTMLElement,
     commandBuilder: root.querySelector("#command-builder") as HTMLElement,
-    inputRow: root.querySelector("#input-row") as HTMLElement,
+    commandBuilderExec: root.querySelector("#command-builder-exec") as HTMLButtonElement,
+    commandBuilderCancel: root.querySelector("#command-builder-cancel") as HTMLButtonElement,
     tabMail: root.querySelector('[data-tab="mail"]') as HTMLButtonElement,
     tabTerminal: root.querySelector('[data-tab="terminal"]') as HTMLButtonElement,
     defenseOverlay: root.querySelector("#defense-overlay") as HTMLElement,
@@ -138,7 +149,8 @@ function buildLayout(root: HTMLElement): {
     defenseTimer: root.querySelector("#defense-timer") as HTMLElement,
     defenseModeToggle: root.querySelector("#defense-mode-toggle") as HTMLElement,
     defenseCommandBuilder: root.querySelector("#defense-command-builder") as HTMLElement,
-    defenseInputRow: root.querySelector("#defense-input-row") as HTMLElement,
+    defenseCommandBuilderExec: root.querySelector("#defense-command-builder-exec") as HTMLButtonElement,
+    defenseCommandBuilderCancel: root.querySelector("#defense-command-builder-cancel") as HTMLButtonElement,
     defenseInput: root.querySelector("#defense-cmd-input") as HTMLInputElement,
     defensePrompt: root.querySelector("#defense-prompt") as HTMLElement,
     defenseResult: root.querySelector("#defense-result") as HTMLElement,
@@ -180,7 +192,8 @@ function main(): void {
     shortcuts,
     modeToggle,
     commandBuilder,
-    inputRow,
+    commandBuilderExec,
+    commandBuilderCancel,
     tabMail,
     tabTerminal,
     defenseOverlay,
@@ -191,7 +204,8 @@ function main(): void {
     defenseTimer,
     defenseModeToggle,
     defenseCommandBuilder,
-    defenseInputRow,
+    defenseCommandBuilderExec,
+    defenseCommandBuilderCancel,
     defenseInput,
     defensePrompt,
     defenseResult,
@@ -203,8 +217,9 @@ function main(): void {
     modeToggleEl: modeToggle,
     windowStackEl: windowStack,
     builderContainerEl: commandBuilder,
+    builderExecuteBtn: commandBuilderExec,
+    builderCancelBtn: commandBuilderCancel,
     shortcutsEl: shortcuts,
-    inputRowEl: inputRow,
   });
 
   const defenseConsole = new DefenseConsole({
@@ -215,7 +230,8 @@ function main(): void {
     modeToggleEl: defenseModeToggle,
     windowStackEl: defenseWindowStack,
     builderContainerEl: defenseCommandBuilder,
-    inputRowEl: defenseInputRow,
+    builderExecuteBtn: defenseCommandBuilderExec,
+    builderCancelBtn: defenseCommandBuilderCancel,
     inputEl: defenseInput,
     promptEl: defensePrompt,
     resultOverlayEl: defenseResult,

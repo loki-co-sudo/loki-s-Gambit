@@ -310,10 +310,13 @@ button {
 
 .builder-titlebar {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 8px 10px;
   background: #0d1410;
   border-bottom: 1px solid var(--fg-dim);
-  text-align: center;
 }
 
 .builder-titlebar__title {
@@ -321,6 +324,18 @@ button {
   font-size: 12px;
   letter-spacing: 0.08em;
   font-weight: bold;
+  white-space: nowrap;
+}
+
+.builder-titlebar__actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+
+.cb-btn--compact {
+  padding: 4px 10px;
+  font-size: 11px;
 }
 
 .terminal-titlebar {
@@ -422,6 +437,24 @@ button {
   font: inherit;
   caret-color: var(--accent);
   min-width: 0;
+}
+
+/* TERMINAL本体(上画面)は本物の端末らしく黒背景+白文字にする(発光なし)。 */
+/* コマンドビルダー側の配色(緑)はそのまま維持し、ここではID指定でTERMINAL側だけ上書きする。 */
+#screen,
+#prompt,
+#cmd-input {
+  color: #f2f2f2;
+  text-shadow: none;
+}
+
+#cmd-input {
+  caret-color: #f2f2f2;
+}
+
+#cmd-input:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 /* 手打ち/パーツ選択の切り替え。ターミナルウィンドウの中には含めず、 */
@@ -600,30 +633,29 @@ button {
   overflow-x: auto;
   padding: 8px;
   background: var(--bg);
-  border-top: 1px solid var(--fg-dim);
+  border-top: 1px solid #333;
   -webkit-overflow-scrolling: touch;
 }
 
+/* 本物の端末に寄せ、TERMINAL側の付帯UI(ショートカットバー)は緑の発光をやめて */
+/* ニュートラルな白/グレーにする(コマンドビルダー側の緑はそのまま)。 */
 .shortcut-btn {
   flex: 0 0 auto;
-  background: rgba(10, 30, 15, 0.8);
-  color: var(--fg);
-  border: 1px solid var(--fg-dim);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6e6e6;
+  border: 1px solid #444;
   border-radius: 4px;
   padding: 6px 10px;
   font: inherit;
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  text-shadow: 0 0 4px rgba(57, 255, 106, 0.7);
-  box-shadow: 0 0 6px rgba(57, 255, 106, 0.12) inset;
   white-space: nowrap;
 }
 
 .shortcut-btn:active {
-  background: var(--fg-dim);
-  color: #001a05;
-  text-shadow: none;
+  background: #e6e6e6;
+  color: #000;
 }
 
 /* --- Defense console: separate full-screen "boss fight" overlay, real-time kill chain. --- */

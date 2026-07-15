@@ -21,8 +21,9 @@ export interface TerminalUiExtras {
   modeToggleEl: HTMLElement;
   windowStackEl: HTMLElement;
   builderContainerEl: HTMLElement;
+  builderExecuteBtn: HTMLButtonElement;
+  builderCancelBtn: HTMLButtonElement;
   shortcutsEl: HTMLElement;
-  inputRowEl: HTMLElement;
 }
 
 export class Terminal {
@@ -67,11 +68,14 @@ export class Terminal {
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
     };
 
-    this.builder = new CommandBuilder(
-      this.ui.builderContainerEl,
-      () => this.buildCommandSpecs(),
-      (line) => this.submitLine(line),
-    );
+    this.builder = new CommandBuilder({
+      container: this.ui.builderContainerEl,
+      getCommands: () => this.buildCommandSpecs(),
+      onExecute: (line) => this.submitLine(line),
+      onChange: (draft) => this.reflectDraft(draft),
+      executeBtn: this.ui.builderExecuteBtn,
+      cancelBtn: this.ui.builderCancelBtn,
+    });
 
     this.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.setupModeToggle();
@@ -109,13 +113,22 @@ export class Terminal {
       .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
     this.ui.shortcutsEl.classList.toggle("hidden", mode !== "typed");
-    this.ui.inputRowEl.classList.toggle("hidden", mode !== "typed");
     this.ui.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
+    // 上画面(ターミナル)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
+    this.inputEl.disabled = mode === "parts";
     if (mode === "parts") {
+      this.inputEl.value = "";
       this.builder.render();
-    } else if (!opts?.silent) {
-      this.focus();
+    } else {
+      this.inputEl.value = "";
+      if (!opts?.silent) this.focus();
     }
+  }
+
+  /** コマンドビルダーで組み立て中の内容を、ターミナルの入力欄にそのまま映す。 */
+  private reflectDraft(draft: string): void {
+    if (this.mode !== "parts") return;
+    this.inputEl.value = draft;
   }
 
   print(line = ""): void {

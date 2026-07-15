@@ -10,7 +10,8 @@ export interface DefenseConsoleElements {
   modeToggleEl: HTMLElement;
   windowStackEl: HTMLElement;
   builderContainerEl: HTMLElement;
-  inputRowEl: HTMLElement;
+  builderExecuteBtn: HTMLButtonElement;
+  builderCancelBtn: HTMLButtonElement;
   inputEl: HTMLInputElement;
   promptEl: HTMLElement;
   resultOverlayEl: HTMLElement;
@@ -33,11 +34,14 @@ export class DefenseConsole {
   private onFinish: ((won: boolean) => void) | null = null;
 
   constructor(private readonly el: DefenseConsoleElements) {
-    this.builder = new CommandBuilder(
-      this.el.builderContainerEl,
-      () => this.buildCommandSpecs(),
-      (line) => this.submitLine(line),
-    );
+    this.builder = new CommandBuilder({
+      container: this.el.builderContainerEl,
+      getCommands: () => this.buildCommandSpecs(),
+      onExecute: (line) => this.submitLine(line),
+      onChange: (draft) => this.reflectDraft(draft),
+      executeBtn: this.el.builderExecuteBtn,
+      cancelBtn: this.el.builderCancelBtn,
+    });
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.el.promptEl.textContent = PROMPT;
     this.setupModeToggle();
@@ -134,13 +138,21 @@ export class DefenseConsole {
     this.el.modeToggleEl
       .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
-    this.el.inputRowEl.classList.toggle("hidden", mode !== "typed");
     this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
+    // 上画面(防御コンソール本体)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
+    this.el.inputEl.disabled = mode === "parts";
+    this.el.inputEl.value = "";
     if (mode === "parts") {
       this.builder.render();
     } else if (!opts?.silent) {
       this.focus();
     }
+  }
+
+  /** コマンドビルダーで組み立て中の内容を、防御コンソールの入力欄にそのまま映す。 */
+  private reflectDraft(draft: string): void {
+    if (this.mode !== "parts") return;
+    this.el.inputEl.value = draft;
   }
 
   private onKeyDown(e: KeyboardEvent): void {

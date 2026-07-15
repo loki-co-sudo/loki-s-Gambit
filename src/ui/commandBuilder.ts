@@ -2,6 +2,8 @@
  * パーツ選択方式(コマンド選択制)の入力UI。コマンド名→各スロットの選択肢、を
  * ボタンで組み立てて1行のコマンド文字列にし、onExecuteへ渡す。
  * Terminal・DefenseConsoleの両方から、それぞれ異なるコマンド定義を注入して再利用する。
+ * 組み立て中の内容はonChangeで随時通知され、呼び出し側の「ターミナル本画面」の
+ * 入力欄にライブ反映することを想定している。
  */
 
 export interface BuilderSlot {
@@ -21,6 +23,17 @@ export interface BuilderCommand {
   slots: BuilderSlot[];
 }
 
+export interface CommandBuilderOptions {
+  container: HTMLElement;
+  getCommands: () => BuilderCommand[];
+  onExecute: (line: string) => void;
+  /** 組み立て中の文字列(未確定でも随時)を通知する。実行可能かどうかに関わらず呼ばれる。 */
+  onChange?: (draft: string) => void;
+  /** 「COMMAND BUILDER」の見出し横などに置く、常設の実行/取り消しボタン。 */
+  executeBtn: HTMLButtonElement;
+  cancelBtn: HTMLButtonElement;
+}
+
 export class CommandBuilder {
   private specs: BuilderCommand[] = [];
   private selectedName: string | null = null;
@@ -28,17 +41,16 @@ export class CommandBuilder {
   private slotFreeText: string[] = [];
 
   private previewEl: HTMLElement | null = null;
-  private execBtn: HTMLButtonElement | null = null;
 
-  constructor(
-    private readonly container: HTMLElement,
-    private readonly getCommands: () => BuilderCommand[],
-    private readonly onExecute: (line: string) => void,
-  ) {}
+  constructor(private readonly opts: CommandBuilderOptions) {
+    this.opts.executeBtn.addEventListener("click", () => this.execute());
+    this.opts.cancelBtn.addEventListener("click", () => this.reset());
+    this.opts.executeBtn.disabled = true;
+  }
 
   render(): void {
-    this.specs = this.getCommands();
-    this.container.replaceChildren();
+    this.specs = this.opts.getCommands();
+    this.opts.container.replaceChildren();
 
     const wrapper = document.createElement("div");
     wrapper.className = "command-builder";
@@ -62,25 +74,9 @@ export class CommandBuilder {
       this.previewEl = document.createElement("span");
       previewRow.appendChild(this.previewEl);
       wrapper.appendChild(previewRow);
-
-      const actions = document.createElement("div");
-      actions.className = "command-builder__actions";
-      const execBtn = document.createElement("button");
-      execBtn.type = "button";
-      execBtn.className = "cb-btn cb-btn--execute";
-      execBtn.textContent = "実行";
-      execBtn.addEventListener("click", () => this.execute());
-      this.execBtn = execBtn;
-      const clearBtn = document.createElement("button");
-      clearBtn.type = "button";
-      clearBtn.className = "cb-btn cb-btn--clear";
-      clearBtn.textContent = "クリア";
-      clearBtn.addEventListener("click", () => this.reset());
-      actions.append(execBtn, clearBtn);
-      wrapper.appendChild(actions);
     }
 
-    this.container.appendChild(wrapper);
+    this.opts.container.appendChild(wrapper);
     this.updatePreview();
   }
 
@@ -174,6 +170,7 @@ export class CommandBuilder {
     return group;
   }
 
+  /** 実行可能かどうかの厳密な組み立て。必須スロットが1つでも未入力ならnull。 */
   private assemble(): string | null {
     if (!this.selectedName) return null;
     const spec = this.specs.find((s) => s.name === this.selectedName);
@@ -196,20 +193,40 @@ export class CommandBuilder {
     return parts.join(" ");
   }
 
+  /** 未完成でも今埋まっている分だけを組み立てる、ライブプレビュー用の文字列。 */
+  private assembleDraft(): string {
+    if (!this.selectedName) return "";
+    const spec = this.specs.find((s) => s.name === this.selectedName);
+    if (!spec) return this.selectedName;
+
+    const parts: string[] = [this.selectedName];
+    for (let i = 0; i < spec.slots.length; i++) {
+      const slot = spec.slots[i];
+      const value = this.slotFreeText[i]?.trim() || this.slotChoice[i] || "";
+      if (!value) continue;
+      if (slot.raw || !value.includes(" ")) {
+        parts.push(value);
+      } else {
+        parts.push(`"${value.replace(/"/g, '\\"')}"`);
+      }
+    }
+    return parts.join(" ");
+  }
+
   private updatePreview(): void {
     const line = this.assemble();
+    const draft = this.assembleDraft();
     if (this.previewEl) {
-      this.previewEl.textContent = line ? `> ${line}` : "スロットを埋めてください";
+      this.previewEl.textContent = line ? `> ${line}` : draft ? `> ${draft}` : "コマンドを選択してください";
     }
-    if (this.execBtn) {
-      this.execBtn.disabled = line === null;
-    }
+    this.opts.executeBtn.disabled = line === null;
+    this.opts.onChange?.(draft);
   }
 
   private execute(): void {
     const line = this.assemble();
     if (line === null) return;
-    this.onExecute(line);
+    this.opts.onExecute(line);
     this.reset();
   }
 }
