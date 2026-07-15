@@ -162,12 +162,22 @@ button {
 /* --- Main app shell --- */
 
 #app {
-  position: relative;
+  /* position:fixed で画面に固定する。スマホでフォーム要素(コマンドビルダーの自由入力欄など、 */
+  /* ネストされた入力欄も含む)にフォーカスすると、モバイルブラウザは「フォーカス位置が見えるように」 */
+  /* ページ全体を勝手にスクロール(パン)しようとすることがある。position:relativeのままだと、 */
+  /* この自動スクロールでアプリ全体(ターミナルを含む)が画面外に押し出されてしまう。 */
+  /* position:fixedにしておくと、ブラウザはこの要素をスクロールで動かさなくなるため、 */
+  /* 入力欄をそれぞれ切り離して固定するような特別扱いをしなくても、常にレイアウト内の */
+  /* 元の位置のまま(=ターミナル/コマンドビルダーと分離せず)見え続ける。 */
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 1;
   display: flex;
   flex-direction: column;
   height: var(--app-height);
-  width: 100vw;
+  width: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
