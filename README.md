@@ -74,6 +74,7 @@ TERMINALと防御コンソールの入力欄上部に「手打ち」「パーツ
   - **上画面(ターミナル/防御コンソール)は常にその実体であり続ける**: コマンドを選んだりスロットの選択肢をタップしたりするたびに、確定前の内容も含めてリアルタイムで上画面の入力欄にそのまま反映される(`CommandBuilder`の`onChange`→`Terminal.reflectDraft`/`DefenseConsole.reflectDraft`)。上画面の入力欄自体はパーツ選択モード中操作不可(`disabled`、表示専用)にし、下のCOMMAND BUILDERで組み立てる。**入力欄をdisabledにすることで、パーツ選択中に上画面がフォーカスを奪ってスマホのソフトキーボードが不用意に開くのも防いでいる**(`Terminal.focus`/`DefenseConsole.focus`はdisabled中は何もしない)。
   - **「COMMAND BUILDER」という見出しの右横に「実行」「取り消し」ボタンを常設**しており、一覧をスクロールしなくても即座に確定・キャンセルできる(「取り消し」は選択中のコマンドを解除し一覧に戻る)。
   - 一覧の各コマンドの下には `usage: ...` の構文と説明文を常に表示し、`--help`を見ながら組み立てるような体験にしている。
+  - **コマンド一覧は「標準コマンド」「ツール」の2タブに分かれており、それぞれアルファベット順(a→z)で並ぶ**(`BuilderCommand.category` + `CommandBuilder`が2種類以上のカテゴリを検出した時だけタブを表示)。`nmap`/`hydra`/`searchsploit`/`john`/`hashcat`/`sqlmap`/`aircrack-ng`/`tcpdump`/`msfconsole`/`nikto`/`gobuster` のような専用ペネトレーションテストツール(`Command.category = "tool"`)は「ツール」タブに、それ以外の標準的なシェル/ネットワークコマンドは「標準コマンド」タブに分類される。防御コンソールのコマンドは一体化した少数セットのためタブ分けせず、常に単一の一覧(アルファベット順)のまま。
   - 各コマンドは `Command.parts`（`src/shell/context.ts`）でスロット構成を宣言し、`ls`/`cd`/`cat`/`grep`/`nmap`/`ssh`/`sudo`/`hydra`/`submit` 等は現在のディレクトリ内容や既知ホストIPなどコンテキストに応じた選択肢を動的に出す。`parts` 未定義のコマンドは自由入力1枠にフォールバックする。パスワード入力（`ssh`/`su`）が発生すると一時的に手打ちへ自動復帰し、入力後は元のモードに戻る。
   - **手打ちモードにはスマホ表示専用の「実行」「削除」ボタンがある**(`.input-row__mobile-actions`、`@media (max-width:700px)`でのみ表示)。物理キーボードのないスマホでは仮想キーボードのEnterキーが分かりにくいため、入力欄の右に常設した。パーツ選択モード中(入力欄がdisabledの間)は自動で隠れる。
 

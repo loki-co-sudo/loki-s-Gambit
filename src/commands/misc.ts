@@ -50,6 +50,7 @@ export const searchsploit: Command = {
   name: "searchsploit",
   summary: "Exploit-DBからエクスプロイトを検索する",
   usage: "searchsploit <keyword>",
+  category: "tool",
   run(args, ctx) {
     const keyword = args.join(" ");
     if (!keyword) {
@@ -69,6 +70,7 @@ export const john: Command = {
   name: "john",
   summary: "パスワードハッシュを解析する (John the Ripper)",
   usage: "john <hashfile>",
+  category: "tool",
   async run(args, ctx) {
     const target = args[args.length - 1];
     if (!target) {
@@ -93,6 +95,7 @@ export const hashcat: Command = {
   name: "hashcat",
   summary: "GPUを利用した高速ハッシュクラッキングツール",
   usage: "hashcat -m <mode> <hashfile> <wordlist>",
+  category: "tool",
   async run(_args, ctx) {
     ctx.print("hashcat (v6.2.6) starting...");
     await sleep(400);
@@ -104,6 +107,7 @@ export const sqlmap: Command = {
   name: "sqlmap",
   summary: "SQLインジェクションの検出・悪用を自動化する",
   usage: "sqlmap -u <url>",
+  category: "tool",
   async run(args, ctx) {
     const url = args.find((a) => !a.startsWith("-"));
     if (!url) {
@@ -120,6 +124,7 @@ export const aircrackNg: Command = {
   name: "aircrack-ng",
   summary: "Wi-Fiのハンドシェイクを解析しパスワードを解読する",
   usage: "aircrack-ng -w <wordlist> <capfile>",
+  category: "tool",
   run(_args, ctx) {
     ctx.print("Wi-Fi攻撃シナリオは今後のアップデートで対応予定です。");
   },
@@ -129,6 +134,7 @@ export const tcpdump: Command = {
   name: "tcpdump",
   summary: "ネットワークパケットをキャプチャする",
   usage: "tcpdump -i eth0",
+  category: "tool",
   run(_args, ctx) {
     ctx.print("tcpdump: listening on eth0, link-type EN10MB (Ethernet), capture size 262144 bytes");
     ctx.print("(パケットキャプチャの詳細シミュレーションは今後のアップデートで対応予定)");
@@ -138,6 +144,7 @@ export const tcpdump: Command = {
 export const msfconsole: Command = {
   name: "msfconsole",
   summary: "Metasploit Frameworkのコンソールを起動する (簡易版)",
+  category: "tool",
   run(_args, ctx) {
     ctx.print("       =[ metasploit v6 ]");
     ctx.print("+ -- --=[ このゲーム内では簡易シミュレーションのみ対応 ]");
@@ -149,6 +156,7 @@ export const nikto: Command = {
   name: "nikto",
   summary: "Webサーバーの脆弱性スキャンを行う",
   usage: "nikto -h <url>",
+  category: "tool",
   async run(args, ctx) {
     const target = args.find((a) => !a.startsWith("-"));
     if (!target) {
@@ -166,6 +174,7 @@ export const gobuster: Command = {
   name: "gobuster",
   summary: "ディレクトリ/ファイルの探索を行う",
   usage: "gobuster dir -u <url> -w <wordlist>",
+  category: "tool",
   async run(args, ctx) {
     const url = args.find((a) => a.startsWith("http"));
     if (!url) {

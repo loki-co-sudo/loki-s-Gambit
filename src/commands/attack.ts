@@ -156,6 +156,7 @@ export const hydra: Command = {
   name: "hydra",
   summary: "パスワードリストを使ったブルートフォース攻撃を行う",
   usage: "hydra -l <user> -P <wordlist> ssh://<IP>",
+  category: "tool",
   parts: [
     {
       label: "実行内容",

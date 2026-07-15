@@ -93,6 +93,7 @@ export class Terminal {
       name: cmd.name,
       summary: cmd.summary,
       usage: cmd.usage,
+      category: cmd.category === "tool" ? "ツール" : "標準コマンド",
       slots: (
         cmd.parts ?? [{ label: "引数(任意)", getChoices: () => [], allowFreeText: true, optional: true }]
       ).map((slot) => ({

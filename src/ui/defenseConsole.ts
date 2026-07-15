@@ -149,6 +149,8 @@ export class DefenseConsole {
       name: cmd.name,
       summary: cmd.summary,
       usage: cmd.usage,
+      // 防御コマンドは少数の一体化した対応セットのため、標準/ツールに分けずタブは出さない。
+      category: "コマンド",
       slots: (cmd.parts ?? []).map((slot) => ({
         label: slot.label,
         choices: slot.getChoices(ctx),

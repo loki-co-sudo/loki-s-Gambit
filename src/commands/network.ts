@@ -18,6 +18,7 @@ export const nmap: Command = {
   name: "nmap",
   summary: "指定したホストのポートスキャンを行う",
   usage: "nmap <IP>",
+  category: "tool",
   parts: [
     {
       label: "対象IP",

@@ -20,6 +20,8 @@ export interface BuilderCommand {
   name: string;
   summary: string;
   usage?: string;
+  /** タブ分けの表示名(例: "標準コマンド"/"ツール")。1種類しかなければタブ自体を表示しない。 */
+  category: string;
   slots: BuilderSlot[];
 }
 
@@ -36,6 +38,7 @@ export interface CommandBuilderOptions {
 
 export class CommandBuilder {
   private specs: BuilderCommand[] = [];
+  private selectedCategory: string | null = null;
   private selectedName: string | null = null;
   private slotChoice: (string | null)[] = [];
   private slotFreeText: string[] = [];
@@ -50,14 +53,26 @@ export class CommandBuilder {
 
   render(): void {
     this.specs = this.opts.getCommands();
+    const categories = [...new Set(this.specs.map((s) => s.category))];
+    if (this.selectedCategory === null || !categories.includes(this.selectedCategory)) {
+      this.selectedCategory = categories[0] ?? null;
+    }
+
     this.opts.container.replaceChildren();
 
     const wrapper = document.createElement("div");
     wrapper.className = "command-builder";
 
+    if (categories.length > 1) {
+      wrapper.appendChild(this.renderCategoryTabs(categories));
+    }
+
     const cmdList = document.createElement("div");
     cmdList.className = "command-builder__commands";
-    for (const spec of this.specs) {
+    const visibleSpecs = this.specs
+      .filter((s) => categories.length <= 1 || s.category === this.selectedCategory)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const spec of visibleSpecs) {
       cmdList.appendChild(this.renderCommandItem(spec));
     }
     wrapper.appendChild(cmdList);
@@ -95,6 +110,29 @@ export class CommandBuilder {
     this.slotChoice = new Array(n).fill(null);
     this.slotFreeText = new Array(n).fill("");
     this.render();
+  }
+
+  private selectCategory(category: string): void {
+    if (this.selectedCategory === category) return;
+    this.selectedCategory = category;
+    this.selectedName = null;
+    this.slotChoice = [];
+    this.slotFreeText = [];
+    this.render();
+  }
+
+  private renderCategoryTabs(categories: string[]): HTMLElement {
+    const tabs = document.createElement("div");
+    tabs.className = "command-builder__tabs";
+    for (const category of categories) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `command-builder__tab${category === this.selectedCategory ? " command-builder__tab--active" : ""}`;
+      btn.textContent = category;
+      btn.addEventListener("click", () => this.selectCategory(category));
+      tabs.appendChild(btn);
+    }
+    return tabs;
   }
 
   private renderCommandItem(spec: BuilderCommand): HTMLElement {

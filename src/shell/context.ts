@@ -41,4 +41,6 @@ export interface Command {
   run: CommandHandler;
   /** パーツ選択方式で組み立てる際のスロット定義。未指定のコマンドは自由入力1枠のフォールバックになる。 */
   parts?: CommandPartSlot[];
+  /** コマンドビルダーでのカテゴリ分け。未指定は"standard"(標準コマンド)扱い。 */
+  category?: "standard" | "tool";
 }
