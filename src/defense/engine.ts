@@ -55,7 +55,7 @@ export interface DefenseScenario {
 export function createBoss1Scenario(): DefenseScenario {
   return {
     title: "インシデント対応訓練: 侵入検知",
-    stageDurationMs: 20_000,
+    stageDurationMs: 90_000,
     processes: [
       { pid: 118, name: "sshd", malicious: false, killed: false, discovered: false },
       { pid: 892, name: "cron", malicious: false, killed: false, discovered: false },

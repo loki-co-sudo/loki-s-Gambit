@@ -322,6 +322,7 @@ export class Terminal {
   start(): void {
     for (const line of BANNER) this.print(line);
     this.updatePromptLabel();
-    this.focus();
+    // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
+    // 実際にタップした時にだけフォーカスされる。
   }
 }

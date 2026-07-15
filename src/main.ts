@@ -49,6 +49,7 @@ function buildLayout(root: HTMLElement): {
   tabMail: HTMLButtonElement;
   tabTerminal: HTMLButtonElement;
   defenseOverlay: HTMLElement;
+  defenseRetireBtn: HTMLButtonElement;
   defenseWindowStack: HTMLElement;
   defenseScreen: HTMLElement;
   defenseStageBar: HTMLElement;
@@ -116,7 +117,10 @@ function buildLayout(root: HTMLElement): {
       </div>
       <div id="defense-overlay" class="defense-overlay hidden">
         <div class="defense-header">
-          <div class="defense-header__title">INCIDENT RESPONSE</div>
+          <div class="defense-header__top">
+            <div class="defense-header__title">INCIDENT RESPONSE</div>
+            <button type="button" id="defense-retire-btn" class="defense-retire-btn">リタイア</button>
+          </div>
           <div id="defense-stage-bar" class="killchain-bar"></div>
           <div class="defense-header__meta">
             <span id="defense-stage-label"></span>
@@ -173,6 +177,7 @@ function buildLayout(root: HTMLElement): {
     tabMail: root.querySelector('[data-tab="mail"]') as HTMLButtonElement,
     tabTerminal: root.querySelector('[data-tab="terminal"]') as HTMLButtonElement,
     defenseOverlay: root.querySelector("#defense-overlay") as HTMLElement,
+    defenseRetireBtn: root.querySelector("#defense-retire-btn") as HTMLButtonElement,
     defenseWindowStack: root.querySelector("#defense-window-stack") as HTMLElement,
     defenseScreen: root.querySelector("#defense-screen") as HTMLElement,
     defenseStageBar: root.querySelector("#defense-stage-bar") as HTMLElement,
@@ -235,6 +240,7 @@ function main(): void {
     tabMail,
     tabTerminal,
     defenseOverlay,
+    defenseRetireBtn,
     defenseWindowStack,
     defenseScreen,
     defenseStageBar,
@@ -287,17 +293,19 @@ function main(): void {
   renderShortcutBar(shortcuts, terminal);
 
   function showView(view: ViewName): void {
+    // 防御中に他の画面へ移動した場合、バックグラウンドでキルチェーンが走り続けないよう停止する
+    // (リタイアボタンを使わずMAIL/TERMINALタブで離れた場合の安全策)。
+    if (view !== "defense") {
+      defenseConsole.stop();
+    }
     // メール画面は常時マウントしたまま（PCのデスクトップのように背景表示を維持する）。
     terminalOverlay.classList.toggle("hidden", view !== "terminal");
     defenseOverlay.classList.toggle("hidden", view !== "defense");
     tabMail.classList.toggle("active", view === "mail");
     tabTerminal.classList.toggle("active", view === "terminal");
     mail.render();
-    if (view === "terminal") {
-      terminal.focus();
-    } else if (view === "defense") {
-      defenseConsole.focus();
-    }
+    // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
+    // タップして初めてフォーカスされる。
   }
 
   // ターミナルは背景のメール画面を暗くしない浮き窓として振る舞う。
@@ -312,6 +320,11 @@ function main(): void {
   // タイトルバーの閉じるボタン(×)でもMAILへ戻れるようにする(Linux風ウィンドウ操作)。
   terminalCloseBtn.addEventListener("click", () => showView("mail"));
   defenseOverlay.addEventListener("click", () => defenseConsole.focus());
+  // 対応の途中でもリタイアしてMAILへ戻れるようにする。ミッションは未完了のまま、後で再挑戦できる。
+  defenseRetireBtn.addEventListener("click", () => {
+    defenseConsole.retire();
+    showView("mail");
+  });
 
   const mail = new MailView(mailView, missions, (missionId) => {
     const mission = missions.missions.find((m) => m.id === missionId);

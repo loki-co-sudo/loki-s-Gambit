@@ -84,11 +84,19 @@ export class DefenseConsole {
     this.renderStageBar();
     this.applyMode("typed", { silent: true });
     this.engine.start();
-    this.focus();
+    // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
   }
 
   stop(): void {
     this.engine?.stop();
+  }
+
+  /** 対応の途中でリタイアする(キルチェーンは未決着のまま中断)。ミッションは未完了のまま、後で再挑戦できる。 */
+  retire(): void {
+    if (!this.engine || this.engine.currentOutcome !== "ongoing") return;
+    this.stop();
+    this.print("");
+    this.printError(">>> 対応を中断し、現場から退避した。");
   }
 
   focus(): void {

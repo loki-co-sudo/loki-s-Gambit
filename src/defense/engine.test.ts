@@ -54,7 +54,7 @@ describe("DefenseEngine", () => {
     const engine = new DefenseEngine(createBoss1Scenario, { onLose });
     engine.start();
     const totalStages = KILL_CHAIN_STAGES.length - 1; // final stage = loss
-    const stageDurationMs = 20_000;
+    const stageDurationMs = 90_000;
     vi.advanceTimersByTime(stageDurationMs * totalStages);
     expect(engine.currentOutcome).toBe("lost");
     expect(onLose).toHaveBeenCalledTimes(1);

@@ -4,6 +4,14 @@ function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
+/** "MM/DD HH:MM" 形式のタイムスタンプを、新しい順ソート用の比較可能な数値に変換する。 */
+function timestampSortKey(timestamp: string): number {
+  const match = timestamp.match(/(\d{2})\/(\d{2}) (\d{2}):(\d{2})/);
+  if (!match) return 0;
+  const [, month, day, hour, minute] = match;
+  return Number(`${month}${day}${hour}${minute}`);
+}
+
 export class MailView {
   private selectedId: string | null = null;
 
@@ -35,7 +43,11 @@ export class MailView {
     const list = document.createElement("div");
     list.className = "mail-list";
 
-    for (const mission of this.missions.missions) {
+    // 一般的なメールアプリと同様、新しいものが上にくるように並べ替える。
+    const sorted = [...this.missions.missions].sort(
+      (a, b) => timestampSortKey(b.mail.timestamp) - timestampSortKey(a.mail.timestamp),
+    );
+    for (const mission of sorted) {
       list.appendChild(this.buildListItem(mission));
     }
 

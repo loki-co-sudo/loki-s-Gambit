@@ -749,13 +749,38 @@ button {
   background: #0d0505;
 }
 
+.defense-header__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .defense-header__title {
   color: #ff6a6a;
   text-shadow: 0 0 6px rgba(255, 90, 90, 0.6);
   font-weight: bold;
   letter-spacing: 0.12em;
   font-size: 13px;
-  margin-bottom: 8px;
+}
+
+/* 対応の途中でもリタイアしてMAILへ戻れるボタン。誤タップしにくいよう控えめな見た目にする。 */
+.defense-retire-btn {
+  flex: 0 0 auto;
+  background: transparent;
+  color: #c98a8a;
+  border: 1px solid #7a2020;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+
+.defense-retire-btn:active {
+  background: #7a2020;
+  color: #fff;
 }
 
 .killchain-bar {
