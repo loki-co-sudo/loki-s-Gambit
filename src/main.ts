@@ -233,7 +233,8 @@ function setupTitleScreen(onDive: () => void): void {
       rain.accelerate();
 
       void (async () => {
-        await sleep(650);
+        await sleep(900); // 速度がじわっと立ち上がりきるまで待つ(急に始まった感じを避ける)
+        await sleep(220); // 最高速のトンネル抜けをひと呼吸見せる
         titleView.classList.add("flash");
         await sleep(180);
         rain.stop();

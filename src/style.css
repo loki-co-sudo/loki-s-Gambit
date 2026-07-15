@@ -159,23 +159,39 @@ button {
   }
 }
 
-/* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、マトリックスレインが加速し、 --- */
-/* タイトル文字がすっと消え、最後に緑白のフラッシュで画面が切り替わる。 */
+/* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、画面中心がトンネルのように --- */
+/* じわっと歪み始め、粒子が中心から放射状に加速しながら流れ、最後に緑白のフラッシュで切り替わる。 */
 .title-view.diving .title-content {
-  transition: opacity 200ms ease-out, transform 200ms ease-out;
+  transition: opacity 380ms ease-out, transform 380ms ease-out;
   opacity: 0;
-  transform: scale(0.9);
+  transform: scale(0.82);
 }
 
 .title-view.diving .crt-overlay {
-  transition: opacity 300ms ease-out;
+  transition: opacity 400ms ease-out;
   opacity: 0;
 }
 
 .title-view.diving #matrix-bg {
-  transition: transform 650ms cubic-bezier(0.4, 0, 1, 1), filter 650ms ease-in;
-  transform: scale(2.6);
-  filter: brightness(2.1) saturate(1.3);
+  transition: transform 1120ms cubic-bezier(0.32, 0, 0.66, 1), filter 1120ms ease-in;
+  transform: scale(1.6);
+  filter: brightness(1.8) saturate(1.25);
+}
+
+/* 画面の縁を徐々に暗くして中心だけが明るく残る「トンネルの奥をのぞき込む」ような歪みを作る。 */
+.title-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0.92) 100%);
+  opacity: 0;
+  transition: opacity 1100ms ease-in;
+}
+
+.title-view.diving::after {
+  opacity: 1;
 }
 
 .warp-flash {

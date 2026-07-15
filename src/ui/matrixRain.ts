@@ -1,5 +1,14 @@
-const GLYPHS =
-  "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$#%&+-*/=";
+const GLYPHS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$#%&+-*/=";
+
+function randomGlyph(): string {
+  return GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+}
+
+interface DiveParticle {
+  angle: number;
+  distance: number;
+  glyph: string;
+}
 
 export class MatrixRain {
   private readonly ctx: CanvasRenderingContext2D;
@@ -9,13 +18,17 @@ export class MatrixRain {
   private animationId: number | null = null;
   private lastFrameTime = 0;
   private shouldRun = false;
-  /** タイトル→メール遷移時の「サイバー空間に潜り込む」演出中はtrue。落下速度・密度・残像を強める。 */
+  /** タイトル→メール遷移時の「サイバー空間に潜り込む」演出中はtrue。通常の雨ではなく中心から放射するトンネル演出に切り替える。 */
   private diving = false;
-  private speedMultiplier = 1;
+  private diveStartTime = 0;
+  private diveParticles: DiveParticle[] = [];
 
   private readonly fontSize = 16;
   private readonly frameIntervalMs = 60;
-  private readonly divingFrameIntervalMs = 20;
+  private readonly divingFrameIntervalMs = 16;
+  private readonly diveParticleCount = 170;
+  /** 速度が最高潮に達するまでの時間。急に始まった感じにならないよう、ゆっくり立ち上げる。 */
+  private readonly diveRampMs = 900;
   private readonly reducedMotion: boolean;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -52,11 +65,20 @@ export class MatrixRain {
     this.pauseAnimation();
   }
 
-  /** タイトル→メール遷移の「潜り込む」演出用に、落下速度・密度・残像を一時的に強める。 */
+  /**
+   * タイトル→メール遷移の「潜り込む」演出を開始する。通常の縦の雨から、画面中心から
+   * 放射状に飛び出す粒子群(トンネルを飛び抜けるような表現)に切り替える。
+   * 速度は一瞬で最大にならず、diveRampMsかけて滑らかに立ち上がる。
+   */
   accelerate(): void {
     if (this.reducedMotion) return;
     this.diving = true;
-    this.speedMultiplier = 3;
+    this.diveStartTime = performance.now();
+    this.diveParticles = Array.from({ length: this.diveParticleCount }, () => ({
+      angle: Math.random() * Math.PI * 2,
+      distance: Math.random() * 80,
+      glyph: randomGlyph(),
+    }));
   }
 
   clear(): void {
@@ -84,29 +106,74 @@ export class MatrixRain {
   }
 
   private drawFrame(): void {
+    if (this.diving) {
+      this.drawDiveFrame();
+    } else {
+      this.drawRainFrame();
+    }
+  }
+
+  private drawRainFrame(): void {
     const ctx = this.ctx;
-    // 潜り込み演出中は残像を長く(=薄い上塗り)して、光の筋が流れるような見た目にする。
-    ctx.fillStyle = this.diving ? "rgba(4, 7, 4, 0.08)" : "rgba(4, 7, 4, 0.18)";
+    ctx.fillStyle = "rgba(4, 7, 4, 0.18)";
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.font = `${this.fontSize}px monospace`;
+    ctx.textAlign = "left";
     ctx.textBaseline = "top";
 
-    const headThreshold = this.diving ? 0.9 : 0.975;
-
     for (let i = 0; i < this.columnDrops.length; i++) {
-      const glyph = GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+      const glyph = randomGlyph();
       const x = i * this.fontSize;
       const y = this.columnDrops[i] * this.fontSize;
 
-      const isHead = Math.random() > headThreshold;
+      const isHead = Math.random() > 0.975;
       ctx.fillStyle = isHead ? "#c8ffd8" : "rgba(40, 200, 90, 0.75)";
       ctx.fillText(glyph, x, y);
 
       if (y > this.height && Math.random() > 0.975) {
         this.columnDrops[i] = 0;
       } else {
-        this.columnDrops[i] += this.speedMultiplier;
+        this.columnDrops[i]++;
       }
+    }
+  }
+
+  /** 中心から放射状に粒子が飛び出す「トンネルに潜り込む」演出フレーム。 */
+  private drawDiveFrame(): void {
+    const ctx = this.ctx;
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    const maxDistance = Math.hypot(cx, cy) * 1.05;
+
+    const elapsed = performance.now() - this.diveStartTime;
+    const rampProgress = Math.min(1, elapsed / this.diveRampMs);
+    const eased = rampProgress * rampProgress; // ease-in: 急に始まらず、じわっと加速する
+    const baseSpeed = 3 + eased * 30;
+
+    // 残像はやや長め(薄い上塗り)にして、粒子が光の筋のように尾を引くようにする。
+    ctx.fillStyle = `rgba(3, 6, 4, ${0.24 - eased * 0.12})`;
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (const p of this.diveParticles) {
+      // 中心に近いほどゆっくり、外側(=手前)に来るほど速くなる=遠近感のある加速。
+      p.distance += baseSpeed * (0.35 + p.distance / maxDistance);
+      if (p.distance > maxDistance) {
+        p.distance = 0;
+        p.angle = Math.random() * Math.PI * 2;
+        p.glyph = randomGlyph();
+        continue;
+      }
+
+      const t = p.distance / maxDistance;
+      const size = 6 + t * 46;
+      const x = cx + Math.cos(p.angle) * p.distance;
+      const y = cy + Math.sin(p.angle) * p.distance;
+
+      ctx.font = `${size}px monospace`;
+      ctx.fillStyle = t > 0.6 ? "#e8fff0" : "rgba(60, 220, 120, 0.85)";
+      ctx.fillText(p.glyph, x, y);
     }
   }
 }
