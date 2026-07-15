@@ -36,7 +36,7 @@ export class MailView {
 
     const header = document.createElement("div");
     header.className = "mail-app-header";
-    const unreadCount = this.missions.missions.filter((m) => !m.accepted).length;
+    const unreadCount = this.missions.missions.filter((m) => !m.read).length;
     header.textContent = unreadCount > 0 ? `受信トレイ (${unreadCount})` : "受信トレイ";
     wrapper.appendChild(header);
 
@@ -56,7 +56,7 @@ export class MailView {
   }
 
   private buildListItem(mission: Mission): HTMLElement {
-    const unread = !mission.accepted;
+    const unread = !mission.read;
 
     const item = document.createElement("button");
     item.type = "button";
@@ -97,6 +97,7 @@ export class MailView {
 
     item.addEventListener("click", () => {
       this.selectedId = mission.id;
+      this.missions.markRead(mission.id);
       this.render();
     });
 

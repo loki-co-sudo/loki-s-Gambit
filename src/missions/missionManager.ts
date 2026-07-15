@@ -14,6 +14,8 @@ export interface Mission {
   mail: MissionMail;
   accepted: boolean;
   completed: boolean;
+  /** メール詳細を開いたかどうか(既読)。ミッション受注(accepted)とは別の契機。 */
+  read: boolean;
   /** 省略時は既存の攻撃/ログ解析ミッション(TERMINAL)。"defense"は防御コンソールを起動する。 */
   kind?: "attack" | "defense";
 }
@@ -49,6 +51,7 @@ export class MissionManager {
       },
       accepted: false,
       completed: false,
+      read: false,
     },
     {
       id: "privilege-escalation",
@@ -77,6 +80,7 @@ export class MissionManager {
       },
       accepted: false,
       completed: false,
+      read: false,
     },
     {
       id: "defense-drill-1",
@@ -108,6 +112,7 @@ export class MissionManager {
       },
       accepted: false,
       completed: false,
+      read: false,
     },
   ];
 
@@ -117,6 +122,12 @@ export class MissionManager {
     const mission = this.missions.find((m) => m.id === missionId);
     if (mission) mission.accepted = true;
     return mission;
+  }
+
+  /** メール詳細を開いた際に既読にする。ミッション受注(accept)とは独立した契機。 */
+  markRead(missionId: string): void {
+    const mission = this.missions.find((m) => m.id === missionId);
+    if (mission) mission.read = true;
   }
 
   submit(flag: string, print: MissionPrintFn, printError: MissionPrintFn): void {
