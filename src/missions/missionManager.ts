@@ -14,6 +14,8 @@ export interface Mission {
   mail: MissionMail;
   accepted: boolean;
   completed: boolean;
+  /** 省略時は既存の攻撃/ログ解析ミッション(TERMINAL)。"defense"は防御コンソールを起動する。 */
+  kind?: "attack" | "defense";
 }
 
 export type MissionPrintFn = (line?: string) => void;
@@ -76,6 +78,37 @@ export class MissionManager {
       accepted: false,
       completed: false,
     },
+    {
+      id: "defense-drill-1",
+      title: "訓練: インシデントレスポンス",
+      kind: "defense",
+      briefing: [
+        "何者かによる侵入を検知した。ps / ss / crontab -l で調査し、",
+        "kill / block / remove で対応せよ。キルチェーンが最終段階に達する前が勝負だ。",
+      ],
+      mail: {
+        fromName: "社内セキュリティチーム",
+        from: "root@corp-sec.local",
+        subject: "インシデント対応訓練のお願い",
+        preview: "侵入対応(インシデントレスポンス)の訓練環境を用意した。",
+        timestamp: "07/13 10:00",
+        body: [
+          "お疲れ様です。",
+          "",
+          "実戦を想定した侵入対応(インシデントレスポンス)の訓練環境を用意しました。",
+          "本番の依頼ではありませんが、いずれ来る本物の攻撃に備えて、",
+          "手が空いたときに試しておいてください。",
+          "",
+          "調査(ps/ss/crontab -l)で侵入の痕跡を見つけ、封じ込め(kill/block)と",
+          "根絶(remove)で対応してください。焦って無関係のプロセスや通信を",
+          "巻き込むと、かえって被害が広がります。",
+          "",
+          "- 社内セキュリティチーム",
+        ],
+      },
+      accepted: false,
+      completed: false,
+    },
   ];
 
   private readonly correctIp = "192.168.1.100";
@@ -106,5 +139,11 @@ export class MissionManager {
     if (!mission || mission.completed) return;
     mission.completed = true;
     print("root権限を奪取した！ ミッション2クリア。");
+  }
+
+  /** 防御コンソール等、TERMINAL以外のUIから完了フラグを立てるための汎用メソッド。 */
+  markCompleted(missionId: string): void {
+    const mission = this.missions.find((m) => m.id === missionId);
+    if (mission) mission.completed = true;
   }
 }

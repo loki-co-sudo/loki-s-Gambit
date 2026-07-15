@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DefenseEngine, KILL_CHAIN_STAGES, createBoss1Scenario } from "./engine";
+
+describe("DefenseEngine", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("starts at stage 0 and ongoing", () => {
+    const engine = new DefenseEngine(createBoss1Scenario);
+    const snap = engine.snapshot();
+    expect(snap.stageIndex).toBe(0);
+    expect(snap.outcome).toBe("ongoing");
+  });
+
+  it("refuses to kill an undiscovered process", () => {
+    const engine = new DefenseEngine(createBoss1Scenario);
+    const result = engine.killProcess(4471);
+    expect(result.ok).toBe(false);
+  });
+
+  it("wins once every malicious process/connection/persistence entry is handled", () => {
+    const onWin = vi.fn();
+    const engine = new DefenseEngine(createBoss1Scenario, { onWin });
+    engine.investigateProcesses();
+    engine.investigateConnections();
+    engine.investigatePersistence();
+
+    expect(engine.killProcess(4471)).toMatchObject({ ok: true, malicious: true });
+    expect(onWin).not.toHaveBeenCalled();
+    expect(engine.blockConnection("conn-2")).toMatchObject({ ok: true, malicious: true });
+    expect(onWin).not.toHaveBeenCalled();
+    expect(engine.removePersistence("pers-2")).toMatchObject({ ok: true, malicious: true });
+
+    expect(onWin).toHaveBeenCalledTimes(1);
+    expect(engine.currentOutcome).toBe("won");
+  });
+
+  it("penalizes killing a legitimate process by advancing the stage", () => {
+    const engine = new DefenseEngine(createBoss1Scenario);
+    engine.investigateProcesses();
+    expect(engine.snapshot().stageIndex).toBe(0);
+    const result = engine.killProcess(118); // sshd, legit
+    expect(result).toMatchObject({ ok: true, malicious: false });
+    expect(engine.snapshot().stageIndex).toBe(1);
+  });
+
+  it("loses once the kill chain reaches the final stage", () => {
+    const onLose = vi.fn();
+    const engine = new DefenseEngine(createBoss1Scenario, { onLose });
+    engine.start();
+    const totalStages = KILL_CHAIN_STAGES.length - 1; // final stage = loss
+    const stageDurationMs = 20_000;
+    vi.advanceTimersByTime(stageDurationMs * totalStages);
+    expect(engine.currentOutcome).toBe("lost");
+    expect(onLose).toHaveBeenCalledTimes(1);
+    engine.stop();
+  });
+
+  it("retry resets stage, outcome, and scenario state", () => {
+    const engine = new DefenseEngine(createBoss1Scenario);
+    engine.investigateProcesses();
+    engine.killProcess(118);
+    expect(engine.snapshot().stageIndex).toBe(1);
+
+    engine.retry();
+
+    expect(engine.snapshot().stageIndex).toBe(0);
+    expect(engine.currentOutcome).toBe("ongoing");
+    expect(engine.processes.every((p) => !p.discovered && !p.killed)).toBe(true);
+    engine.stop();
+  });
+});

@@ -18,9 +18,25 @@ export interface CommandContext extends TerminalIO {
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;
 
+/**
+ * パーツ選択方式(コマンド選択制)の入力UIが、このコマンドの引数をどう組み立てさせるかを表す1スロット分の仕様。
+ * getChoices はUI描画のたびにctx(現在のcwd・セッション状態等)を見て動的に選択肢を計算する。
+ */
+export interface CommandPartSlot {
+  label: string;
+  getChoices: (ctx: CommandContext) => string[];
+  allowFreeText?: boolean;
+  freeTextPlaceholder?: string;
+  optional?: boolean;
+  /** trueの場合、値をトークンとして自動クォートせずそのまま連結する(複数引数をまとめた選択肢向け)。 */
+  raw?: boolean;
+}
+
 export interface Command {
   name: string;
   summary: string;
   usage?: string;
   run: CommandHandler;
+  /** パーツ選択方式で組み立てる際のスロット定義。未指定のコマンドは自由入力1枠のフォールバックになる。 */
+  parts?: CommandPartSlot[];
 }

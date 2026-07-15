@@ -4,6 +4,14 @@ export const submit: Command = {
   name: "submit",
   summary: "ミッションの解答を提出する",
   usage: "submit <answer>",
+  parts: [
+    {
+      label: "解答",
+      getChoices: () => [],
+      allowFreeText: true,
+      freeTextPlaceholder: "調査で判明した答えを入力",
+    },
+  ],
   run(args, ctx) {
     if (args.length === 0) {
       ctx.print("usage: submit <answer>");

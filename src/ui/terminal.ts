@@ -3,6 +3,7 @@ import { Mission, MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
+import { BuilderCommand, CommandBuilder } from "./commandBuilder";
 
 const BANNER = [
   "Loki's Gambit v0.1",
@@ -12,6 +13,15 @@ const BANNER = [
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export type InputMode = "typed" | "parts";
+
+export interface TerminalUiExtras {
+  modeToggleEl: HTMLElement;
+  builderContainerEl: HTMLElement;
+  shortcutsEl: HTMLElement;
+  inputRowEl: HTMLElement;
 }
 
 export class Terminal {
@@ -28,18 +38,25 @@ export class Terminal {
 
   private pendingResolve: ((value: string) => void) | null = null;
 
+  private readonly ui: TerminalUiExtras;
+  private readonly builder: CommandBuilder;
+  private mode: InputMode = "typed";
+  private modeBeforePrompt: InputMode | null = null;
+
   constructor(
     screenEl: HTMLElement,
     inputEl: HTMLInputElement,
     promptEl: HTMLElement,
     session: SessionState,
     missions: MissionManager,
+    ui: TerminalUiExtras,
   ) {
     this.screenEl = screenEl;
     this.inputEl = inputEl;
     this.promptEl = promptEl;
     this.session = session;
     this.missions = missions;
+    this.ui = ui;
 
     this.ctx = {
       session: this.session,
@@ -49,7 +66,54 @@ export class Terminal {
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
     };
 
+    this.builder = new CommandBuilder(
+      this.ui.builderContainerEl,
+      () => this.buildCommandSpecs(),
+      (line) => this.submitLine(line),
+    );
+
     this.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
+    this.setupModeToggle();
+    this.applyMode("typed", { silent: true });
+  }
+
+  private buildCommandSpecs(): BuilderCommand[] {
+    return [...COMMANDS.values()].map((cmd) => ({
+      name: cmd.name,
+      summary: cmd.summary,
+      slots: (
+        cmd.parts ?? [{ label: "引数(任意)", getChoices: () => [], allowFreeText: true, optional: true }]
+      ).map((slot) => ({
+        label: slot.label,
+        choices: slot.getChoices(this.ctx),
+        allowFreeText: slot.allowFreeText,
+        freeTextPlaceholder: slot.freeTextPlaceholder,
+        optional: slot.optional,
+        raw: slot.raw,
+      })),
+    }));
+  }
+
+  private setupModeToggle(): void {
+    const buttons = this.ui.modeToggleEl.querySelectorAll<HTMLButtonElement>(".mode-toggle__btn");
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => this.applyMode((btn.dataset.mode as InputMode) ?? "typed"));
+    });
+  }
+
+  private applyMode(mode: InputMode, opts?: { silent?: boolean }): void {
+    this.mode = mode;
+    this.ui.modeToggleEl
+      .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
+      .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
+    this.ui.shortcutsEl.classList.toggle("hidden", mode !== "typed");
+    this.ui.inputRowEl.classList.toggle("hidden", mode !== "typed");
+    this.ui.builderContainerEl.classList.toggle("hidden", mode !== "parts");
+    if (mode === "parts") {
+      this.builder.render();
+    } else if (!opts?.silent) {
+      this.focus();
+    }
   }
 
   print(line = ""): void {
@@ -93,6 +157,10 @@ export class Terminal {
     this.inputEl.type = masked ? "password" : "text";
     this.inputEl.value = "";
     this.inputEl.disabled = false;
+    if (this.mode === "parts") {
+      this.modeBeforePrompt = "parts";
+      this.applyMode("typed", { silent: true });
+    }
     this.focus();
     return new Promise((resolve) => {
       this.pendingResolve = resolve;
@@ -110,11 +178,20 @@ export class Terminal {
       this.inputEl.type = "text";
       this.inputEl.disabled = true;
       resolve(value);
+      if (this.modeBeforePrompt) {
+        const restore = this.modeBeforePrompt;
+        this.modeBeforePrompt = null;
+        this.applyMode(restore, { silent: true });
+      }
       return;
     }
 
-    this.print(`${this.promptEl.textContent}${value}`);
     this.inputEl.value = "";
+    this.submitLine(value);
+  }
+
+  private submitLine(value: string): void {
+    this.print(`${this.promptEl.textContent}${value}`);
     if (value.trim().length > 0) {
       this.history.push(value);
       this.historyIndex = this.history.length;
@@ -129,7 +206,11 @@ export class Terminal {
     } finally {
       this.inputEl.disabled = false;
       this.updatePromptLabel();
-      this.focus();
+      if (this.mode === "parts") {
+        this.builder.render();
+      } else {
+        this.focus();
+      }
     }
   }
 

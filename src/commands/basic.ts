@@ -1,9 +1,29 @@
-import { Command } from "../shell/context";
+import { Command, CommandContext } from "../shell/context";
+
+function dirNames(ctx: CommandContext): string[] {
+  const result = ctx.session.vfs.list(".");
+  if (!result.ok) return [];
+  return result.entries.filter((n) => n.type === "dir" && !n.name.startsWith(".")).map((n) => n.name);
+}
+
+function fileNames(ctx: CommandContext): string[] {
+  const result = ctx.session.vfs.list(".");
+  if (!result.ok) return [];
+  return result.entries.filter((n) => n.type === "file" && !n.name.startsWith(".")).map((n) => n.name);
+}
 
 export const ls: Command = {
   name: "ls",
   summary: "ディレクトリの内容を一覧表示する",
   usage: "ls [-a] [path]",
+  parts: [
+    {
+      label: "対象ディレクトリ(省略可)",
+      getChoices: (ctx) => ["..", ...dirNames(ctx)],
+      allowFreeText: true,
+      optional: true,
+    },
+  ],
   run(args, ctx) {
     const showAll = args.includes("-a") || args.includes("-la") || args.includes("-al");
     const target = args.find((a) => !a.startsWith("-")) ?? ".";
@@ -25,6 +45,13 @@ export const cd: Command = {
   name: "cd",
   summary: "ディレクトリを移動する",
   usage: "cd [path]",
+  parts: [
+    {
+      label: "移動先",
+      getChoices: (ctx) => ["..", ...dirNames(ctx)],
+      allowFreeText: true,
+    },
+  ],
   run(args, ctx) {
     const target = args[0] ?? "/home/user";
     const result = ctx.session.vfs.changeDir(target);
@@ -44,6 +71,13 @@ export const cat: Command = {
   name: "cat",
   summary: "ファイルの内容を表示する",
   usage: "cat <file>",
+  parts: [
+    {
+      label: "ファイル",
+      getChoices: (ctx) => fileNames(ctx),
+      allowFreeText: true,
+    },
+  ],
   run(args, ctx) {
     if (args.length === 0) {
       ctx.print("cat: 引数が必要です");
@@ -76,10 +110,25 @@ export const echo: Command = {
   },
 };
 
+const COMMON_GREP_PATTERNS = ["Failed", "Accepted", "root", "error", "invalid"];
+
 export const grep: Command = {
   name: "grep",
   summary: "キーワードを含む行を抽出する",
   usage: "grep <keyword> <file>",
+  parts: [
+    {
+      label: "検索パターン",
+      getChoices: () => COMMON_GREP_PATTERNS,
+      allowFreeText: true,
+      freeTextPlaceholder: "例: 192.168",
+    },
+    {
+      label: "対象ファイル",
+      getChoices: (ctx) => fileNames(ctx),
+      allowFreeText: true,
+    },
+  ],
   run(args, ctx) {
     if (args.length < 2) {
       ctx.print("grep: usage: grep <keyword> <file>");

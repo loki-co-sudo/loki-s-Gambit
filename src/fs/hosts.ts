@@ -32,3 +32,6 @@ const HOSTS: HostDef[] = [
 export function findHostByIp(ip: string): HostDef | undefined {
   return HOSTS.find((h) => h.ip === ip || h.hostname === ip);
 }
+
+/** パーツ選択方式のUIで対象IPの選択肢として提示する既知ホストの一覧。 */
+export const KNOWN_HOST_IPS: string[] = HOSTS.map((h) => h.ip);

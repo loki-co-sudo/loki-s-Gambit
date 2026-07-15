@@ -1,4 +1,4 @@
-import { findHostByIp } from "../fs/hosts";
+import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
 import { Command } from "../shell/context";
 
 function sleep(ms: number): Promise<void> {
@@ -9,6 +9,13 @@ export const nmap: Command = {
   name: "nmap",
   summary: "指定したホストのポートスキャンを行う",
   usage: "nmap <IP>",
+  parts: [
+    {
+      label: "対象IP",
+      getChoices: () => KNOWN_HOST_IPS,
+      allowFreeText: true,
+    },
+  ],
   async run(args, ctx) {
     const ip = args.find((a) => !a.startsWith("-"));
     if (!ip) {

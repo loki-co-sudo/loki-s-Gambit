@@ -1,4 +1,4 @@
-import { findHostByIp } from "../fs/hosts";
+import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
 import { Command } from "../shell/context";
 
 function sleep(ms: number): Promise<void> {
@@ -15,6 +15,13 @@ export const ssh: Command = {
   name: "ssh",
   summary: "SSHでリモートホストへ接続する",
   usage: "ssh <user>@<IP>",
+  parts: [
+    {
+      label: "接続先(user@IP)",
+      getChoices: () => KNOWN_HOST_IPS.map((ip) => `user@${ip}`),
+      allowFreeText: true,
+    },
+  ],
   async run(args, ctx) {
     const spec = args.find((a) => a.includes("@"));
     if (!spec) {
@@ -72,6 +79,14 @@ export const sudo: Command = {
   name: "sudo",
   summary: "他ユーザー(既定ではroot)としてコマンドを実行する",
   usage: "sudo -l | sudo <command>",
+  parts: [
+    {
+      label: "実行内容",
+      getChoices: () => ["-l", "find . -exec /bin/sh \\;"],
+      allowFreeText: true,
+      raw: true,
+    },
+  ],
   async run(args, ctx) {
     const { hostname, isRoot } = ctx.session.current;
 
@@ -140,6 +155,15 @@ export const hydra: Command = {
   name: "hydra",
   summary: "パスワードリストを使ったブルートフォース攻撃を行う",
   usage: "hydra -l <user> -P <wordlist> ssh://<IP>",
+  parts: [
+    {
+      label: "実行内容",
+      getChoices: () =>
+        KNOWN_HOST_IPS.map((ip) => `-l user -P /usr/share/wordlists/rockyou-mini.txt ssh://${ip}`),
+      allowFreeText: true,
+      raw: true,
+    },
+  ],
   async run(args, ctx) {
     const lIndex = args.indexOf("-l");
     const pIndex = args.indexOf("-P");

@@ -1,13 +1,14 @@
 import { createInitialFileSystem } from "./fs/world";
 import { MissionManager } from "./missions/missionManager";
 import { SessionState } from "./shell/session";
+import { DefenseConsole } from "./ui/defenseConsole";
 import { MailView } from "./ui/mailView";
 import { MatrixRain } from "./ui/matrixRain";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
 import "./style.css";
 
-type ViewName = "mail" | "terminal";
+type ViewName = "mail" | "terminal" | "defense";
 
 function setViewportHeightVar(): void {
   const height = window.visualViewport?.height ?? window.innerHeight;
@@ -21,8 +22,22 @@ function buildLayout(root: HTMLElement): {
   prompt: HTMLElement;
   input: HTMLInputElement;
   shortcuts: HTMLElement;
+  modeToggle: HTMLElement;
+  commandBuilder: HTMLElement;
+  inputRow: HTMLElement;
   tabMail: HTMLButtonElement;
   tabTerminal: HTMLButtonElement;
+  defenseOverlay: HTMLElement;
+  defenseScreen: HTMLElement;
+  defenseStageBar: HTMLElement;
+  defenseStageLabel: HTMLElement;
+  defenseTimer: HTMLElement;
+  defenseModeToggle: HTMLElement;
+  defenseCommandBuilder: HTMLElement;
+  defenseInputRow: HTMLElement;
+  defenseInput: HTMLInputElement;
+  defensePrompt: HTMLElement;
+  defenseResult: HTMLElement;
 } {
   root.innerHTML = `
     <header class="app-header">
@@ -46,13 +61,40 @@ function buildLayout(root: HTMLElement): {
           </div>
           <div class="terminal-body">
             <div id="screen" class="screen"></div>
+            <div id="mode-toggle" class="mode-toggle">
+              <button type="button" class="mode-toggle__btn active" data-mode="typed">手打ち</button>
+              <button type="button" class="mode-toggle__btn" data-mode="parts">パーツ選択</button>
+            </div>
+            <div id="command-builder" class="command-builder-container hidden"></div>
             <div id="shortcuts" class="shortcut-bar"></div>
-            <div class="input-row">
+            <div class="input-row" id="input-row">
               <span id="prompt" class="prompt"></span>
               <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
                 autocorrect="off" spellcheck="false" inputmode="text" />
             </div>
           </div>
+        </div>
+      </div>
+      <div id="defense-overlay" class="defense-overlay hidden">
+        <div class="defense-header">
+          <div class="defense-header__title">INCIDENT RESPONSE</div>
+          <div id="defense-stage-bar" class="killchain-bar"></div>
+          <div class="defense-header__meta">
+            <span id="defense-stage-label"></span>
+            <span id="defense-timer" class="defense-timer"></span>
+          </div>
+        </div>
+        <div id="defense-screen" class="screen defense-screen"></div>
+        <div id="defense-result" class="defense-result-overlay hidden"></div>
+        <div id="defense-mode-toggle" class="mode-toggle">
+          <button type="button" class="mode-toggle__btn active" data-mode="typed">手打ち</button>
+          <button type="button" class="mode-toggle__btn" data-mode="parts">パーツ選択</button>
+        </div>
+        <div id="defense-command-builder" class="command-builder-container hidden"></div>
+        <div class="input-row" id="defense-input-row">
+          <span id="defense-prompt" class="prompt"></span>
+          <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
+            autocorrect="off" spellcheck="false" inputmode="text" />
         </div>
       </div>
     </div>
@@ -64,8 +106,22 @@ function buildLayout(root: HTMLElement): {
     prompt: root.querySelector("#prompt") as HTMLElement,
     input: root.querySelector("#cmd-input") as HTMLInputElement,
     shortcuts: root.querySelector("#shortcuts") as HTMLElement,
+    modeToggle: root.querySelector("#mode-toggle") as HTMLElement,
+    commandBuilder: root.querySelector("#command-builder") as HTMLElement,
+    inputRow: root.querySelector("#input-row") as HTMLElement,
     tabMail: root.querySelector('[data-tab="mail"]') as HTMLButtonElement,
     tabTerminal: root.querySelector('[data-tab="terminal"]') as HTMLButtonElement,
+    defenseOverlay: root.querySelector("#defense-overlay") as HTMLElement,
+    defenseScreen: root.querySelector("#defense-screen") as HTMLElement,
+    defenseStageBar: root.querySelector("#defense-stage-bar") as HTMLElement,
+    defenseStageLabel: root.querySelector("#defense-stage-label") as HTMLElement,
+    defenseTimer: root.querySelector("#defense-timer") as HTMLElement,
+    defenseModeToggle: root.querySelector("#defense-mode-toggle") as HTMLElement,
+    defenseCommandBuilder: root.querySelector("#defense-command-builder") as HTMLElement,
+    defenseInputRow: root.querySelector("#defense-input-row") as HTMLElement,
+    defenseInput: root.querySelector("#defense-cmd-input") as HTMLInputElement,
+    defensePrompt: root.querySelector("#defense-prompt") as HTMLElement,
+    defenseResult: root.querySelector("#defense-result") as HTMLElement,
   };
 }
 
@@ -94,24 +150,69 @@ function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
 
-  const { mailView, terminalOverlay, screen, prompt, input, shortcuts, tabMail, tabTerminal } = buildLayout(root);
+  const {
+    mailView,
+    terminalOverlay,
+    screen,
+    prompt,
+    input,
+    shortcuts,
+    modeToggle,
+    commandBuilder,
+    inputRow,
+    tabMail,
+    tabTerminal,
+    defenseOverlay,
+    defenseScreen,
+    defenseStageBar,
+    defenseStageLabel,
+    defenseTimer,
+    defenseModeToggle,
+    defenseCommandBuilder,
+    defenseInputRow,
+    defenseInput,
+    defensePrompt,
+    defenseResult,
+  } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
   const missions = new MissionManager();
-  const terminal = new Terminal(screen, input, prompt, session, missions);
+  const terminal = new Terminal(screen, input, prompt, session, missions, {
+    modeToggleEl: modeToggle,
+    builderContainerEl: commandBuilder,
+    shortcutsEl: shortcuts,
+    inputRowEl: inputRow,
+  });
+
+  const defenseConsole = new DefenseConsole({
+    screenEl: defenseScreen,
+    stageBarEl: defenseStageBar,
+    stageLabelEl: defenseStageLabel,
+    timerEl: defenseTimer,
+    modeToggleEl: defenseModeToggle,
+    builderContainerEl: defenseCommandBuilder,
+    inputRowEl: defenseInputRow,
+    inputEl: defenseInput,
+    promptEl: defensePrompt,
+    resultOverlayEl: defenseResult,
+  });
 
   renderShortcutBar(shortcuts, terminal);
 
   terminalOverlay.addEventListener("click", () => terminal.focus());
+  defenseOverlay.addEventListener("click", () => defenseConsole.focus());
 
   function showView(view: ViewName): void {
     // メール画面は常時マウントしたまま（PCのデスクトップのように背景表示を維持する）。
     terminalOverlay.classList.toggle("hidden", view !== "terminal");
+    defenseOverlay.classList.toggle("hidden", view !== "defense");
     tabMail.classList.toggle("active", view === "mail");
     tabTerminal.classList.toggle("active", view === "terminal");
     mail.render();
     if (view === "terminal") {
       terminal.focus();
+    } else if (view === "defense") {
+      defenseConsole.focus();
     }
   }
 
@@ -120,6 +221,16 @@ function main(): void {
     if (!mission) return;
     const alreadyAccepted = mission.accepted;
     missions.accept(missionId);
+
+    if (mission.kind === "defense") {
+      showView("defense");
+      defenseConsole.start((won) => {
+        if (won) missions.markCompleted(mission.id);
+        showView("mail");
+      });
+      return;
+    }
+
     showView("terminal");
     if (!alreadyAccepted) {
       void terminal.deliverMissionBriefing(mission);
