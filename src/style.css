@@ -162,13 +162,6 @@ button {
 /* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、まず画面が水面のように波打って --- */
 /* 歪み(rippling)、その歪みが収まりながら中心から放射状のトンネルがじわっと形成され(diving)、 */
 /* 画面いっぱいに広がったところでゆっくり暗転する(fading)、という3段階で構成する。 */
-.visually-hidden-svg {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-}
-
 /* rippling→divingへ切り替わってもタイトル文字が再度フェードインしてこないよう、 */
 /* 両方の状態で非表示を維持する(rippling専用にすると、クラス切り替え時に一瞬opacity:1へ戻ってしまう)。 */
 .title-view.rippling .title-content,
@@ -182,11 +175,6 @@ button {
 .title-view.diving .crt-overlay {
   transition: opacity 400ms ease-out;
   opacity: 0;
-}
-
-/* 水面のような歪み。SVGのfeTurbulence+feDisplacementMap(#screen-ripple)をCSS filterとして適用する。 */
-.title-view.rippling #matrix-bg {
-  filter: url(#screen-ripple);
 }
 
 .title-view.diving #matrix-bg {

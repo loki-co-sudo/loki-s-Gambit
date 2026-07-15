@@ -38,7 +38,7 @@ public/       manifest.json, service-worker.js, favicon.svg/ico, apple-touch-ico
 ## ゲームシステム(タイトル → デスクトップ → メール → ターミナル)
 
 - 起動直後は **タイトル画面**。ENTERをタップすると、**「サイバー空間に潜り込む」演出**が3段階で再生される(`prefers-reduced-motion`設定時は全てスキップして即座に遷移する):
-  1. **rippling(~700ms)**: 画面がまず水面のように波打って歪む。SVGの`feTurbulence`+`feDisplacementMap`(`#screen-ripple`)をCSS `filter`として`#matrix-bg`に適用し、タイトル文字はフェードアウトする。
+  1. **rippling(~700ms)**: 画面中心にしずくを落としたような同心円の波紋が外側へ広がりながら振幅を減衰させて画面を歪ませる(`MatrixRain.ripple`/`drawRippleFrame`)。歪ませる前の「素の雨」を毎フレーム専用バッファに描き、低解像度バッファ上でピクセル単位の放射方向サンプリングを行ってから拡大描画することで、輪帯の境界に継ぎ目のない滑らかな水面の屈折を作る。タイトル文字はフェードアウトする。
   2. **diving(~1550ms)**: 歪みが収まりながら、画面中心から放射状に粒子が飛び出す「トンネルを飛び抜ける」表現に切り替わる(`MatrixRain.accelerate`/`drawDiveFrame`)。速度は一瞬で最大にならず`diveRampMs`(既定1200ms)かけてじわっと立ち上がり、画面の縁を暗くするビネット(`.title-view::after`)が中心に向かって閉じていくことでトンネルが画面いっぱいに広がる。
   3. **fading(~600ms)**: トンネルが画面を満たした状態から`.dive-fade`でゆっくり暗転し、タイトル画面を隠してデスクトップ画面の起動シーケンスへつなぐ。
 - 続いて **デスクトップ画面**(`src/ui/desktopView.ts`)が表示される。「LOKI OS v3.1.4 booting...」のような簡易ブート文言が数行流れた後(`DesktopView.bootAndShow`)、PCのデスクトップのようにアイコン(現状は「MAIL」のみ)とタスクバー(常時更新される時計付き)が現れる。**PCが起動する感じ**を演出するための画面で、まだ何のアプリも開いていない状態を表す。ブート文言のオーバーレイは`pointer-events: none`にしてあり、表示中でも下のMAILアイコンへのタップは妨げない。

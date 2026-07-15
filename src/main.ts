@@ -205,7 +205,7 @@ function sleep(ms: number): Promise<void> {
 
 /**
  * ENTERタップ後の「サイバー空間に潜り込む」演出を、3段階に分けて再生する。
- * 1. rippling: 画面が水面のように波打って歪む(SVGのfeDisplacementMapによるリップル)
+ * 1. rippling: 中心にしずくを落とした水面のように、画面中心から輪状の波紋が広がって歪む
  * 2. diving:   歪みが収まり、中心から放射状に広がるトンネルがじわっと形成され、画面いっぱいに広がる
  * 3. fading:   トンネルが画面を満たした状態からゆっくり暗転する
  * この後、タイトル画面を隠してデスクトップ画面の起動シーケンスへつながる。
@@ -215,7 +215,6 @@ function setupTitleScreen(onDive: () => void): void {
   const canvas = document.getElementById("matrix-bg");
   const startButton = document.getElementById("start-button");
   const diveFade = document.getElementById("dive-fade");
-  const rippleAnim = document.getElementById("screen-ripple-anim");
   if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton || !diveFade) return;
 
   const rain = new MatrixRain(canvas);
@@ -234,9 +233,7 @@ function setupTitleScreen(onDive: () => void): void {
       }
 
       titleView.classList.add("rippling");
-      if (rippleAnim && "beginElement" in rippleAnim) {
-        (rippleAnim as unknown as { beginElement: () => void }).beginElement();
-      }
+      rain.ripple();
 
       void (async () => {
         await sleep(700); // 波打つ歪みを見せる
