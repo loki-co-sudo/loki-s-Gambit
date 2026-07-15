@@ -58,7 +58,8 @@ export class DefenseConsole {
 
   start(onFinish: (won: boolean) => void): void {
     this.onFinish = onFinish;
-    this.el.screenEl.replaceChildren();
+    // 入力行は画面(screenEl)の子要素として常駐しているため、それ以外の出力行だけを消す。
+    this.el.screenEl.querySelectorAll(".line").forEach((el) => el.remove());
     this.el.resultOverlayEl.classList.add("hidden");
     this.el.resultOverlayEl.replaceChildren();
 
@@ -110,7 +111,9 @@ export class DefenseConsole {
     const row = document.createElement("div");
     row.className = "line";
     row.textContent = line;
-    this.el.screenEl.appendChild(row);
+    // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
+    // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
+    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }
 
@@ -118,7 +121,7 @@ export class DefenseConsole {
     const row = document.createElement("div");
     row.className = "line line--error";
     row.textContent = line;
-    this.el.screenEl.appendChild(row);
+    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }
 

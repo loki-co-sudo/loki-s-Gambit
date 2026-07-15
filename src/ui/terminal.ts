@@ -144,7 +144,9 @@ export class Terminal {
     const row = document.createElement("div");
     row.className = "line";
     row.textContent = line;
-    this.screenEl.appendChild(row);
+    // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
+    // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
+    this.screenEl.insertBefore(row, this.ui.inputRowEl);
     this.screenEl.scrollTop = this.screenEl.scrollHeight;
   }
 
@@ -152,12 +154,13 @@ export class Terminal {
     const row = document.createElement("div");
     row.className = "line line--error";
     row.textContent = line;
-    this.screenEl.appendChild(row);
+    this.screenEl.insertBefore(row, this.ui.inputRowEl);
     this.screenEl.scrollTop = this.screenEl.scrollHeight;
   }
 
   clearScreen(): void {
-    this.screenEl.replaceChildren();
+    // 入力行は画面(#screen)の子要素として常駐しているため、それ以外の出力行だけを消す。
+    this.screenEl.querySelectorAll(".line").forEach((el) => el.remove());
   }
 
   focus(): void {

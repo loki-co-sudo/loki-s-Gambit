@@ -439,14 +439,14 @@ button {
   min-height: 1.4em;
 }
 
+/* 入力行(プロンプト+入力欄)は#screen/#defense-screenの最終行として常駐する。 */
+/* 本物の端末のように、出力と地続きに見えるよう枠線・背景色は付けず、通常時はブレンドさせる */
+/* (キーボード表示中に画面下へ固定表示する時だけ、下記でバーらしい見た目を復活させる)。 */
 .input-row {
-  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--fg-dim);
-  background: var(--bg);
+  padding: 2px 0;
 }
 
 /* スマホ表示専用の「実行」「削除」ボタン。デスクトップでは(物理Enterキーがあるため)不要なので隠す。 */
@@ -476,6 +476,10 @@ button {
     right: 0;
     bottom: var(--keyboard-offset, 0px);
     z-index: 20;
+    /* 固定表示になっている間だけ、地の文と区別できるようバーらしい見た目に戻す。 */
+    padding: 8px 12px;
+    background: var(--bg);
+    border-top: 1px solid var(--fg-dim);
   }
 
   html.keyboard-open .terminal-body:has(.input-row--pinned),

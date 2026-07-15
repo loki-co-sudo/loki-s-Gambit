@@ -89,14 +89,15 @@ function buildLayout(root: HTMLElement): {
               </span>
             </div>
             <div class="terminal-body">
-              <div id="screen" class="screen"></div>
-              <div id="shortcuts" class="shortcut-bar"></div>
-              <div class="input-row" id="input-row">
-                <span id="prompt" class="prompt"></span>
-                <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-                  autocorrect="off" spellcheck="false" inputmode="text" />
-                ${MOBILE_ACTIONS_HTML}
+              <div id="screen" class="screen">
+                <div class="input-row" id="input-row">
+                  <span id="prompt" class="prompt"></span>
+                  <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
+                    autocorrect="off" spellcheck="false" inputmode="text" />
+                  ${MOBILE_ACTIONS_HTML}
+                </div>
               </div>
+              <div id="shortcuts" class="shortcut-bar"></div>
             </div>
           </div>
           <div class="builder-window">
@@ -129,14 +130,15 @@ function buildLayout(root: HTMLElement): {
         </div>
         <div id="defense-window-stack" class="window-stack window-stack--defense">
           <div class="defense-main">
-            <div id="defense-screen" class="screen defense-screen"></div>
-            <div id="defense-result" class="defense-result-overlay hidden"></div>
-            <div class="input-row" id="defense-input-row">
-              <span id="defense-prompt" class="prompt"></span>
-              <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-                autocorrect="off" spellcheck="false" inputmode="text" />
-              ${MOBILE_ACTIONS_HTML}
+            <div id="defense-screen" class="screen defense-screen">
+              <div class="input-row" id="defense-input-row">
+                <span id="defense-prompt" class="prompt"></span>
+                <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
+                  autocorrect="off" spellcheck="false" inputmode="text" />
+                ${MOBILE_ACTIONS_HTML}
+              </div>
             </div>
+            <div id="defense-result" class="defense-result-overlay hidden"></div>
           </div>
           <div class="builder-window">
             <div class="builder-titlebar">
