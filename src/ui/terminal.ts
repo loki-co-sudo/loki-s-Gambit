@@ -1,4 +1,6 @@
 import { COMMANDS } from "../commands";
+import { BankManager } from "../missions/bankManager";
+import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
@@ -33,6 +35,8 @@ export class Terminal {
 
   private readonly session: SessionState;
   private readonly missions: MissionManager;
+  private readonly chat: ChatManager;
+  private readonly bank: BankManager;
   private readonly ctx: CommandContext;
 
   private readonly history: string[] = [];
@@ -51,6 +55,8 @@ export class Terminal {
     promptEl: HTMLElement,
     session: SessionState,
     missions: MissionManager,
+    chat: ChatManager,
+    bank: BankManager,
     ui: TerminalUiExtras,
   ) {
     this.screenEl = screenEl;
@@ -58,11 +64,15 @@ export class Terminal {
     this.promptEl = promptEl;
     this.session = session;
     this.missions = missions;
+    this.chat = chat;
+    this.bank = bank;
     this.ui = ui;
 
     this.ctx = {
       session: this.session,
       missions: this.missions,
+      chat: this.chat,
+      bank: this.bank,
       print: (line = "") => this.print(line),
       printError: (line: string) => this.printError(line),
       clear: () => this.clearScreen(),

@@ -1323,6 +1323,412 @@ button {
   opacity: 0.7;
 }
 
+/* --- Chat: Teams風の業務チャットアプリ(MAILと同じ配色トーンを踏襲) --- */
+
+.chat-view {
+  overflow-y: auto;
+  background: var(--mail-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: normal;
+}
+
+.chat-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.chat-app-header {
+  flex: 0 0 auto;
+  padding: 14px 16px 10px;
+  color: var(--mail-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.chat-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--mail-border);
+}
+
+.chat-back {
+  background: transparent;
+  border: none;
+  color: var(--mail-link);
+  font-size: 14px;
+  padding: 4px 0;
+}
+
+.chat-toolbar__title {
+  color: var(--mail-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chat-channel-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--mail-border);
+  padding: 12px 16px;
+  color: var(--mail-text);
+}
+
+.chat-row:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.chat-avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fg-dim);
+  color: #041a0a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.chat-row__main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.chat-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chat-row__name {
+  color: var(--mail-text-dim);
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-row--unread .chat-row__name,
+.chat-row--unread .chat-row__preview {
+  color: var(--mail-text);
+  font-weight: 700;
+}
+
+.chat-row__time {
+  flex: 0 0 auto;
+  color: var(--mail-text-dim);
+  font-size: 12px;
+}
+
+.chat-row__preview {
+  color: var(--mail-text-dim);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.chat-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.chat-message__wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chat-message__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.chat-message__sender {
+  color: var(--mail-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chat-message__time {
+  color: var(--mail-text-dim);
+  font-size: 12px;
+}
+
+.chat-message__bubble {
+  align-self: flex-start;
+  max-width: 85%;
+  background: var(--mail-panel);
+  border: 1px solid var(--mail-border);
+  border-radius: 4px 12px 12px 12px;
+  padding: 10px 12px;
+  color: var(--mail-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* --- Bank: 所持金・入出金履歴を表示するシンプルな銀行アプリ --- */
+
+.bank-view {
+  overflow-y: auto;
+  background: var(--mail-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: normal;
+}
+
+.bank-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.bank-app-header {
+  flex: 0 0 auto;
+  padding: 14px 16px 10px;
+  color: var(--mail-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bank-balance-card {
+  margin: 0 16px 16px;
+  padding: 18px 16px;
+  border: 1px solid var(--mail-border);
+  border-radius: 8px;
+  background: var(--mail-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bank-balance-card__label {
+  color: var(--mail-text-dim);
+  font-size: 13px;
+}
+
+.bank-balance-card__value {
+  color: var(--mail-text);
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.bank-list-header {
+  padding: 0 16px 6px;
+  color: var(--mail-text-dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bank-transaction-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.bank-transaction-empty {
+  padding: 12px 16px;
+  color: var(--mail-text-dim);
+  font-size: 13px;
+}
+
+.bank-transaction-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--mail-border);
+}
+
+.bank-transaction-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bank-transaction-row__label {
+  color: var(--mail-text);
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bank-transaction-row__time {
+  color: var(--mail-text-dim);
+  font-size: 12px;
+}
+
+.bank-transaction-row__amount {
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bank-transaction-row__amount--in {
+  color: var(--mail-link);
+}
+
+.bank-transaction-row__amount--out {
+  color: #e8846b;
+}
+
+/* --- News: ストーリーに関係ないダミー記事中心の読み物アプリ --- */
+
+.news-view {
+  overflow-y: auto;
+  background: var(--mail-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: normal;
+}
+
+.news-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.news-app-header {
+  flex: 0 0 auto;
+  padding: 14px 16px 10px;
+  color: var(--mail-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.news-toolbar {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--mail-border);
+}
+
+.news-back {
+  background: transparent;
+  border: none;
+  color: var(--mail-link);
+  font-size: 14px;
+  padding: 4px 0;
+}
+
+.news-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.news-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--mail-border);
+  padding: 12px 16px;
+  color: var(--mail-text);
+}
+
+.news-row:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.news-row__category {
+  flex: 0 0 auto;
+  color: var(--mail-link);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding-top: 2px;
+}
+
+.news-row__main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.news-row__headline {
+  color: var(--mail-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.news-row__time {
+  color: var(--mail-text-dim);
+  font-size: 12px;
+}
+
+.news-detail {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.news-detail__category {
+  color: var(--mail-link);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.news-detail__headline {
+  margin: 0;
+  color: var(--mail-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.news-detail__time {
+  color: var(--mail-text-dim);
+  font-size: 12px;
+}
+
+.news-detail__body {
+  margin-top: 8px;
+  color: var(--mail-text);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.news-detail__body p {
+  margin: 0 0 12px;
+}
+
 ::selection {
   background: var(--fg-dim);
   color: #001a05;

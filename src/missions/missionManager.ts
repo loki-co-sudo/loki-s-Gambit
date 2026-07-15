@@ -130,19 +130,20 @@ export class MissionManager {
     if (mission) mission.read = true;
   }
 
-  submit(flag: string, print: MissionPrintFn, printError: MissionPrintFn): void {
+  /** 呼び出し元(コマンド層)がチャットへの通知等、副作用を判断できるよう結果を返す。 */
+  submit(flag: string, print: MissionPrintFn, printError: MissionPrintFn): "correct" | "incorrect" | "already-completed" {
     const mission = this.missions.find((m) => m.id === "log-analysis");
-    if (!mission) return;
-    if (mission.completed) {
+    if (!mission || mission.completed) {
       print("ミッション1はすでにクリア済みです。");
-      return;
+      return "already-completed";
     }
     if (flag === this.correctIp) {
       mission.completed = true;
       print(`正解！ 不正アクセス元IP ${flag} を特定した。ミッション1クリア。`);
-    } else {
-      printError(`不正解: ${flag} は侵入経路のIPと一致しない。auth.log を再確認せよ。`);
+      return "correct";
     }
+    printError(`不正解: ${flag} は侵入経路のIPと一致しない。auth.log を再確認せよ。`);
+    return "incorrect";
   }
 
   completeRootEscalation(print: MissionPrintFn): void {

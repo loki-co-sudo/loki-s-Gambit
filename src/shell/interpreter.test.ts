@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createInitialFileSystem } from "../fs/world";
+import { BankManager } from "../missions/bankManager";
+import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "./context";
 import { runLine } from "./interpreter";
@@ -10,9 +12,13 @@ function createTestContext() {
   const pendingAnswers: string[] = [];
   const session = new SessionState(createInitialFileSystem());
   const missions = new MissionManager();
+  const chat = new ChatManager();
+  const bank = new BankManager();
   const ctx: CommandContext = {
     session,
     missions,
+    chat,
+    bank,
     print(line = "") {
       lines.push(line);
     },
@@ -28,7 +34,7 @@ function createTestContext() {
       return next ?? "";
     },
   };
-  return { ctx, lines, pendingAnswers, session, missions };
+  return { ctx, lines, pendingAnswers, session, missions, chat, bank };
 }
 
 describe("runLine", () => {

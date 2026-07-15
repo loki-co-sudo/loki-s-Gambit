@@ -1,15 +1,21 @@
 import { createInitialFileSystem } from "./fs/world";
+import { BankManager } from "./missions/bankManager";
+import { ChatManager } from "./missions/chatManager";
 import { MissionManager } from "./missions/missionManager";
+import { NewsManager } from "./missions/newsManager";
 import { SessionState } from "./shell/session";
+import { BankView } from "./ui/bankView";
+import { ChatView } from "./ui/chatView";
 import { DefenseConsole } from "./ui/defenseConsole";
 import { DesktopView } from "./ui/desktopView";
 import { MailView } from "./ui/mailView";
 import { MatrixRain } from "./ui/matrixRain";
+import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
 import "./style.css";
 
-type ViewName = "mail" | "terminal" | "defense";
+type ViewName = "mail" | "chat" | "bank" | "news" | "terminal" | "defense";
 
 function setViewportMetrics(): void {
   const vv = window.visualViewport;
@@ -33,6 +39,9 @@ const MOBILE_ACTIONS_HTML = `
 
 function buildLayout(root: HTMLElement): {
   mailView: HTMLElement;
+  chatView: HTMLElement;
+  bankView: HTMLElement;
+  newsView: HTMLElement;
   terminalOverlay: HTMLElement;
   terminalCloseBtn: HTMLButtonElement;
   windowStack: HTMLElement;
@@ -48,6 +57,9 @@ function buildLayout(root: HTMLElement): {
   commandBuilderExec: HTMLButtonElement;
   commandBuilderCancel: HTMLButtonElement;
   tabMail: HTMLButtonElement;
+  tabChat: HTMLButtonElement;
+  tabBank: HTMLButtonElement;
+  tabNews: HTMLButtonElement;
   tabTerminal: HTMLButtonElement;
   defenseOverlay: HTMLElement;
   defenseRetireBtn: HTMLButtonElement;
@@ -72,11 +84,17 @@ function buildLayout(root: HTMLElement): {
       <span class="app-title">LOKI'S GAMBIT</span>
       <nav class="tab-bar">
         <button type="button" class="tab-btn" data-tab="mail">MAIL</button>
+        <button type="button" class="tab-btn" data-tab="chat">CHAT</button>
+        <button type="button" class="tab-btn" data-tab="bank">BANK</button>
+        <button type="button" class="tab-btn" data-tab="news">NEWS</button>
         <button type="button" class="tab-btn" data-tab="terminal">TERMINAL</button>
       </nav>
     </header>
     <div class="app-body">
       <div id="mail-view" class="view mail-view"></div>
+      <div id="chat-view" class="view chat-view hidden"></div>
+      <div id="bank-view" class="view bank-view hidden"></div>
+      <div id="news-view" class="view news-view hidden"></div>
       <div id="terminal-overlay" class="terminal-overlay hidden">
         <div id="window-stack" class="window-stack">
           <div class="terminal-window">
@@ -163,6 +181,9 @@ function buildLayout(root: HTMLElement): {
   const defenseInputRow = root.querySelector("#defense-input-row") as HTMLElement;
   return {
     mailView: root.querySelector("#mail-view") as HTMLElement,
+    chatView: root.querySelector("#chat-view") as HTMLElement,
+    bankView: root.querySelector("#bank-view") as HTMLElement,
+    newsView: root.querySelector("#news-view") as HTMLElement,
     terminalOverlay: root.querySelector("#terminal-overlay") as HTMLElement,
     terminalCloseBtn: root.querySelector("#terminal-close-btn") as HTMLButtonElement,
     windowStack: root.querySelector("#window-stack") as HTMLElement,
@@ -178,6 +199,9 @@ function buildLayout(root: HTMLElement): {
     commandBuilderExec: root.querySelector("#command-builder-exec") as HTMLButtonElement,
     commandBuilderCancel: root.querySelector("#command-builder-cancel") as HTMLButtonElement,
     tabMail: root.querySelector('[data-tab="mail"]') as HTMLButtonElement,
+    tabChat: root.querySelector('[data-tab="chat"]') as HTMLButtonElement,
+    tabBank: root.querySelector('[data-tab="bank"]') as HTMLButtonElement,
+    tabNews: root.querySelector('[data-tab="news"]') as HTMLButtonElement,
     tabTerminal: root.querySelector('[data-tab="terminal"]') as HTMLButtonElement,
     defenseOverlay: root.querySelector("#defense-overlay") as HTMLElement,
     defenseRetireBtn: root.querySelector("#defense-retire-btn") as HTMLButtonElement,
@@ -263,6 +287,9 @@ function main(): void {
 
   const {
     mailView,
+    chatView,
+    bankView,
+    newsView,
     terminalOverlay,
     terminalCloseBtn,
     windowStack,
@@ -278,6 +305,9 @@ function main(): void {
     commandBuilderExec,
     commandBuilderCancel,
     tabMail,
+    tabChat,
+    tabBank,
+    tabNews,
     tabTerminal,
     defenseOverlay,
     defenseRetireBtn,
@@ -300,7 +330,10 @@ function main(): void {
 
   const session = new SessionState(createInitialFileSystem());
   const missions = new MissionManager();
-  const terminal = new Terminal(screen, input, prompt, session, missions, {
+  const chatManager = new ChatManager();
+  const bankManager = new BankManager();
+  const newsManager = new NewsManager();
+  const terminal = new Terminal(screen, input, prompt, session, missions, chatManager, bankManager, {
     modeToggleEl: modeToggle,
     windowStackEl: windowStack,
     builderContainerEl: commandBuilder,
@@ -338,12 +371,24 @@ function main(): void {
     if (view !== "defense") {
       defenseConsole.stop();
     }
-    // メール画面は常時マウントしたまま（PCのデスクトップのように背景表示を維持する）。
+    // メール/チャット/銀行/ニュース画面は常時マウントしたまま（PCのデスクトップのように背景表示を維持する）。
+    // 背景レイヤーはMAIL/CHAT/BANK/NEWSで排他。TERMINAL/DEFENSEはその上に浮かぶ窓なので、
+    // 開いている間の背景は常にMAILにする(既存のTERMINAL/DEFENSE時の見え方を踏襲)。
     terminalOverlay.classList.toggle("hidden", view !== "terminal");
     defenseOverlay.classList.toggle("hidden", view !== "defense");
+    mailView.classList.toggle("hidden", view === "chat" || view === "bank" || view === "news");
+    chatView.classList.toggle("hidden", view !== "chat");
+    bankView.classList.toggle("hidden", view !== "bank");
+    newsView.classList.toggle("hidden", view !== "news");
     tabMail.classList.toggle("active", view === "mail");
+    tabChat.classList.toggle("active", view === "chat");
+    tabBank.classList.toggle("active", view === "bank");
+    tabNews.classList.toggle("active", view === "news");
     tabTerminal.classList.toggle("active", view === "terminal");
     mail.render();
+    chat.render();
+    bank.render();
+    news.render();
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
     // タップして初めてフォーカスされる。
   }
@@ -366,6 +411,10 @@ function main(): void {
     showView("mail");
   });
 
+  const chat = new ChatView(chatView, chatManager);
+  const bank = new BankView(bankView, bankManager);
+  const news = new NewsView(newsView, newsManager);
+
   const mail = new MailView(mailView, missions, (missionId) => {
     const mission = missions.missions.find((m) => m.id === missionId);
     if (!mission) return;
@@ -386,6 +435,9 @@ function main(): void {
   });
 
   tabMail.addEventListener("click", () => showView("mail"));
+  tabChat.addEventListener("click", () => showView("chat"));
+  tabBank.addEventListener("click", () => showView("bank"));
+  tabNews.addEventListener("click", () => showView("news"));
   tabTerminal.addEventListener("click", () => showView("terminal"));
 
   setViewportMetrics();
@@ -402,12 +454,32 @@ function main(): void {
       bootEl: document.getElementById("desktop-boot") as HTMLElement,
       bootLinesEl: document.getElementById("desktop-boot-lines") as HTMLElement,
       mailIconEl: document.getElementById("desktop-mail-icon") as HTMLButtonElement,
+      chatIconEl: document.getElementById("desktop-chat-icon") as HTMLButtonElement,
+      bankIconEl: document.getElementById("desktop-bank-icon") as HTMLButtonElement,
+      newsIconEl: document.getElementById("desktop-news-icon") as HTMLButtonElement,
       clockEl: document.getElementById("desktop-clock") as HTMLElement,
     },
-    () => {
-      // デスクトップのMAILアイコンを選ぶと、今までのメール画面(#app)に切り替わる。
-      desktop.hide();
-      root.classList.remove("hidden");
+    {
+      onOpenMail: () => {
+        desktop.hide();
+        root.classList.remove("hidden");
+        showView("mail");
+      },
+      onOpenChat: () => {
+        desktop.hide();
+        root.classList.remove("hidden");
+        showView("chat");
+      },
+      onOpenBank: () => {
+        desktop.hide();
+        root.classList.remove("hidden");
+        showView("bank");
+      },
+      onOpenNews: () => {
+        desktop.hide();
+        root.classList.remove("hidden");
+        showView("news");
+      },
     },
   );
 

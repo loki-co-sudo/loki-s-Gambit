@@ -1,3 +1,5 @@
+import { BankManager } from "../missions/bankManager";
+import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
 import { SessionState } from "./session";
 
@@ -16,6 +18,8 @@ export interface TerminalIO {
 export interface CommandContext extends TerminalIO {
   session: SessionState;
   missions: MissionManager;
+  chat: ChatManager;
+  bank: BankManager;
 }
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;

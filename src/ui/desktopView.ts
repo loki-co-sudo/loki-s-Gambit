@@ -14,11 +14,21 @@ export interface DesktopViewElements {
   bootEl: HTMLElement;
   bootLinesEl: HTMLElement;
   mailIconEl: HTMLButtonElement;
+  chatIconEl: HTMLButtonElement;
+  bankIconEl: HTMLButtonElement;
+  newsIconEl: HTMLButtonElement;
   clockEl: HTMLElement;
 }
 
+export interface DesktopViewHandlers {
+  onOpenMail: () => void;
+  onOpenChat: () => void;
+  onOpenBank: () => void;
+  onOpenNews: () => void;
+}
+
 /**
- * タイトル画面の後、MAILアプリ(既存のメール画面)を開く前に挟む「PCのデスクトップ」画面。
+ * タイトル画面の後、各アプリ(MAIL/CHAT等)を開く前に挟む「PCのデスクトップ」画面。
  * 起動シーケンス(簡易的なブート文言)→デスクトップアイコン表示、という流れにして
  * 「PCが起動する感じ」を演出する。
  */
@@ -27,9 +37,12 @@ export class DesktopView {
 
   constructor(
     private readonly el: DesktopViewElements,
-    onOpenMail: () => void,
+    handlers: DesktopViewHandlers,
   ) {
-    this.el.mailIconEl.addEventListener("click", () => onOpenMail());
+    this.el.mailIconEl.addEventListener("click", () => handlers.onOpenMail());
+    this.el.chatIconEl.addEventListener("click", () => handlers.onOpenChat());
+    this.el.bankIconEl.addEventListener("click", () => handlers.onOpenBank());
+    this.el.newsIconEl.addEventListener("click", () => handlers.onOpenNews());
   }
 
   async bootAndShow(): Promise<void> {
