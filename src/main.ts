@@ -204,15 +204,19 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * ENTERタップ後、「サイバー空間に潜り込む」演出(マトリックスレインの加速+フラッシュ)を
- * 再生してからタイトル画面を隠す。この後にデスクトップ画面の起動シーケンスへつながる。
+ * ENTERタップ後の「サイバー空間に潜り込む」演出を、3段階に分けて再生する。
+ * 1. rippling: 画面が水面のように波打って歪む(SVGのfeDisplacementMapによるリップル)
+ * 2. diving:   歪みが収まり、中心から放射状に広がるトンネルがじわっと形成され、画面いっぱいに広がる
+ * 3. fading:   トンネルが画面を満たした状態からゆっくり暗転する
+ * この後、タイトル画面を隠してデスクトップ画面の起動シーケンスへつながる。
  */
 function setupTitleScreen(onDive: () => void): void {
   const titleView = document.getElementById("title-view");
   const canvas = document.getElementById("matrix-bg");
   const startButton = document.getElementById("start-button");
-  const warpFlash = document.getElementById("warp-flash");
-  if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton || !warpFlash) return;
+  const diveFade = document.getElementById("dive-fade");
+  const rippleAnim = document.getElementById("screen-ripple-anim");
+  if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton || !diveFade) return;
 
   const rain = new MatrixRain(canvas);
   rain.start();
@@ -229,14 +233,23 @@ function setupTitleScreen(onDive: () => void): void {
         return;
       }
 
-      titleView.classList.add("diving");
-      rain.accelerate();
+      titleView.classList.add("rippling");
+      if (rippleAnim && "beginElement" in rippleAnim) {
+        (rippleAnim as unknown as { beginElement: () => void }).beginElement();
+      }
 
       void (async () => {
-        await sleep(900); // 速度がじわっと立ち上がりきるまで待つ(急に始まった感じを避ける)
-        await sleep(220); // 最高速のトンネル抜けをひと呼吸見せる
-        titleView.classList.add("flash");
-        await sleep(180);
+        await sleep(700); // 波打つ歪みを見せる
+
+        titleView.classList.remove("rippling");
+        titleView.classList.add("diving");
+        rain.accelerate();
+        await sleep(1200); // トンネルが急に始まらず、じわっと立ち上がる
+        await sleep(350); // 画面いっぱいに広がった状態をひと呼吸見せる
+
+        titleView.classList.add("fading");
+        await sleep(600); // ゆっくり暗転する
+
         rain.stop();
         rain.clear();
         titleView.classList.add("hidden");

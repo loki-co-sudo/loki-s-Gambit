@@ -159,21 +159,38 @@ button {
   }
 }
 
-/* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、画面中心がトンネルのように --- */
-/* じわっと歪み始め、粒子が中心から放射状に加速しながら流れ、最後に緑白のフラッシュで切り替わる。 */
+/* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、まず画面が水面のように波打って --- */
+/* 歪み(rippling)、その歪みが収まりながら中心から放射状のトンネルがじわっと形成され(diving)、 */
+/* 画面いっぱいに広がったところでゆっくり暗転する(fading)、という3段階で構成する。 */
+.visually-hidden-svg {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* rippling→divingへ切り替わってもタイトル文字が再度フェードインしてこないよう、 */
+/* 両方の状態で非表示を維持する(rippling専用にすると、クラス切り替え時に一瞬opacity:1へ戻ってしまう)。 */
+.title-view.rippling .title-content,
 .title-view.diving .title-content {
   transition: opacity 380ms ease-out, transform 380ms ease-out;
   opacity: 0;
-  transform: scale(0.82);
+  transform: scale(0.88);
 }
 
+.title-view.rippling .crt-overlay,
 .title-view.diving .crt-overlay {
   transition: opacity 400ms ease-out;
   opacity: 0;
 }
 
+/* 水面のような歪み。SVGのfeTurbulence+feDisplacementMap(#screen-ripple)をCSS filterとして適用する。 */
+.title-view.rippling #matrix-bg {
+  filter: url(#screen-ripple);
+}
+
 .title-view.diving #matrix-bg {
-  transition: transform 1120ms cubic-bezier(0.32, 0, 0.66, 1), filter 1120ms ease-in;
+  transition: transform 1550ms cubic-bezier(0.32, 0, 0.66, 1), filter 1550ms ease-in;
   transform: scale(1.6);
   filter: brightness(1.8) saturate(1.25);
 }
@@ -187,30 +204,26 @@ button {
   pointer-events: none;
   background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0.92) 100%);
   opacity: 0;
-  transition: opacity 1100ms ease-in;
+  transition: opacity 1550ms ease-in;
 }
 
 .title-view.diving::after {
   opacity: 1;
 }
 
-.warp-flash {
+/* トンネルが画面いっぱいに広がった後、ここでゆっくり暗転させてからデスクトップの起動画面へ渡す。 */
+.dive-fade {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
   pointer-events: none;
-  background: radial-gradient(
-    circle,
-    rgba(200, 255, 216, 0.95) 0%,
-    rgba(57, 255, 106, 0.7) 40%,
-    rgba(0, 0, 0, 0) 75%
-  );
+  background: #000;
   opacity: 0;
 }
 
-.title-view.flash .warp-flash {
+.title-view.fading .dive-fade {
   opacity: 1;
-  transition: opacity 120ms ease-out;
+  transition: opacity 600ms ease-in;
 }
 
 /* --- デスクトップ画面: タイトル画面とメール画面(MAILアプリ)の間に挟む「PCのデスクトップ」。 --- */
@@ -249,6 +262,8 @@ button {
   text-shadow: var(--glow);
   font-size: 13px;
   transition: opacity 300ms ease-out;
+  /* ブート文言はただの演出で操作対象ではないため、表示中でもMAILアイコンへのタップを妨げない。 */
+  pointer-events: none;
 }
 
 .desktop-boot.hidden {

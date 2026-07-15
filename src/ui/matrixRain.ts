@@ -28,7 +28,7 @@ export class MatrixRain {
   private readonly divingFrameIntervalMs = 16;
   private readonly diveParticleCount = 170;
   /** 速度が最高潮に達するまでの時間。急に始まった感じにならないよう、ゆっくり立ち上げる。 */
-  private readonly diveRampMs = 900;
+  private readonly diveRampMs = 1200;
   private readonly reducedMotion: boolean;
 
   constructor(private readonly canvas: HTMLCanvasElement) {

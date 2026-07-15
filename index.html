@@ -11,6 +11,22 @@
     <title>Loki's Gambit</title>
   </head>
   <body>
+    <svg class="visually-hidden-svg" width="0" height="0" aria-hidden="true">
+      <filter id="screen-ripple" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.008 0.02" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G">
+          <animate
+            id="screen-ripple-anim"
+            attributeName="scale"
+            values="0;90;35;0"
+            keyTimes="0;0.35;0.7;1"
+            dur="700ms"
+            begin="indefinite"
+            fill="freeze"
+          />
+        </feDisplacementMap>
+      </filter>
+    </svg>
     <div id="title-view" class="title-view">
       <canvas id="matrix-bg"></canvas>
       <div class="crt-overlay"></div>
@@ -19,7 +35,7 @@
         <p class="title-tagline">HACK. DEFEND. INVESTIGATE.</p>
         <button type="button" id="start-button" class="start-button">ENTER</button>
       </div>
-      <div id="warp-flash" class="warp-flash"></div>
+      <div id="dive-fade" class="dive-fade"></div>
     </div>
     <div id="desktop-view" class="desktop-view hidden">
       <div class="desktop-wallpaper">
