@@ -67,7 +67,7 @@ describe("runLine", () => {
 
   it("completes mission 0 through submit", async () => {
     env.missions.accept("onboarding");
-    await runLine("submit sakura123", env.ctx);
+    await runLine("submit letmein123", env.ctx);
     expect(env.missions.missions.find((m) => m.id === "onboarding")?.completed).toBe(true);
   });
 
@@ -78,9 +78,9 @@ describe("runLine", () => {
   });
 
   it("connects over ssh to the practice server with the given password", async () => {
-    env.pendingAnswers.push("sakura2024");
+    env.pendingAnswers.push("MindTheGap1");
     await runLine("ssh user@10.0.2.50", env.ctx);
-    expect(env.session.current.hostname).toBe("sakura-test");
+    expect(env.session.current.hostname).toBe("oliver-test");
   });
 
   it("completes mission 1 through submit", async () => {

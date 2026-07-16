@@ -41,7 +41,7 @@ export const submit: Command = {
     }
     if (config.reward > 0) {
       ctx.bank.deposit(config.rewardLabel, config.reward);
-      ctx.print(`[BANK] 報酬 +${config.reward.toLocaleString()}円が振り込まれた。`);
+      ctx.print(`[BANK] 報酬 +£${config.reward.toLocaleString("en-GB")}が振り込まれた。`);
     }
   },
 };

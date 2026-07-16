@@ -1,6 +1,6 @@
 export interface Transaction {
   label: string;
-  /** 円。正=入金、負=出金。 */
+  /** £(ポンド)。正=入金、負=出金。 */
   amount: number;
   timestamp: string;
 }

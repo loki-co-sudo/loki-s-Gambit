@@ -19,13 +19,13 @@ export interface HostDef {
 const HOSTS: HostDef[] = [
   {
     ip: "10.0.2.50",
-    hostname: "sakura-test",
+    hostname: "oliver-test",
     ports: [
       { port: 22, service: "ssh" },
       { port: 80, service: "http" },
     ],
     sshUser: "user",
-    sshPassword: "sakura2024",
+    sshPassword: "MindTheGap1",
     buildFs: createPracticeServerFileSystem,
   },
   {

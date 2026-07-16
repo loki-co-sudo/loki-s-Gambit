@@ -432,6 +432,12 @@ function main(): void {
     // ミッション内容はMAILで確認できるため、TERMINALには流し込まない
     // (本物のターミナルらしく、開いた時点では何も自動表示しない)。
     showView("terminal");
+
+    // ミッション0限定: 初回のみ、飛ばせる初心者向けチュートリアル(y/n)を提示する。
+    if (mission.id === "onboarding" && !mission.tutorialOffered) {
+      mission.tutorialOffered = true;
+      void terminal.runOnboardingTutorial();
+    }
   });
 
   tabMail.addEventListener("click", () => showView("mail"));

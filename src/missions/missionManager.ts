@@ -17,7 +17,7 @@ export interface MissionSubmitConfig {
   successBanner: string[];
   /** 不正解時に表示するメッセージ(提出した値を受け取って組み立てる)。 */
   incorrectMessage: (submittedFlag: string) => string;
-  /** 正解時の報酬(円)。0なら振込なし。 */
+  /** 正解時の報酬(£、ポンド)。0なら振込なし。 */
   reward: number;
   rewardLabel: string;
   /** 正解時にCHATへ届けるメッセージ(省略可)。 */
@@ -39,6 +39,8 @@ export interface Mission {
   kind?: "attack" | "defense";
   /** `submit`コマンドで完了させるミッションの設定。省略時はsubmitでは完了しない(防御・sudo等別経路で完了するミッション)。 */
   submit?: MissionSubmitConfig;
+  /** 初心者向けチュートリアル(y/n選択式)をすでに提示したかどうか。ミッション0限定で使用。 */
+  tutorialOffered?: boolean;
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -54,52 +56,54 @@ export class MissionManager {
   readonly missions: Mission[] = [
     {
       id: "onboarding",
-      title: "ミッション0: 初仕事 — さくら文具店の安全チェック",
+      title: "ミッション0: 初仕事 — オリヴァーの副業サイト",
       briefing: [
-        "さくら文具店の練習用サーバー(10.0.2.50)にSSH接続せよ。",
+        "オリヴァーの練習用サーバー(10.0.2.50)にSSH接続せよ。",
         "ssh user@10.0.2.50 (パスワードはメール本文を参照)。",
         "ls / cd / cat でサーバー内を確認し、気になる設定を見つけたら `submit <値>` で報告せよ。",
       ],
       mail: {
-        fromName: "田中(さくら文具店)",
-        from: "tanaka@sakura-stationery.example.jp",
-        subject: "新しいサイトの安全確認、お願いできますか?",
-        preview: "実は今度ネット販売を始めようと思っていて、練習用のサーバーを用意したんですが…",
+        fromName: "オリヴァー",
+        from: "oliver.hart@postbox.example",
+        subject: "ちょっと頼みたいことがあるんだけど",
+        preview: "久しぶり！ こっちロンドンで副業のサイトを始めようと思っていて、ちょっと見てもらえない？",
         timestamp: "07/10 09:00",
         body: [
-          "はじめまして、文具店を営んでいる田中と申します。",
+          "よう、元気にしてるか？",
           "",
-          "知人から「フリーランスで脆弱性診断をしている方がいる」と伺い、ご連絡しました。",
-          "今度、お店のネット販売サイトを始めようと思い、練習用のサーバーを用意したのですが、",
-          "素人目にも大丈夫か不安なので、一度中身を見ていただけないでしょうか。",
+          "実はこっちロンドンで、副業でちょっとしたネット販売を始めようと思っていて、",
+          "練習用のサーバーを1台立てたんだ。",
           "",
-          "まだ何も公開していない練習用のサーバーですので、気軽に触っていただいて大丈夫です。",
+          "お前、たしかセキュリティの勉強してたよな？ 素人目にもヤバくないか",
+          "一回チェックしてもらえたら助かる。壊れても実害はないやつだから、",
+          "気軽に触ってみてくれ。",
           "",
           "接続情報:",
           "  ssh user@10.0.2.50",
-          "  パスワード: sakura2024",
+          "  パスワード: MindTheGap1",
           "",
-          "サーバーの中に置いてある設定ファイルを見て、",
-          "気になるところがあれば `submit <値>` の形で教えてください。",
+          "中に設定ファイルを置いてあるから、見て気になるところがあったら",
+          "`submit <値>` の形で教えてくれ。",
           "",
-          "- さくら文具店 田中",
+          "- オリヴァー",
         ],
       },
       accepted: false,
       completed: false,
       read: false,
+      tutorialOffered: false,
       submit: {
-        answer: "sakura123",
+        answer: "letmein123",
         successMessage: "正解！ 初期設定のままの管理者パスワードを発見した。ミッション0クリア。",
         successBanner: [
           "[CHECK COMPLETE] -----------------------------------",
-          "  発見: 管理者パスワードが初期設定のまま(sakura123)",
+          "  発見: 管理者パスワードが初期設定のまま(letmein123)",
           "  評価: 基本を押さえた丁寧な確認 — ミッション0 CLEAR",
           "-----------------------------------------------------",
         ],
         incorrectMessage: () => "不正解: config フォルダの中身をもう一度確認せよ。",
-        reward: 5000,
-        rewardLabel: "ミッション0報酬(初回チェック)",
+        reward: 20,
+        rewardLabel: "ミッション0報酬(オリヴァーからのお礼)",
       },
     },
     {
@@ -111,7 +115,7 @@ export class MissionManager {
       ],
       mail: {
         fromName: "社内セキュリティチーム",
-        from: "root@corp-sec.local",
+        from: "root@corpsec.co.uk",
         subject: "至急: 不正アクセスの調査依頼",
         preview: "サーバーに何者かが侵入した形跡がある。至急調査してほしい。",
         timestamp: "07/12 08:41",
@@ -140,7 +144,7 @@ export class MissionManager {
           "---------------------------------------------------",
         ],
         incorrectMessage: (flag) => `不正解: ${flag} は侵入経路のIPと一致しない。auth.log を再確認せよ。`,
-        reward: 50000,
+        reward: 300,
         rewardLabel: "ミッション1報酬(不正アクセスの調査)",
         successChat: { channelId: "security-team", text: "IP特定、確認した。お疲れ様、助かった。" },
         incorrectChat: (flag) => ({
@@ -188,7 +192,7 @@ export class MissionManager {
       ],
       mail: {
         fromName: "社内セキュリティチーム",
-        from: "root@corp-sec.local",
+        from: "root@corpsec.co.uk",
         subject: "インシデント対応訓練のお願い",
         preview: "侵入対応(インシデントレスポンス)の訓練環境を用意した。",
         timestamp: "07/13 10:00",

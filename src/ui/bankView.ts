@@ -1,8 +1,8 @@
 import { BankManager } from "../missions/bankManager";
 
-function formatYen(amount: number): string {
-  const sign = amount > 0 ? "+" : "";
-  return `${sign}${amount.toLocaleString("ja-JP")}円`;
+function formatGbp(amount: number): string {
+  const sign = amount > 0 ? "+" : amount < 0 ? "-" : "";
+  return `${sign}£${Math.abs(amount).toLocaleString("en-GB")}`;
 }
 
 /** 所持金・入金履歴を表示する銀行アプリ。生活費経済システムの土台。 */
@@ -30,7 +30,7 @@ export class BankView {
     balanceLabel.textContent = "残高";
     const balanceValue = document.createElement("span");
     balanceValue.className = "bank-balance-card__value";
-    balanceValue.textContent = `${this.bank.balance.toLocaleString("ja-JP")}円`;
+    balanceValue.textContent = `£${this.bank.balance.toLocaleString("en-GB")}`;
     balanceCard.append(balanceLabel, balanceValue);
     wrapper.appendChild(balanceCard);
 
@@ -63,7 +63,7 @@ export class BankView {
 
       const amount = document.createElement("span");
       amount.className = `bank-transaction-row__amount${tx.amount >= 0 ? " bank-transaction-row__amount--in" : " bank-transaction-row__amount--out"}`;
-      amount.textContent = formatYen(tx.amount);
+      amount.textContent = formatGbp(tx.amount);
 
       row.append(main, amount);
       list.appendChild(row);
