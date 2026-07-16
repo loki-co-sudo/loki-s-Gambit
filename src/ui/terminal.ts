@@ -13,8 +13,10 @@ const BANNER = [
   "",
 ];
 
-/** ミッション0限定、完全初心者向けのくどい解説。y/nで表示するか選べる(飛ばせるチュートリアル)。 */
-const ONBOARDING_TUTORIAL_LINES = [
+export type InputMode = "typed" | "parts";
+
+/** ミッション0限定、完全初心者向けの前置き。個別コマンドの説明はステップごとに1つずつ出す(下記`ONBOARDING_STEPS`)。 */
+const ONBOARDING_INTRO_LINES = [
   "",
   "----- はじめてのターミナル操作ガイド -----",
   "",
@@ -35,40 +37,70 @@ const ONBOARDING_TUTORIAL_LINES = [
   "  welcome.txt … 表示したいファイルの名前(引数)",
   "という意味になります。",
   "",
-  "今回のミッションで実際に使うコマンドを1つずつ説明します。",
-  "",
-  "1. ssh user@10.0.2.50",
-  "   離れたサーバーに接続するコマンドです。実行するとパスワードを聞かれるので、",
-  "   メール本文に書かれていたパスワードを入力してEnterを押してください。",
-  "   (パスワードを打っても画面には何も表示されませんが、これは盗み見されないための",
-  "    仕様で、正常に入力できています。安心してそのまま打ち切ってEnterを押してください。)",
-  "",
-  "2. ls",
-  "   今いる場所にあるファイルやフォルダの一覧を表示します。",
-  "   フォルダ名の末尾には / が付いて表示されます。",
-  "",
-  "3. cd <フォルダ名>",
-  "   フォルダに移動します。例えば `cd config` で config フォルダの中に入れます。",
-  "   1つ上の場所に戻りたいときは `cd ..` と入力してください。",
-  "",
-  "4. cat <ファイル名>",
-  "   ファイルの中身を画面に表示します。例えば `cat site.conf` です。",
-  "",
-  "5. submit <値>",
-  "   調査で見つけた答えを報告するコマンドです。",
-  "   気になる設定を見つけたら submit の後ろにその値を入力してください。",
-  "",
+  "ここから先は、実際に1つずつコマンドを試しながら進めましょう。",
   "タイプミスをしても壊れるものは何もありませんので、何度でもやり直して大丈夫です。",
-  "コマンドの一覧をいつでも確認したいときは `help` と入力してEnterを押してください。",
-  "",
-  "それでは、上から順に試してみましょう。まずは `ssh user@10.0.2.50` と入力してみてください。",
-  "-------------------------------------------",
   "",
 ];
 
-const TUTORIAL_YES_ANSWERS = new Set(["y", "yes", "はい"]);
+/** ミッション0の飛ばせるチュートリアルの1ステップ。前のステップの`command`を実際に実行するまで、次のステップの説明は出さない。 */
+interface OnboardingStep {
+  /** このステップの完了として待つコマンド名(小文字)。 */
+  command: string;
+  /** 指定した場合、そのモードで実行して初めて完了扱いにする(モードを実際に触らせるためのゲート)。 */
+  requireMode?: InputMode;
+  /** ステップ開始時に表示する説明。 */
+  intro: string[];
+  /** requireModeを満たさないコマンドを実行した際に表示する軽いヒント(揶揄せず、もう一度促すだけ)。 */
+  modeHint?: string[];
+}
 
-export type InputMode = "typed" | "parts";
+const ONBOARDING_STEPS: OnboardingStep[] = [
+  {
+    command: "ssh",
+    intro: [
+      "① まずは「手打ち」モード(今表示されているモード)のまま、キーボードで直接コマンドを打ってみましょう。",
+      "オリヴァーのサーバーに接続します。次を入力してEnterを押してください:",
+      "  ssh user@10.0.2.50",
+      "(実行するとパスワードを聞かれます。メール本文のパスワードを入力してください。",
+      " 画面には何も表示されませんが、盗み見防止の仕様なので、そのまま打ち切ってEnterで大丈夫です。)",
+    ],
+  },
+  {
+    command: "ls",
+    requireMode: "parts",
+    intro: [
+      "② ログインできましたね。今度は「パーツ選択」モードを試してみましょう。",
+      "画面下にある「パーツ選択」ボタンをタップすると、キーボードなしでコマンドを組み立てられます。",
+      "切り替えたら ls を選び、「実行」ボタンを押してみてください(引数は不要です)。",
+    ],
+    modeHint: [
+      "ls は実行できましたが、今回は「パーツ選択」モードで試してみてほしいところです。",
+      "画面下の「パーツ選択」ボタンをタップしてから、もう一度試してみてください。",
+    ],
+  },
+  {
+    command: "cd",
+    intro: [
+      "③ 両方のモードを体験できましたね。ここから先はお好きなモードで進めて大丈夫です。",
+      "続けて cd でフォルダを移動してみましょう。config フォルダに入ってみてください:",
+      "  cd config",
+    ],
+  },
+  {
+    command: "cat",
+    intro: ["④ 移動できましたね。次は cat でファイルの中身を見てみましょう:", "  cat site.conf"],
+  },
+  {
+    command: "submit",
+    intro: [
+      "⑤ 設定ファイルの中身に、気になるところが見つかったはずです。",
+      "見つけた値を submit で報告してみましょう:",
+      "  submit <見つけた値>",
+    ],
+  },
+];
+
+const TUTORIAL_YES_ANSWERS = new Set(["y", "yes", "はい"]);
 
 export interface TerminalUiExtras {
   modeToggleEl: HTMLElement;
@@ -103,6 +135,8 @@ export class Terminal {
   private readonly builder: CommandBuilder;
   private mode: InputMode = "typed";
   private modeBeforePrompt: InputMode | null = null;
+  /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
+  private tutorialStepIndex: number | null = null;
 
   constructor(
     screenEl: HTMLElement,
@@ -305,6 +339,9 @@ export class Terminal {
 
   private async dispatch(value: string): Promise<void> {
     this.inputEl.disabled = true;
+    // どちらのモードでコマンドが発火されたかは、ここ(実行前)で記録しておく必要がある
+    // (パスワード入力等でrunLine実行中に一時的にモードが切り替わることがあるため)。
+    const modeAtDispatch = this.mode;
     try {
       await runLine(value, this.ctx);
     } finally {
@@ -317,6 +354,34 @@ export class Terminal {
         this.focus();
       }
     }
+    this.advanceOnboardingTutorial(value, modeAtDispatch);
+  }
+
+  /** ミッション0のチュートリアル進行中、実行されたコマンドが現ステップの待ち条件を満たすか確認して進める。 */
+  private advanceOnboardingTutorial(value: string, modeAtDispatch: InputMode): void {
+    if (this.tutorialStepIndex === null) return;
+    const step = ONBOARDING_STEPS[this.tutorialStepIndex];
+    if (!step) return;
+    const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
+    if (commandName !== step.command) return;
+    if (step.requireMode && modeAtDispatch !== step.requireMode) {
+      if (step.modeHint) {
+        this.print("");
+        for (const line of step.modeHint) this.print(line);
+      }
+      return;
+    }
+    this.tutorialStepIndex += 1;
+    this.print("");
+    const nextStep = ONBOARDING_STEPS[this.tutorialStepIndex];
+    if (!nextStep) {
+      this.print("チュートリアルはここまでです。あとはこの調子で進めてみてください。");
+      this.print("");
+      this.tutorialStepIndex = null;
+      return;
+    }
+    for (const line of nextStep.intro) this.print(line);
+    this.print("");
   }
 
   private updatePromptLabel(): void {
@@ -405,7 +470,12 @@ export class Terminal {
     this.print("初心者向けの説明を表示しますか？操作に慣れている方は n でスキップできます。");
     const answer = await this.readLine("(y/n): ", false);
     if (TUTORIAL_YES_ANSWERS.has(answer.trim().toLowerCase())) {
-      for (const line of ONBOARDING_TUTORIAL_LINES) this.print(line);
+      for (const line of ONBOARDING_INTRO_LINES) this.print(line);
+      // ここから先は一気に全部表示せず、ステップを1つずつ提示し、実際にそのコマンドを
+      // 実行してもらってから次のステップを出す(`advanceOnboardingTutorial`が進行を管理する)。
+      this.tutorialStepIndex = 0;
+      for (const line of ONBOARDING_STEPS[0].intro) this.print(line);
+      this.print("");
     } else {
       this.print("了解、説明は省略します。詰まったら `help` でコマンド一覧を確認できます。");
       this.print("");
