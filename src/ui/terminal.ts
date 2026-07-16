@@ -290,7 +290,12 @@ export class Terminal {
     }
   }
 
-  private readLine(label: string, masked: boolean): Promise<string> {
+  /**
+   * `focusOnOpen`は既定でtrue。ミッション開始直後など、プレイヤーがまだ何もタップしていない
+   * 段階で呼ばれるプロンプト(オンボーディングのy/n等)ではfalseを渡し、スマホでソフトキーボードが
+   * 不用意にせり上がるのを防ぐ(タップすれば`terminalOverlay`のクリックハンドラ経由で通常通りフォーカスできる)。
+   */
+  private readLine(label: string, masked: boolean, focusOnOpen = true): Promise<string> {
     this.promptEl.textContent = label;
     this.inputEl.type = masked ? "password" : "text";
     this.inputEl.value = "";
@@ -299,7 +304,7 @@ export class Terminal {
       this.modeBeforePrompt = "parts";
       this.applyMode("typed", { silent: true });
     }
-    this.focus();
+    if (focusOnOpen) this.focus();
     return new Promise((resolve) => {
       this.pendingResolve = resolve;
     });
@@ -466,9 +471,12 @@ export class Terminal {
    */
   async runOnboardingTutorial(): Promise<void> {
     // 質問文はプロンプトラベル(折り返されない`.prompt`)ではなく、折り返し表示される
-    // 通常の出力行として表示する。プロンプトラベルには短い入力促進文だけを渡す。
+    // 通常の出力行として表示する。プロンプトラベルには通常のシェルプロンプト(user@host:~$)に
+    // 続けて短い入力促進文を付け、実際のターミナル入力の続きに見えるようにする。
     this.print("初心者向けの説明を表示しますか？操作に慣れている方は n でスキップできます。");
-    const answer = await this.readLine("(y/n): ", false);
+    // ミッション開始直後でまだ何もタップしていない段階のため、フォーカスは当てない
+    // (タップすれば`terminalOverlay`のクリックハンドラ経由で通常通りフォーカスできる)。
+    const answer = await this.readLine(`${this.session.prompt}(y/n): `, false, false);
     if (TUTORIAL_YES_ANSWERS.has(answer.trim().toLowerCase())) {
       for (const line of ONBOARDING_INTRO_LINES) this.print(line);
       // ここから先は一気に全部表示せず、ステップを1つずつ提示し、実際にそのコマンドを

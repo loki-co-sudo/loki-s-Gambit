@@ -104,9 +104,14 @@ export class MatrixRain {
     this.rippling = false;
     this.diving = true;
     this.diveStartTime = performance.now();
+    // 波打つ演出はトンネルに潜り込む前の前振りであり、潜り込み始めた瞬間からは文字が
+    // 途切れず流れ続けている必要がある。全粒子を中心付近(distance = 0〜80)からだけ
+    // 発生させると、外側へ広がりきるまでの間画面の大部分に文字がない「隙間」ができて
+    // しまうため、開始時点から画面全域(中心〜外縁)に粒子をあらかじめ分散させておく。
+    const maxDistance = Math.hypot(this.width / 2, this.height / 2) * 1.05;
     this.diveParticles = Array.from({ length: this.diveParticleCount }, () => ({
       angle: Math.random() * Math.PI * 2,
-      distance: Math.random() * 80,
+      distance: Math.random() * maxDistance,
       glyph: randomGlyph(),
     }));
   }
