@@ -1,4 +1,5 @@
 import { VirtualFileSystem } from "./vfs";
+import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
 
 export interface HostPort {
@@ -16,6 +17,17 @@ export interface HostDef {
 }
 
 const HOSTS: HostDef[] = [
+  {
+    ip: "10.0.2.50",
+    hostname: "sakura-test",
+    ports: [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+    ],
+    sshUser: "user",
+    sshPassword: "sakura2024",
+    buildFs: createPracticeServerFileSystem,
+  },
   {
     ip: "10.0.2.15",
     hostname: "target-server",

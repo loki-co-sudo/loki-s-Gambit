@@ -65,14 +65,34 @@ describe("runLine", () => {
     expect(env.lines.some((l) => l.includes("192.168.1.100"))).toBe(true);
   });
 
+  it("completes mission 0 through submit", async () => {
+    env.missions.accept("onboarding");
+    await runLine("submit sakura123", env.ctx);
+    expect(env.missions.missions.find((m) => m.id === "onboarding")?.completed).toBe(true);
+  });
+
+  it("rejects the wrong answer for mission 0", async () => {
+    env.missions.accept("onboarding");
+    await runLine("submit wrongvalue", env.ctx);
+    expect(env.missions.missions.find((m) => m.id === "onboarding")?.completed).toBe(false);
+  });
+
+  it("connects over ssh to the practice server with the given password", async () => {
+    env.pendingAnswers.push("sakura2024");
+    await runLine("ssh user@10.0.2.50", env.ctx);
+    expect(env.session.current.hostname).toBe("sakura-test");
+  });
+
   it("completes mission 1 through submit", async () => {
+    env.missions.accept("log-analysis");
     await runLine("submit 192.168.1.100", env.ctx);
-    expect(env.missions.missions[0].completed).toBe(true);
+    expect(env.missions.missions.find((m) => m.id === "log-analysis")?.completed).toBe(true);
   });
 
   it("rejects the wrong IP for mission 1", async () => {
+    env.missions.accept("log-analysis");
     await runLine("submit 1.2.3.4", env.ctx);
-    expect(env.missions.missions[0].completed).toBe(false);
+    expect(env.missions.missions.find((m) => m.id === "log-analysis")?.completed).toBe(false);
   });
 
   it("connects over ssh with the correct password and escalates to root", async () => {
@@ -85,7 +105,7 @@ describe("runLine", () => {
 
     await runLine("sudo find . -exec /bin/sh \\;", env.ctx);
     expect(env.session.current.isRoot).toBe(true);
-    expect(env.missions.missions[1].completed).toBe(true);
+    expect(env.missions.missions.find((m) => m.id === "privilege-escalation")?.completed).toBe(true);
   });
 
   it("fails ssh with the wrong password", async () => {

@@ -17,22 +17,31 @@ export const submit: Command = {
       ctx.printError("usage: submit <answer>");
       return;
     }
-    const result = ctx.missions.submit(args[0], ctx.print.bind(ctx), ctx.printError.bind(ctx));
-    if (result === "incorrect") {
-      ctx.chat.addMessage(
-        "security-team",
-        `おい、さっき送ってきたIP(${args[0]})は違うぞ。もう一度 auth.log を確認してくれ。慌てて外れを報告されると、こっちの調査も混乱する。`,
-      );
-    } else if (result === "correct") {
+    const flag = args[0];
+    const result = ctx.missions.submit(flag, ctx.print.bind(ctx), ctx.printError.bind(ctx));
+    const config = result.mission?.submit;
+    if (!config) return;
+
+    if (result.status === "incorrect") {
+      if (config.incorrectChat) {
+        const { channelId, text } = config.incorrectChat(flag);
+        ctx.chat.addMessage(channelId, text);
+      }
+      return;
+    }
+    if (result.status !== "correct") return;
+
+    if (config.successBanner.length > 0) {
       ctx.print("");
-      ctx.print("[ANALYSIS COMPLETE] -------------------------------");
-      ctx.print(`  侵入元IP ${args[0]} が auth.log の Failed password 行と一致`);
-      ctx.print("  評価: 迅速な追跡 — ミッション1 CLEAR");
-      ctx.print("---------------------------------------------------");
+      for (const line of config.successBanner) ctx.print(line);
       ctx.print("");
-      ctx.chat.addMessage("security-team", "IP特定、確認した。お疲れ様、助かった。");
-      ctx.bank.deposit("ミッション1報酬(不正アクセスの調査)", 50000);
-      ctx.print("[BANK] 報酬 +50,000円が振り込まれた。");
+    }
+    if (config.successChat) {
+      ctx.chat.addMessage(config.successChat.channelId, config.successChat.text);
+    }
+    if (config.reward > 0) {
+      ctx.bank.deposit(config.rewardLabel, config.reward);
+      ctx.print(`[BANK] 報酬 +${config.reward.toLocaleString()}円が振り込まれた。`);
     }
   },
 };

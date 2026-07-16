@@ -26,7 +26,7 @@ npm run preview  # ビルド結果をローカルで確認
 
 ```
 src/
-  fs/         仮想ファイルシステム(VFS)と初期データ(ログ・ヒント・ホスト定義)
+  fs/         仮想ファイルシステム(VFS)と初期データ(ログ・ヒント・ホスト定義、練習用サーバー・target-serverのファイルシステム)
   shell/      トークナイザ・コマンドインタプリタ・セッション状態
   commands/   各コマンドの実装 (ls, cat, nmap, ssh, sudo, hydra, ...)
   missions/   ミッション管理(進捗・フラグ判定・メール本文)、チャット(ChatManager)・銀行口座(BankManager)・ニュース(NewsManager)の各データモデル
@@ -79,11 +79,14 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 
 ## 実装済みミッション
 
+0. **初仕事 — さくら文具店の安全チェック**(攻撃・オンボーディング): 駆け出しフリーランス診断士としての最初の依頼。個人商店の店主から直接渡されたSSH認証情報で練習用サーバー`sakura-test (10.0.2.50)`に接続し、`ls`/`cd`/`cat`で中身を確認、設定ファイルに残った初期設定のままの管理者パスワード（`sakura123`）を`submit`で報告する。ブルートフォース(`hydra`)や特権昇格は不要な、`ssh`/`ls`/`cd`/`cat`の基本操作だけで完結するチュートリアル。
 1. **不正アクセスの調査**(攻撃+ログ解析): `/var/log/auth.log` を `grep` などで解析し、不正アクセス元IP（`192.168.1.100`）を `submit` で報告する。
 2. **特権昇格**(攻撃): `nmap`/`hydra`/`ssh` で `target-server (10.0.2.15)` に侵入し、`sudo -l` で `NOPASSWD: /usr/bin/find` を発見、`sudo find . -exec /bin/sh ;` (または `sudo su`) を実行してroot権限を奪取する（プロンプトが `$` から `#` に変化する）。
 3. **訓練: インシデントレスポンス**(防御): メールから受諾すると通常のTERMINALではなく専用の**防御コンソール**が起動する、防御パートのプロトタイプ。詳細は下記「防御パート」を参照。
 
-`target-server` へのSSHパスワードは `hydra -l user -P /usr/share/wordlists/rockyou-mini.txt ssh://10.0.2.15` で発見できる（ローカルの `/usr/share/wordlists/rockyou-mini.txt` に含まれる）。
+`target-server` へのSSHパスワードは `hydra -l user -P /usr/share/wordlists/rockyou-mini.txt ssh://10.0.2.15` で発見できる（ローカルの `/usr/share/wordlists/rockyou-mini.txt` に含まれる）。`sakura-test` へのSSHパスワードはハッキングの必要はなく、ミッション0の依頼メール本文に直接記載されている(正規の依頼で認証情報を渡されている、という設定のため)。
+
+`submit`は現在、受注済み・未完了・かつ解答判定つきのミッション(ミッション0・1)の中から、入力値と一致する解答を持つものを探して完了させる汎用実装(`MissionManager.submit`)になっている。成功時の演出(装飾ログ・CHATメッセージ・BANK報酬)は各ミッション定義の`submit`設定(`missions/missionManager.ts`)にひもづく。
 
 ## 入力方式: 手打ち / パーツ選択
 
