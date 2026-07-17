@@ -17,6 +17,7 @@ export interface DesktopViewElements {
   chatIconEl: HTMLButtonElement;
   bankIconEl: HTMLButtonElement;
   newsIconEl: HTMLButtonElement;
+  trainingIconEl: HTMLButtonElement;
   clockEl: HTMLElement;
 }
 
@@ -25,6 +26,7 @@ export interface DesktopViewHandlers {
   onOpenChat: () => void;
   onOpenBank: () => void;
   onOpenNews: () => void;
+  onOpenTraining: () => void;
 }
 
 /**
@@ -43,6 +45,7 @@ export class DesktopView {
     this.el.chatIconEl.addEventListener("click", () => handlers.onOpenChat());
     this.el.bankIconEl.addEventListener("click", () => handlers.onOpenBank());
     this.el.newsIconEl.addEventListener("click", () => handlers.onOpenNews());
+    this.el.trainingIconEl.addEventListener("click", () => handlers.onOpenTraining());
   }
 
   async bootAndShow(): Promise<void> {

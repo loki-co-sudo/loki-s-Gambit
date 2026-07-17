@@ -1,6 +1,7 @@
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
+import { TrainingDrill } from "../missions/trainingManager";
 import { SessionState } from "./session";
 
 export interface RequestLineOptions {
@@ -15,11 +16,20 @@ export interface TerminalIO {
   requestLine(promptText: string, opts?: RequestLineOptions): Promise<string>;
 }
 
+/** TRAININGモードのコンソールでのみ設定される、挑戦中ドリルの情報(`report`コマンド用)。 */
+export interface TrainingRuntime {
+  drill: TrainingDrill;
+  /** 正解報告(report)が成功した時に呼ばれる。TrainingConsole側の完了演出をトリガーする。 */
+  onSolved: () => void;
+}
+
 export interface CommandContext extends TerminalIO {
   session: SessionState;
   missions: MissionManager;
   chat: ChatManager;
   bank: BankManager;
+  /** TRAININGモードのコンソールから実行された場合のみ設定される。ストーリーのTERMINALではundefined。 */
+  training?: TrainingRuntime;
 }
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;

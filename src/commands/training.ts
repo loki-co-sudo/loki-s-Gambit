@@ -1,0 +1,54 @@
+import { Command } from "../shell/context";
+
+/**
+ * TRAININGモードのコンソール専用ヘルプ。グローバルなhelpをそのまま使うと、ssh/submit等の
+ * ストーリー専用コマンドまで一覧に出て(かつ実行しても機能せず)混乱を招くため、専用のものを用意する。
+ */
+export const trainingHelp: Command = {
+  name: "help",
+  summary: "使用できるコマンドの一覧を表示する",
+  run(_args, ctx) {
+    ctx.print("使用できるコマンド:");
+    ctx.print("  ls / cd / pwd / cat / clear   基本操作");
+    ctx.print("  nmap / gobuster / hydra       練習対象のツール");
+    ctx.print("  report <答え>                  ドリルの答えを報告する");
+  },
+};
+
+/** TRAININGモードのドリルに解答するための専用コマンド。ストーリーのsubmitとは完全に独立している。 */
+export const report: Command = {
+  name: "report",
+  summary: "ドリルの答えを報告する",
+  usage: "report <answer>",
+  parts: [
+    {
+      label: "答え",
+      getChoices: () => [],
+      allowFreeText: true,
+      freeTextPlaceholder: "見つけた答えを入力",
+    },
+  ],
+  run(args, ctx) {
+    if (!ctx.training) {
+      ctx.printError("report: ここでは使用できません。");
+      return;
+    }
+    if (args.length === 0) {
+      ctx.printError("usage: report <answer>");
+      return;
+    }
+    const { drill, onSolved } = ctx.training;
+    if (drill.completed) {
+      ctx.print("このドリルはすでにクリア済みです。");
+      return;
+    }
+    const answer = args[0];
+    if (answer === drill.answer) {
+      drill.completed = true;
+      ctx.print(drill.successMessage);
+      onSolved();
+    } else {
+      ctx.printError(drill.incorrectMessage(answer));
+    }
+  },
+};

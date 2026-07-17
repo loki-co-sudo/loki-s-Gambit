@@ -1,6 +1,7 @@
 import { VirtualFileSystem } from "./vfs";
 import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
+import { TRAINING_HOSTS } from "./trainingHosts";
 
 export interface HostPort {
   port: number;
@@ -14,6 +15,8 @@ export interface HostDef {
   sshUser: string;
   sshPassword: string;
   buildFs: () => VirtualFileSystem;
+  /** gobusterが発見するWebパス一覧。未指定のホストはgobuster側の簡易フォールバック出力を使う。 */
+  webPaths?: { path: string; status: number }[];
 }
 
 const HOSTS: HostDef[] = [
@@ -41,8 +44,14 @@ const HOSTS: HostDef[] = [
   },
 ];
 
+/**
+ * ストーリー本編のホストに加え、TRAININGモード専用のホスト(trainingHosts.ts)も検索対象にする。
+ * ただし`KNOWN_HOST_IPS`(パーツ選択モードの候補一覧)には含めない — 練習用ホストのIPを
+ * ストーリー側のターミナルで候補として見せてしまうと、練習環境の存在が先に見えてしまうため。
+ * 練習用ホストのIPはTRAININGアプリのドリル説明文で直接提示し、自由入力で扱わせる。
+ */
 export function findHostByIp(ip: string): HostDef | undefined {
-  return HOSTS.find((h) => h.ip === ip || h.hostname === ip);
+  return HOSTS.find((h) => h.ip === ip || h.hostname === ip) ?? TRAINING_HOSTS.find((h) => h.ip === ip || h.hostname === ip);
 }
 
 /** パーツ選択方式のUIで対象IPの選択肢として提示する既知ホストの一覧。 */

@@ -3,6 +3,7 @@ import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
 import { MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
+import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
 import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
@@ -13,9 +14,11 @@ import { MatrixRain } from "./ui/matrixRain";
 import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
+import { TrainingConsole } from "./ui/trainingConsole";
+import { TrainingView } from "./ui/trainingView";
 import "./style.css";
 
-type ViewName = "mail" | "chat" | "bank" | "news" | "terminal" | "defense";
+type ViewName = "mail" | "chat" | "bank" | "news" | "training" | "training-console" | "terminal" | "defense";
 
 function setViewportMetrics(): void {
   const vv = window.visualViewport;
@@ -49,6 +52,23 @@ function buildLayout(root: HTMLElement): {
   chatView: HTMLElement;
   bankView: HTMLElement;
   newsView: HTMLElement;
+  trainingView: HTMLElement;
+  trainingOverlay: HTMLElement;
+  trainingCloseBtn: HTMLButtonElement;
+  trainingWindowStack: HTMLElement;
+  trainingScreen: HTMLElement;
+  trainingTitle: HTMLElement;
+  trainingPrompt: HTMLElement;
+  trainingInput: HTMLInputElement;
+  trainingInputRow: HTMLElement;
+  trainingMobileExecBtn: HTMLButtonElement;
+  trainingMobileClearBtn: HTMLButtonElement;
+  trainingModeToggle: HTMLElement;
+  trainingCommandBuilder: HTMLElement;
+  trainingCommandBuilderExec: HTMLButtonElement;
+  trainingCommandBuilderCancel: HTMLButtonElement;
+  trainingResult: HTMLElement;
+  tabTraining: HTMLButtonElement;
   terminalOverlay: HTMLElement;
   terminalCloseBtn: HTMLButtonElement;
   windowStack: HTMLElement;
@@ -94,6 +114,7 @@ function buildLayout(root: HTMLElement): {
         <button type="button" class="tab-btn" data-tab="chat">CHAT</button>
         <button type="button" class="tab-btn" data-tab="bank">BANK</button>
         <button type="button" class="tab-btn" data-tab="news">NEWS</button>
+        <button type="button" class="tab-btn" data-tab="training">TRAINING</button>
         <button type="button" class="tab-btn" data-tab="terminal">TERMINAL</button>
       </nav>
     </header>
@@ -102,6 +123,47 @@ function buildLayout(root: HTMLElement): {
       <div id="chat-view" class="view chat-view hidden"></div>
       <div id="bank-view" class="view bank-view hidden"></div>
       <div id="news-view" class="view news-view hidden"></div>
+      <div id="training-view" class="view mail-view hidden"></div>
+      <div id="training-overlay" class="terminal-overlay hidden">
+        <div id="training-window-stack" class="window-stack">
+          <div class="terminal-window">
+            <div class="terminal-titlebar">
+              <span class="terminal-titlebar__icon">&gt;_</span>
+              <span id="training-titlebar-title" class="terminal-titlebar__title">training-range: ~</span>
+              <span class="terminal-titlebar__controls">
+                <button type="button" class="terminal-ctrl-btn" aria-label="minimize">&#8722;</button>
+                <button type="button" class="terminal-ctrl-btn" aria-label="maximize">&#9633;</button>
+                <button type="button" id="training-close-btn" class="terminal-ctrl-btn terminal-ctrl-btn--close" aria-label="close">&#10005;</button>
+              </span>
+            </div>
+            <div class="terminal-body">
+              <div id="training-screen" class="screen">
+                <div class="input-row" id="training-input-row">
+                  <span id="training-prompt" class="prompt"></span>
+                  <input id="training-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
+                    autocorrect="off" spellcheck="false" inputmode="text" />
+                  ${MOBILE_ACTIONS_HTML}
+                </div>
+              </div>
+              <div id="training-result" class="defense-result-overlay hidden"></div>
+            </div>
+          </div>
+          <div class="builder-window">
+            <div class="builder-titlebar">
+              <span class="builder-titlebar__title">COMMAND BUILDER</span>
+              <div class="builder-titlebar__actions">
+                <button type="button" id="training-command-builder-exec" class="cb-btn cb-btn--execute cb-btn--compact" disabled>実行</button>
+                <button type="button" id="training-command-builder-cancel" class="cb-btn cb-btn--clear cb-btn--compact">取り消し</button>
+              </div>
+            </div>
+            <div id="training-command-builder" class="command-builder-container"></div>
+          </div>
+        </div>
+        <div id="training-mode-toggle" class="mode-toggle">
+          <button type="button" class="mode-toggle__btn active" data-mode="typed">手打ち</button>
+          <button type="button" class="mode-toggle__btn" data-mode="parts">パーツ選択</button>
+        </div>
+      </div>
       <div id="terminal-overlay" class="terminal-overlay hidden">
         <div id="window-stack" class="window-stack">
           <div class="terminal-window">
@@ -186,11 +248,29 @@ function buildLayout(root: HTMLElement): {
   `;
   const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
   const defenseInputRow = root.querySelector("#defense-input-row") as HTMLElement;
+  const trainingInputRow = root.querySelector("#training-input-row") as HTMLElement;
   return {
     mailView: root.querySelector("#mail-view") as HTMLElement,
     chatView: root.querySelector("#chat-view") as HTMLElement,
     bankView: root.querySelector("#bank-view") as HTMLElement,
     newsView: root.querySelector("#news-view") as HTMLElement,
+    trainingView: root.querySelector("#training-view") as HTMLElement,
+    trainingOverlay: root.querySelector("#training-overlay") as HTMLElement,
+    trainingCloseBtn: root.querySelector("#training-close-btn") as HTMLButtonElement,
+    trainingWindowStack: root.querySelector("#training-window-stack") as HTMLElement,
+    trainingScreen: root.querySelector("#training-screen") as HTMLElement,
+    trainingTitle: root.querySelector("#training-titlebar-title") as HTMLElement,
+    trainingPrompt: root.querySelector("#training-prompt") as HTMLElement,
+    trainingInput: root.querySelector("#training-cmd-input") as HTMLInputElement,
+    trainingInputRow,
+    trainingMobileExecBtn: trainingInputRow.querySelector(".mobile-exec-btn") as HTMLButtonElement,
+    trainingMobileClearBtn: trainingInputRow.querySelector(".mobile-clear-btn") as HTMLButtonElement,
+    trainingModeToggle: root.querySelector("#training-mode-toggle") as HTMLElement,
+    trainingCommandBuilder: root.querySelector("#training-command-builder") as HTMLElement,
+    trainingCommandBuilderExec: root.querySelector("#training-command-builder-exec") as HTMLButtonElement,
+    trainingCommandBuilderCancel: root.querySelector("#training-command-builder-cancel") as HTMLButtonElement,
+    trainingResult: root.querySelector("#training-result") as HTMLElement,
+    tabTraining: root.querySelector('[data-tab="training"]') as HTMLButtonElement,
     terminalOverlay: root.querySelector("#terminal-overlay") as HTMLElement,
     terminalCloseBtn: root.querySelector("#terminal-close-btn") as HTMLButtonElement,
     windowStack: root.querySelector("#window-stack") as HTMLElement,
@@ -291,6 +371,23 @@ function main(): void {
     chatView,
     bankView,
     newsView,
+    trainingView,
+    trainingOverlay,
+    trainingCloseBtn,
+    trainingWindowStack,
+    trainingScreen,
+    trainingTitle,
+    trainingPrompt,
+    trainingInput,
+    trainingInputRow,
+    trainingMobileExecBtn,
+    trainingMobileClearBtn,
+    trainingModeToggle,
+    trainingCommandBuilder,
+    trainingCommandBuilderExec,
+    trainingCommandBuilderCancel,
+    trainingResult,
+    tabTraining,
     terminalOverlay,
     terminalCloseBtn,
     windowStack,
@@ -334,6 +431,7 @@ function main(): void {
   const chatManager = new ChatManager();
   const bankManager = new BankManager();
   const newsManager = new NewsManager();
+  const trainingManager = new TrainingManager();
   const terminal = new Terminal(screen, input, prompt, session, missions, chatManager, bankManager, {
     modeToggleEl: modeToggle,
     windowStackEl: windowStack,
@@ -364,6 +462,22 @@ function main(): void {
     mobileClearBtn: defenseMobileClearBtn,
   });
 
+  const trainingConsole = new TrainingConsole({
+    screenEl: trainingScreen,
+    titleEl: trainingTitle,
+    modeToggleEl: trainingModeToggle,
+    windowStackEl: trainingWindowStack,
+    builderContainerEl: trainingCommandBuilder,
+    builderExecuteBtn: trainingCommandBuilderExec,
+    builderCancelBtn: trainingCommandBuilderCancel,
+    inputRowEl: trainingInputRow,
+    inputEl: trainingInput,
+    promptEl: trainingPrompt,
+    resultOverlayEl: trainingResult,
+    mobileExecBtn: trainingMobileExecBtn,
+    mobileClearBtn: trainingMobileClearBtn,
+  });
+
   renderShortcutBar(shortcuts, terminal);
 
   function showView(view: ViewName): void {
@@ -372,24 +486,31 @@ function main(): void {
     if (view !== "defense") {
       defenseConsole.stop();
     }
-    // メール/チャット/銀行/ニュース画面は常時マウントしたまま（PCのデスクトップのように背景表示を維持する）。
-    // 背景レイヤーはMAIL/CHAT/BANK/NEWSで排他。TERMINAL/DEFENSEはその上に浮かぶ窓なので、
-    // 開いている間の背景は常にMAILにする(既存のTERMINAL/DEFENSE時の見え方を踏襲)。
+    // メール/チャット/銀行/ニュース/トレーニング画面は常時マウントしたまま（PCのデスクトップのように
+    // 背景表示を維持する）。背景レイヤーはMAIL/CHAT/BANK/NEWS/TRAININGで排他。TERMINAL/DEFENSEは
+    // その上に浮かぶ窓なので開いている間の背景は常にMAIL、TRAINING-CONSOLEは常にTRAININGにする
+    // (どちらも「起動元の一覧画面」がウィンドウの外に見えている状態にするため)。
+    const backdrop: "mail" | "chat" | "bank" | "news" | "training" =
+      view === "terminal" || view === "defense" ? "mail" : view === "training-console" ? "training" : view;
     terminalOverlay.classList.toggle("hidden", view !== "terminal");
     defenseOverlay.classList.toggle("hidden", view !== "defense");
-    mailView.classList.toggle("hidden", view === "chat" || view === "bank" || view === "news");
-    chatView.classList.toggle("hidden", view !== "chat");
-    bankView.classList.toggle("hidden", view !== "bank");
-    newsView.classList.toggle("hidden", view !== "news");
+    trainingOverlay.classList.toggle("hidden", view !== "training-console");
+    mailView.classList.toggle("hidden", backdrop !== "mail");
+    chatView.classList.toggle("hidden", backdrop !== "chat");
+    bankView.classList.toggle("hidden", backdrop !== "bank");
+    newsView.classList.toggle("hidden", backdrop !== "news");
+    trainingView.classList.toggle("hidden", backdrop !== "training");
     tabMail.classList.toggle("active", view === "mail");
     tabChat.classList.toggle("active", view === "chat");
     tabBank.classList.toggle("active", view === "bank");
     tabNews.classList.toggle("active", view === "news");
+    tabTraining.classList.toggle("active", view === "training" || view === "training-console");
     tabTerminal.classList.toggle("active", view === "terminal");
     mail.render();
     chat.render();
     bank.render();
     news.render();
+    training.render();
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
     // タップして初めてフォーカスされる。
   }
@@ -411,10 +532,25 @@ function main(): void {
     defenseConsole.retire();
     showView("mail");
   });
+  // トレーニングコンソールも同様に、起動元のTRAINING一覧画面が浮き窓の外に見える形にする。
+  trainingOverlay.addEventListener("click", (e) => {
+    if (e.target === trainingOverlay) {
+      showView("training");
+    } else {
+      trainingConsole.focus();
+    }
+  });
+  trainingCloseBtn.addEventListener("click", () => showView("training"));
 
   const chat = new ChatView(chatView, chatManager);
   const bank = new BankView(bankView, bankManager);
   const news = new NewsView(newsView, newsManager);
+  const training = new TrainingView(trainingView, trainingManager, (drillId) => {
+    const drill = trainingManager.drills.find((d) => d.id === drillId);
+    if (!drill) return;
+    showView("training-console");
+    trainingConsole.start(drill, () => showView("training"));
+  });
 
   const mail = new MailView(mailView, missions, (missionId) => {
     const mission = missions.missions.find((m) => m.id === missionId);
@@ -445,6 +581,7 @@ function main(): void {
   tabChat.addEventListener("click", () => showView("chat"));
   tabBank.addEventListener("click", () => showView("bank"));
   tabNews.addEventListener("click", () => showView("news"));
+  tabTraining.addEventListener("click", () => showView("training"));
   tabTerminal.addEventListener("click", () => showView("terminal"));
 
   setViewportMetrics();
@@ -464,6 +601,7 @@ function main(): void {
       chatIconEl: document.getElementById("desktop-chat-icon") as HTMLButtonElement,
       bankIconEl: document.getElementById("desktop-bank-icon") as HTMLButtonElement,
       newsIconEl: document.getElementById("desktop-news-icon") as HTMLButtonElement,
+      trainingIconEl: document.getElementById("desktop-training-icon") as HTMLButtonElement,
       clockEl: document.getElementById("desktop-clock") as HTMLElement,
     },
     {
@@ -486,6 +624,11 @@ function main(): void {
         desktop.hide();
         root.classList.remove("hidden");
         showView("news");
+      },
+      onOpenTraining: () => {
+        desktop.hide();
+        root.classList.remove("hidden");
+        showView("training");
       },
     },
   );

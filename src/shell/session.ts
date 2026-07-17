@@ -10,8 +10,8 @@ export interface HostSession {
 export class SessionState {
   private stack: HostSession[];
 
-  constructor(localVfs: VirtualFileSystem) {
-    this.stack = [{ hostname: "kali", user: "user", isRoot: false, vfs: localVfs }];
+  constructor(localVfs: VirtualFileSystem, opts?: { hostname?: string }) {
+    this.stack = [{ hostname: opts?.hostname ?? "kali", user: "user", isRoot: false, vfs: localVfs }];
   }
 
   get current(): HostSession {

@@ -1,3 +1,4 @@
+import { findHostByIp } from "../fs/hosts";
 import { Command } from "../shell/context";
 
 function sleep(ms: number): Promise<void> {
@@ -182,8 +183,20 @@ export const gobuster: Command = {
       return;
     }
     await sleep(300);
-    ctx.print("/admin                (Status: 301)");
-    ctx.print("/backup               (Status: 200)");
-    ctx.print("/login                (Status: 200)");
+    // URLのホスト部分(IPまたはホスト名)から既知ホストを引き、webPathsが定義されていれば
+    // そのホスト固有の探索結果を返す。未定義のホスト(定義していないIP等)は、これまで通りの
+    // 簡易フォールバック出力にする(後方互換)。
+    const hostPart = url.replace(/^https?:\/\//, "").split(/[/:]/)[0];
+    const host = findHostByIp(hostPart);
+    if (!host?.webPaths) {
+      ctx.print("/admin                (Status: 301)");
+      ctx.print("/backup               (Status: 200)");
+      ctx.print("/login                (Status: 200)");
+      return;
+    }
+    for (const entry of host.webPaths) {
+      await sleep(120);
+      ctx.print(`${entry.path.padEnd(22)}(Status: ${entry.status})`);
+    }
   },
 };
