@@ -177,6 +177,19 @@ export const nikto: Command = {
   },
 };
 
+/** 実機のgobusterに寄せた1行分の出力(301はリダイレクト先、200系はもっともらしいバイト数を添える)。 */
+function formatGobusterLine(baseUrl: string, entry: { path: string; status: number }): string {
+  const label = entry.path.padEnd(22);
+  if (entry.status === 301) {
+    return `${label}(Status: 301) [Size: 0] [--> ${baseUrl}${entry.path.replace(/^\//, "")}/]`;
+  }
+  if (entry.status === 403) {
+    return `${label}(Status: 403) [Size: ${270 + Math.floor(Math.random() * 40)}]`;
+  }
+  const size = 800 + Math.floor(Math.random() * 6000);
+  return `${label}(Status: ${entry.status}) [Size: ${size}]`;
+}
+
 export const gobuster: Command = {
   name: "gobuster",
   summary: "ディレクトリ/ファイルの探索を行う",
@@ -188,22 +201,47 @@ export const gobuster: Command = {
       ctx.printError("usage: gobuster dir -u <url> -w <wordlist>");
       return;
     }
-    await sleep(300);
+    const wIndex = args.indexOf("-w");
+    const wordlist = wIndex !== -1 ? args[wIndex + 1] : "/usr/share/wordlists/dirb/common.txt";
+    const baseUrl = url.endsWith("/") ? url : `${url}/`;
+
+    // 実機のgobusterと同様、まず設定内容のヘッダーブロックを一括表示してから探索を開始する
+    // (このヘッダー部分に実機のような間を置く意味はないため、一気に出す)。
+    ctx.print("===============================================================");
+    ctx.print("Gobuster v3.6");
+    ctx.print("by OJ Reeves (@TheColonial) & Christian Mehlmauer (@_FireFart_)");
+    ctx.print("===============================================================");
+    ctx.print(`[+] Url:                     ${baseUrl}`);
+    ctx.print("[+] Method:                  GET");
+    ctx.print("[+] Threads:                 10");
+    ctx.print(`[+] Wordlist:                ${wordlist}`);
+    ctx.print("[+] Negative Status codes:   404");
+    ctx.print("[+] User Agent:              gobuster/3.6");
+    ctx.print("[+] Timeout:                 10s");
+    ctx.print("===============================================================");
+    ctx.print("Starting gobuster in directory enumeration mode");
+    ctx.print("===============================================================");
+    await sleep(350);
+
     // URLのホスト部分(IPまたはホスト名)から既知ホストを引き、webPathsが定義されていれば
     // そのホスト固有の探索結果を返す。未定義のホスト(定義していないIP等)は、これまで通りの
     // 簡易フォールバック出力にする(後方互換)。
     const hostPart = url.replace(/^https?:\/\//, "").split(/[/:]/)[0];
     const host = findHostByIp(hostPart);
-    if (!host?.webPaths) {
-      for (const line of ["/admin                (Status: 301)", "/backup               (Status: 200)", "/login                (Status: 200)"]) {
-        await sleep(120);
-        ctx.print(line);
-      }
-      return;
+    const entries = host?.webPaths ?? [
+      { path: "/admin", status: 301 },
+      { path: "/backup", status: 200 },
+      { path: "/login", status: 200 },
+    ];
+
+    for (const entry of entries) {
+      // 実機同様、スレッド並列処理により発見順・間隔には多少のばらつきが出る。
+      await sleep(120 + Math.floor(Math.random() * 200));
+      ctx.print(formatGobusterLine(baseUrl, entry));
     }
-    for (const entry of host.webPaths) {
-      await sleep(120);
-      ctx.print(`${entry.path.padEnd(22)}(Status: ${entry.status})`);
-    }
+
+    ctx.print("===============================================================");
+    ctx.print("Finished");
+    ctx.print("===============================================================");
   },
 };

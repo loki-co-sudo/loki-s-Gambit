@@ -1,7 +1,7 @@
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
-import { TrainingDrill } from "../missions/trainingManager";
+import { TrainingDrill, TrainingManager } from "../missions/trainingManager";
 import { cat, cd, clear, ls, pwd } from "../commands/basic";
 import { nmap } from "../commands/network";
 import { hydra } from "../commands/attack";
@@ -57,7 +57,10 @@ export class TrainingConsole {
   /** category:"tool"のコマンド(nmap/gobuster/hydra)の実行中だけtrueにし、出力を1文字ずつ流す。 */
   private slowPrint = false;
 
-  constructor(private readonly el: TrainingConsoleElements) {
+  constructor(
+    private readonly el: TrainingConsoleElements,
+    private readonly training: TrainingManager,
+  ) {
     this.builder = new CommandBuilder({
       container: this.el.builderContainerEl,
       getCommands: () => this.buildCommandSpecs(),
@@ -100,8 +103,14 @@ export class TrainingConsole {
     };
     this.updatePromptLabel();
 
-    this.print(`ドリル: ${drill.toolLabel} — ${drill.title}`);
-    for (const line of drill.briefing) this.print(line);
+    this.print(`ドリル: ${drill.toolLabel} ${drill.tierLabel} — ${drill.title}`);
+    if (drill.explanation) {
+      for (const line of drill.explanation) this.print(line);
+      this.print("");
+    }
+    for (const line of drill.objective) this.print(line);
+    this.print("");
+    this.print(`ヒント: 次のコマンドから始めてみよう → ${drill.syntax}`);
     this.print("");
     this.applyMode("typed", { silent: true });
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
@@ -230,26 +239,70 @@ export class TrainingConsole {
   }
 
   private finish(): void {
+    if (!this.drill) return;
     this.print("");
     this.print(">>> ドリルクリア。");
     this.el.resultOverlayEl.classList.remove("hidden");
-    this.el.resultOverlayEl.replaceChildren(this.buildResultPanel());
+    this.el.resultOverlayEl.replaceChildren(this.buildResultPanel(this.drill));
   }
 
-  private buildResultPanel(): HTMLElement {
+  /**
+   * 達成感を出すための演出付きクリア画面。グリッチ風に文字が定まる「ACCESS GRANTED」の
+   * 見出し+走査線(スキャンライン)の一閃で、Loki's Gambitらしいサイバーパンクな
+   * 「アクセス成功」の空気を出す。単なる「ドリルクリア」の一言よりも、何を突き止めたのかが
+   * 一目でわかる簡易レポート(対象・発見した答え)も添える。
+   */
+  private buildResultPanel(drill: TrainingDrill): HTMLElement {
     const panel = document.createElement("div");
-    panel.className = "defense-result";
+    panel.className = "training-clear";
+
+    const scanline = document.createElement("div");
+    scanline.className = "training-clear__scanline";
+    panel.appendChild(scanline);
 
     const heading = document.createElement("div");
-    heading.className = "defense-result__heading defense-result__heading--win";
-    heading.textContent = "ドリルクリア";
+    heading.className = "training-clear__heading";
+    heading.textContent = "ACCESS GRANTED";
+    heading.dataset.text = "ACCESS GRANTED";
     panel.appendChild(heading);
 
+    const sub = document.createElement("div");
+    sub.className = "training-clear__sub";
+    sub.textContent = `${drill.icon} ${drill.toolLabel.toUpperCase()} ${drill.tierLabel} — CLEAR`;
+    panel.appendChild(sub);
+
+    const report = document.createElement("div");
+    report.className = "training-clear__report";
+    const reportRow = (label: string, value: string) => {
+      const row = document.createElement("div");
+      row.className = "training-clear__report-row";
+      const labelEl = document.createElement("span");
+      labelEl.className = "training-clear__report-label";
+      labelEl.textContent = label;
+      const valueEl = document.createElement("span");
+      valueEl.className = "training-clear__report-value";
+      valueEl.textContent = value;
+      row.append(labelEl, valueEl);
+      return row;
+    };
+    report.appendChild(reportRow("TARGET", drill.title));
+    report.appendChild(reportRow("FOUND", drill.answer));
+    panel.appendChild(report);
+
+    const nextTierDrill =
+      drill.tier < 3 ? this.training.drills.find((d) => d.tool === drill.tool && d.tier === drill.tier + 1) : null;
+    const unlockBanner = document.createElement("div");
+    unlockBanner.className = "training-clear__unlock";
+    unlockBanner.textContent = nextTierDrill
+      ? `🔓 UNLOCKED: ${drill.toolLabel} ${nextTierDrill.tierLabel}`
+      : `🏆 ${drill.toolLabel.toUpperCase()} TRACK COMPLETE`;
+    panel.appendChild(unlockBanner);
+
     const actions = document.createElement("div");
-    actions.className = "defense-result__actions";
+    actions.className = "training-clear__actions";
     const backBtn = document.createElement("button");
     backBtn.type = "button";
-    backBtn.className = "cb-btn cb-btn--execute";
+    backBtn.className = "training-link training-clear__back-btn";
     backBtn.textContent = "一覧に戻る";
     backBtn.addEventListener("click", () => this.onFinish?.());
     actions.appendChild(backBtn);

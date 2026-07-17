@@ -33,24 +33,44 @@ export const nmap: Command = {
       return;
     }
     const startedAt = Date.now();
-    ctx.print(`Starting Nmap 7.94SVN ( https://nmap.org ) at ${localTimestamp(new Date(startedAt))}`);
-    await sleep(400);
-    const host = findHostByIp(ip);
+    const now = new Date(startedAt);
+    const hhmm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
     const elapsed = () => ((Date.now() - startedAt) / 1000).toFixed(2);
+
+    ctx.print(`Starting Nmap 7.94SVN ( https://nmap.org ) at ${localTimestamp(now)}`);
+    await sleep(250);
+    const host = findHostByIp(ip);
+
     if (!host) {
-      await sleep(600);
-      ctx.print(`Nmap scan report for ${ip}`);
-      ctx.print("Host seems down. If it is really up, but blocking our ping probes, try -Pn");
+      // 実機のnmapも、応答がないホストにはまずPing Scanのフェーズを踏んでから諦める。
+      ctx.print(`Initiating Ping Scan at ${hhmm}`);
+      ctx.print(`Scanning ${ip} [4 ports]`);
+      await sleep(1400);
+      ctx.print(`Completed Ping Scan at ${hhmm}, ${elapsed()}s elapsed (1 total hosts)`);
+      ctx.print(`Nmap scan report for ${ip} [host down]`);
+      ctx.print("Note: Host seems down. If it is really up, but blocking our ping probes, try -Pn");
       ctx.print(`Nmap done: 1 IP address (0 hosts up) scanned in ${elapsed()} seconds`);
       return;
     }
+
+    // 実機のnmap(-v相当)は、SYNスキャンの最中に見つけたポートを"Discovered open port"として
+    // 都度その場で報告し、スキャンが完了してから整形済みの結果テーブルをまとめて出す
+    // (テーブル側は1行ずつ間を置いて出すのではなく、スキャン完了後に一括で表示するのが実機の挙動)。
+    ctx.print(`Initiating SYN Stealth Scan at ${hhmm}`);
+    ctx.print(`Scanning ${host.hostname} (${host.ip}) [1000 ports]`);
+    await sleep(300);
+    for (const p of host.ports) {
+      // 発見順は実機同様ポート番号の昇順とは限らず、多少ばらつきがある方が自然。
+      await sleep(220 + Math.floor(Math.random() * 260));
+      ctx.print(`Discovered open port ${p.port}/tcp on ${host.ip}`);
+    }
     await sleep(200);
+    ctx.print(`Completed SYN Stealth Scan at ${hhmm}, ${elapsed()}s elapsed (1000 total ports)`);
     ctx.print(`Nmap scan report for ${host.hostname} (${host.ip})`);
     ctx.print(`Host is up (0.00${Math.floor(Math.random() * 9) + 1}s latency).`);
     ctx.print(`Not shown: ${1000 - host.ports.length} closed tcp ports (reset)`);
     ctx.print("PORT     STATE SERVICE");
     for (const p of host.ports) {
-      await sleep(250);
       ctx.print(`${`${p.port}/tcp`.padEnd(9)}open  ${p.service}`);
     }
     ctx.print("");

@@ -207,7 +207,9 @@ export const hydra: Command = {
       return;
     }
 
-    for (const password of passwords) {
+    const attackStartedAt = Date.now();
+    for (let i = 0; i < passwords.length; i++) {
+      const password = passwords[i];
       await sleep(150);
       ctx.print(`[ATTEMPT] login: "${user}"   password: "${password}"`);
       if (user === host.sshUser && password === host.sshPassword) {
@@ -215,6 +217,14 @@ export const hydra: Command = {
         ctx.print("1 of 1 target successfully completed, 1 valid password found");
         ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) finished at ${localTimestamp(new Date())}`);
         return;
+      }
+      // 実機のhydraも長時間の試行中は数十件おきに[STATUS]行で進捗を報告する。
+      const triesDone = i + 1;
+      const remaining = passwords.length - triesDone;
+      if (triesDone % 5 === 0 && remaining > 0) {
+        const minutesElapsed = Math.max(1 / 60, (Date.now() - attackStartedAt) / 60000);
+        const triesPerMin = (triesDone / minutesElapsed).toFixed(2);
+        ctx.print(`[STATUS] ${triesPerMin} tries/min, ${triesDone} tries in 00:01h, ${remaining} to do in 00:01h, 16 active`);
       }
     }
     ctx.print("0 of 1 target completed, 0 valid passwords found");

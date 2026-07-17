@@ -371,16 +371,41 @@ function setupTitleScreen(onDive: () => void, bgm: BgmEngine, titleBgm: HTMLAudi
   const rain = new MatrixRain(canvas);
   rain.start();
 
+  // ページを開いた瞬間からタイトルBGMを鳴らし始めたいが、ブラウザの自動再生制限により
+  // 音量ありでのplay()はユーザー操作なしには成功しない。一方「ミュートでの自動再生は
+  // 常に許可される」という挙動があるため、まずミュートで再生だけ先に始めておき、
+  // 最初のユーザー操作(タップ/クリック/キー入力いずれか)でミュートを解除する。
+  // こうしておくと、実際にENTERを押す頃には読み込み・デコードがとっくに終わって
+  // 同期が取れた状態になっており、「初回再生特有の遅延で手続き的BGMと二重に鳴ってしまう」
+  // 問題(ENTERクリック時に初めてplay()するとデコードが間に合わず、潜り込み演出の終わりに
+  // タイトル曲がやっと聞こえ始めて手続き的BGMと重なる)が起きない。
+  if (titleBgm) {
+    titleBgm.loop = true;
+    titleBgm.volume = 0.6;
+    titleBgm.muted = true;
+    void titleBgm.play().catch(() => {
+      /* ミュート自動再生も拒否する極端な環境向けに、ENTERクリック時にも再試行する(下記)。 */
+    });
+    const unmute = () => {
+      titleBgm.muted = false;
+    };
+    document.addEventListener("pointerdown", unmute, { once: true });
+    document.addEventListener("keydown", unmute, { once: true });
+  }
+
   startButton.addEventListener(
     "click",
     () => {
       bgm.start();
       if (titleBgm) {
-        titleBgm.currentTime = 0;
-        titleBgm.volume = 0.6;
-        void titleBgm.play().catch(() => {
-          /* 自動再生が拒否された場合でもゲーム進行自体は妨げない */
-        });
+        titleBgm.muted = false;
+        if (titleBgm.paused) {
+          // ミュート自動再生自体が拒否されていた場合のフォールバック(確実にユーザー操作内で再試行)。
+          titleBgm.currentTime = 0;
+          void titleBgm.play().catch(() => {
+            /* 自動再生が拒否された場合でもゲーム進行自体は妨げない */
+          });
+        }
       }
 
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -533,7 +558,7 @@ function main(): void {
     resultOverlayEl: trainingResult,
     mobileExecBtn: trainingMobileExecBtn,
     mobileClearBtn: trainingMobileClearBtn,
-  });
+  }, trainingManager);
 
   renderShortcutBar(shortcuts, terminal);
 

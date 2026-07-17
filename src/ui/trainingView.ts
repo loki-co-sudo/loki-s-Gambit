@@ -78,10 +78,16 @@ export class TrainingView {
     panel.className = classes.join(" ");
     panel.disabled = !unlocked;
 
-    const tierBadge = document.createElement("div");
+    const tierRow = document.createElement("div");
+    tierRow.className = "training-panel__tier-row";
+    const icon = document.createElement("span");
+    icon.className = "training-panel__icon";
+    icon.textContent = unlocked ? drill.icon : "🔒";
+    const tierBadge = document.createElement("span");
     tierBadge.className = "training-panel__tier";
     tierBadge.textContent = drill.tierLabel;
-    panel.appendChild(tierBadge);
+    tierRow.append(icon, tierBadge);
+    panel.appendChild(tierRow);
 
     const title = document.createElement("div");
     title.className = "training-panel__title";
@@ -136,24 +142,55 @@ export class TrainingView {
     const detail = document.createElement("div");
     detail.className = "training-detail";
 
-    const toolBadge = document.createElement("div");
-    toolBadge.className = "training-detail__tool";
-    toolBadge.textContent = `${drill.toolLabel} ${drill.tierLabel}`;
-    detail.appendChild(toolBadge);
-
+    // ヒーローヘッダー: ツールを象徴する大きなアイコン+段階バッジ+タイトルで、
+    // 「これから何を練習するか」を一目でわからせる導入部にする。
+    const hero = document.createElement("div");
+    hero.className = "training-hero";
+    const heroIcon = document.createElement("div");
+    heroIcon.className = "training-hero__icon";
+    heroIcon.textContent = drill.icon;
+    const heroText = document.createElement("div");
+    heroText.className = "training-hero__text";
+    const badgeRow = document.createElement("div");
+    badgeRow.className = "training-hero__badges";
+    const toolBadge = document.createElement("span");
+    toolBadge.className = "training-badge";
+    toolBadge.textContent = drill.toolLabel.toUpperCase();
+    const tierBadge = document.createElement("span");
+    tierBadge.className = "training-badge training-badge--tier";
+    tierBadge.textContent = drill.tierLabel;
+    badgeRow.append(toolBadge, tierBadge);
     const subject = document.createElement("h1");
     subject.className = "training-detail__title";
     subject.textContent = drill.title;
-    detail.appendChild(subject);
+    heroText.append(badgeRow, subject);
+    hero.append(heroIcon, heroText);
+    detail.appendChild(hero);
 
-    const body = document.createElement("div");
-    body.className = "training-detail__body";
-    for (const line of drill.briefing) {
-      const p = document.createElement("p");
-      p.textContent = line.length > 0 ? line : " ";
-      body.appendChild(p);
+    // 基礎知識セクション(tier1のみ): 完全初心者向けの丁寧な概念解説を、独立したカードで見せる。
+    if (drill.explanation && drill.explanation.length > 0) {
+      detail.appendChild(this.buildSection("🎓", "基礎知識", drill.explanation));
     }
-    detail.appendChild(body);
+
+    // 実行コマンドをコードブロックとして強調表示する。
+    const syntaxSection = document.createElement("div");
+    syntaxSection.className = "training-detail__section";
+    const syntaxHeading = document.createElement("div");
+    syntaxHeading.className = "training-detail__section-heading";
+    syntaxHeading.textContent = "⌨️ 実行するコマンド";
+    const syntaxBlock = document.createElement("div");
+    syntaxBlock.className = "training-syntax";
+    const syntaxPrompt = document.createElement("span");
+    syntaxPrompt.className = "training-syntax__prompt";
+    syntaxPrompt.textContent = "$";
+    const syntaxCode = document.createElement("code");
+    syntaxCode.textContent = drill.syntax;
+    syntaxBlock.append(syntaxPrompt, syntaxCode);
+    syntaxSection.append(syntaxHeading, syntaxBlock);
+    detail.appendChild(syntaxSection);
+
+    // 課題(objective)は他のセクションよりも強く目立たせ、「今回やるべきこと」を明確にする。
+    detail.appendChild(this.buildSection("🎯", "ミッション", drill.objective, true));
 
     const ctaParagraph = document.createElement("p");
     ctaParagraph.className = "training-detail__cta-line";
@@ -171,5 +208,26 @@ export class TrainingView {
 
     wrapper.appendChild(detail);
     return wrapper;
+  }
+
+  private buildSection(icon: string, heading: string, lines: string[], emphasize = false): HTMLElement {
+    const section = document.createElement("div");
+    section.className = `training-detail__section${emphasize ? " training-detail__section--objective" : ""}`;
+
+    const headingEl = document.createElement("div");
+    headingEl.className = "training-detail__section-heading";
+    headingEl.textContent = `${icon} ${heading}`;
+    section.appendChild(headingEl);
+
+    const body = document.createElement("div");
+    body.className = "training-detail__body";
+    for (const line of lines) {
+      const p = document.createElement("p");
+      p.textContent = line.length > 0 ? line : " ";
+      body.appendChild(p);
+    }
+    section.appendChild(body);
+
+    return section;
   }
 }

@@ -12,8 +12,14 @@ export interface TrainingDrill {
   title: string;
   /** 一覧カードのプレビュー文。 */
   summary: string;
-  /** 詳細画面に表示する課題文(複数行)。tier1は完全初心者向けにくどいくらい丁寧な説明を含む。 */
-  briefing: string[];
+  /** 詳細画面のヒーローヘッダーに大きく表示する、ツールを象徴する絵文字アイコン。 */
+  icon: string;
+  /** 概念解説(tier1のみ、完全初心者向けにくどいくらい丁寧に)。tier2以降は省略。 */
+  explanation?: string[];
+  /** 実際に打つべきコマンド。詳細画面ではコードブロックとして強調表示する。 */
+  syntax: string;
+  /** 課題の具体的な指示(複数行)。 */
+  objective: string[];
   /** `report <answer>` で正解として扱う値(完全一致)。 */
   answer: string;
   successMessage: string;
@@ -32,9 +38,8 @@ export class TrainingManager {
       tierLabel: "No.1",
       title: "開いているポートを見つけよう",
       summary: "完全初心者向け: nmapとは何か、ポートとは何かから丁寧に解説",
-      briefing: [
-        "----- nmap入門 -----",
-        "",
+      icon: "📡",
+      explanation: [
         "nmapは「ポートスキャナ」と呼ばれるツールで、対象のコンピュータ(サーバー)が",
         "外部との通信にどの「ポート」を使っているかを調べることができます。",
         "",
@@ -48,19 +53,16 @@ export class TrainingManager {
         "「本来公開されているべきでないサービスまで外部に晒されていないか」を確認するのが",
         "最初の一歩になります。",
         "",
-        "コマンドの書き方はとてもシンプルです:",
-        "  nmap <対象のIPアドレス>",
-        "",
         "実行すると、次のような表が表示されます:",
         "  PORT     STATE SERVICE",
         "  22/tcp   open  ssh",
         "  80/tcp   open  http",
         "PORTがポート番号、STATEが状態(openなら開いている)、SERVICEがそのポートで",
         "動いていると推定されるサービス名です。",
-        "",
-        "----- 課題 -----",
-        "対象ホスト training-nmap-01 (10.50.0.11) をスキャンせよ:",
-        "  nmap 10.50.0.11",
+      ],
+      syntax: "nmap 10.50.0.11",
+      objective: [
+        "対象ホスト training-nmap-01 (10.50.0.11) をスキャンせよ。",
         "",
         "結果のうち、本来インターネットに公開されているべきでないサービスが",
         "1つ紛れ込んでいる。そのポート番号を report <ポート番号> で報告せよ。",
@@ -79,9 +81,10 @@ export class TrainingManager {
       tierLabel: "No.2",
       title: "紛れ込んだ管理用サービスを見つけよう",
       summary: "中級: ポート数が増える。公開されているべきでない管理用サービスを1つ特定する",
-      briefing: [
-        "対象ホスト training-nmap-02 (10.50.0.12) をスキャンし、",
-        "  nmap 10.50.0.12",
+      icon: "📡",
+      syntax: "nmap 10.50.0.12",
+      objective: [
+        "対象ホスト training-nmap-02 (10.50.0.12) をスキャンせよ。",
         "",
         "本来は社内からのみアクセスできるべき、認証なしで使える管理用データストアの",
         "ポート番号を特定して report <ポート番号> で報告せよ。",
@@ -100,8 +103,11 @@ export class TrainingManager {
       tierLabel: "No.3",
       title: "偵察: 紛れ込んだ社内向けサービス",
       summary: "終盤級: 多数のポートの中から、設定ミスで公開された1つを見抜く",
-      briefing: [
+      icon: "📡",
+      syntax: "nmap 10.50.0.13",
+      objective: [
         "対象ホスト training-nmap-03 (10.50.0.13) を偵察せよ。",
+        "",
         "設定ミスにより、本来インターネットから到達可能であってはならない",
         "社内向けの検索/監視系サービスが1つ紛れ込んでいる。該当ポートを特定し",
         "report <ポート番号> で報告せよ。",
@@ -122,9 +128,8 @@ export class TrainingManager {
       tierLabel: "No.1",
       title: "隠れたディレクトリを見つけよう",
       summary: "完全初心者向け: gobusterとは何か、wordlistとは何かから丁寧に解説",
-      briefing: [
-        "----- gobuster入門 -----",
-        "",
+      icon: "🗂️",
+      explanation: [
         "gobusterは、Webサーバー上に存在するけれど、サイトのどこからもリンクされていない",
         "「隠れたページ・フォルダ」を見つけ出すためのツールです。この作業は俗に",
         "「ディレクトリ探索(dirbusting)」と呼ばれます。",
@@ -138,15 +143,10 @@ export class TrainingManager {
         "  200 … そのページが実際に存在する",
         "  301 … 別の場所へ転送される(フォルダとしては存在する)",
         "  403 … 存在はするが、アクセスが拒否されている",
-        "",
-        "コマンドの書き方:",
-        "  gobuster dir -u <対象URL> -w <wordlistのファイルパス>",
-        "  dir は「ディレクトリ探索モード」を指定するサブコマンド、",
-        "  -u が対象URL、-w が使用するwordlistのパスです。",
-        "",
-        "----- 課題 -----",
-        "対象Webサーバー training-gobuster-01 (10.50.0.22) を探索せよ:",
-        "  gobuster dir -u http://10.50.0.22/ -w /usr/share/wordlists/rockyou-mini.txt",
+      ],
+      syntax: "gobuster dir -u http://10.50.0.22/ -w /usr/share/wordlists/rockyou-mini.txt",
+      objective: [
+        "対象Webサーバー training-gobuster-01 (10.50.0.22) を探索せよ。",
         "",
         "サイトのどこからもリンクされていない、非公開のパスが1つ紛れ込んでいる。",
         "そのパスを report <パス> で報告せよ(先頭の / も含めて報告すること)。",
@@ -164,9 +164,10 @@ export class TrainingManager {
       tierLabel: "No.2",
       title: "紛れ込んだ非公開パスを見分けよう",
       summary: "中級: パス数が増える。それらしい200系の中から本物の非公開領域を見抜く",
-      briefing: [
-        "対象Webサーバー training-gobuster-02 (10.50.0.23) を探索せよ:",
-        "  gobuster dir -u http://10.50.0.23/ -w /usr/share/wordlists/rockyou-mini.txt",
+      icon: "🗂️",
+      syntax: "gobuster dir -u http://10.50.0.23/ -w /usr/share/wordlists/rockyou-mini.txt",
+      objective: [
+        "対象Webサーバー training-gobuster-02 (10.50.0.23) を探索せよ。",
         "",
         "今回は200(存在する)を返すパスが複数見つかるはずだ。その中から、",
         "名前に日付や「backup」を含むような、明らかに削除し忘れの非公開領域を",
@@ -186,9 +187,10 @@ export class TrainingManager {
       tierLabel: "No.3",
       title: "偵察: 露出したバージョン管理ディレクトリ",
       summary: "終盤級: 多数のデコイの中から、実際の侵害事例でも頻出する致命的な露出を見抜く",
-      briefing: [
-        "対象Webサーバー training-gobuster-03 (10.50.0.24) を探索せよ:",
-        "  gobuster dir -u http://10.50.0.24/ -w /usr/share/wordlists/rockyou-mini.txt",
+      icon: "🗂️",
+      syntax: "gobuster dir -u http://10.50.0.24/ -w /usr/share/wordlists/rockyou-mini.txt",
+      objective: [
+        "対象Webサーバー training-gobuster-03 (10.50.0.24) を探索せよ。",
         "",
         "403(アクセス拒否)を返すパスがいくつかあるが、それらは単に管理者が",
         "アクセス制限をかけているだけで、今回の狙いではない。200を返すパスの中から、",
@@ -211,27 +213,21 @@ export class TrainingManager {
       tierLabel: "No.1",
       title: "弱いパスワードを見破ろう",
       summary: "完全初心者向け: 辞書攻撃(ブルートフォース)とは何かから丁寧に解説",
-      briefing: [
-        "----- hydra入門 -----",
-        "",
+      icon: "🔓",
+      explanation: [
         "hydraは、あらかじめ用意した「よくあるパスワードのリスト」を使い、",
         "1つずつ順番にログインを試していくツールです。この手法は",
         "「辞書攻撃」または「ブルートフォース(総当たり)攻撃」と呼ばれます。",
         "利用者が推測されやすい弱いパスワードを設定していると、この方法で",
         "簡単に突破されてしまいます。",
         "",
-        "コマンドの書き方:",
-        "  hydra -l <ユーザー名> -P <wordlistのファイルパス> ssh://<対象IP>",
-        "  -l がログインを試すユーザー名、-P が試すパスワードの一覧(wordlist)、",
-        "  最後にプロトコルと対象を ssh://IPアドレス の形で指定します。",
-        "",
         "実行すると、[ATTEMPT]という行が1回の試行ごとに1行ずつ表示されます。",
         "パスワードが一致すると、ログイン成功のメッセージが表示されてそこで停止します。",
-        "",
-        "----- 課題 -----",
+      ],
+      syntax: "hydra -l trainee -P /usr/share/wordlists/rockyou-mini.txt ssh://10.50.0.33",
+      objective: [
         "対象ホスト training-hydra-01 (10.50.0.33) のSSHパスワードを、",
-        "辞書攻撃で突破せよ:",
-        "  hydra -l trainee -P /usr/share/wordlists/rockyou-mini.txt ssh://10.50.0.33",
+        "辞書攻撃で突破せよ。",
         "",
         "発見したパスワードを report <パスワード> で報告せよ。",
       ],
@@ -248,10 +244,11 @@ export class TrainingManager {
       tierLabel: "No.2",
       title: "より大きな辞書で突破しよう",
       summary: "中級: wordlistが増量。より長い試行を辛抱強く見守る",
-      briefing: [
+      icon: "🔓",
+      syntax: "hydra -l trainee -P /usr/share/wordlists/wordlist-medium.txt ssh://10.50.0.34",
+      objective: [
         "対象ホスト training-hydra-02 (10.50.0.34) のSSHパスワードを、",
-        "少し大きめの辞書で突破せよ:",
-        "  hydra -l trainee -P /usr/share/wordlists/wordlist-medium.txt ssh://10.50.0.34",
+        "少し大きめの辞書で突破せよ。",
         "",
         "発見したパスワードを report <パスワード> で報告せよ。",
       ],
@@ -268,9 +265,10 @@ export class TrainingManager {
       tierLabel: "No.3",
       title: "実戦: 大規模辞書によるブルートフォース",
       summary: "終盤級: 大きなwordlistを最後まで走らせる、実戦さながらの根気を試す課題",
-      briefing: [
+      icon: "🔓",
+      syntax: "hydra -l trainee -P /usr/share/wordlists/wordlist-large.txt ssh://10.50.0.35",
+      objective: [
         "対象ホスト training-hydra-03 (10.50.0.35) のSSHパスワードを突破せよ。",
-        "  hydra -l trainee -P /usr/share/wordlists/wordlist-large.txt ssh://10.50.0.35",
         "",
         "今回は試行数が多く、突破までにこれまでより時間がかかる。焦らず出力を",
         "見届け、発見したパスワードを report <パスワード> で報告せよ。",
