@@ -136,8 +136,9 @@ export const tcpdump: Command = {
   summary: "ネットワークパケットをキャプチャする",
   usage: "tcpdump -i eth0",
   category: "tool",
-  run(_args, ctx) {
+  async run(_args, ctx) {
     ctx.print("tcpdump: listening on eth0, link-type EN10MB (Ethernet), capture size 262144 bytes");
+    await sleep(500);
     ctx.print("(パケットキャプチャの詳細シミュレーションは今後のアップデートで対応予定)");
   },
 };
@@ -146,9 +147,13 @@ export const msfconsole: Command = {
   name: "msfconsole",
   summary: "Metasploit Frameworkのコンソールを起動する (簡易版)",
   category: "tool",
-  run(_args, ctx) {
+  async run(_args, ctx) {
+    // 本物のmsfconsoleも起動時にASCIIバナーの読み込みで一呼吸あるため、その間を再現する。
+    await sleep(600);
     ctx.print("       =[ metasploit v6 ]");
+    await sleep(200);
     ctx.print("+ -- --=[ このゲーム内では簡易シミュレーションのみ対応 ]");
+    await sleep(200);
     ctx.print("msf6 > (フル機能は今後のアップデートで対応予定)");
   },
 };
@@ -167,6 +172,7 @@ export const nikto: Command = {
     ctx.print(`- Nikto v2.5.0 scanning ${target}`);
     await sleep(400);
     ctx.print("+ Server may leak inodes via ETags");
+    await sleep(350);
     ctx.print("+ /admin/: Admin login page found");
   },
 };
@@ -189,9 +195,10 @@ export const gobuster: Command = {
     const hostPart = url.replace(/^https?:\/\//, "").split(/[/:]/)[0];
     const host = findHostByIp(hostPart);
     if (!host?.webPaths) {
-      ctx.print("/admin                (Status: 301)");
-      ctx.print("/backup               (Status: 200)");
-      ctx.print("/login                (Status: 200)");
+      for (const line of ["/admin                (Status: 301)", "/backup               (Status: 200)", "/login                (Status: 200)"]) {
+        await sleep(120);
+        ctx.print(line);
+      }
       return;
     }
     for (const entry of host.webPaths) {

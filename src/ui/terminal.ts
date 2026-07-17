@@ -6,6 +6,7 @@ import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
 import { BuilderCommand, CommandBuilder } from "./commandBuilder";
+import { typewriteInto } from "./typewriter";
 
 const BANNER = [
   "Loki's Gambit v0.1",
@@ -168,6 +169,12 @@ export class Terminal {
   private tutorialStepIndex: number | null = null;
   /** 直近のdispatch中にprintErrorが呼ばれたか(チュートリアルの既定の成否判定に使う)。 */
   private dispatchHadError = false;
+  /**
+   * category:"tool"のコマンド(nmap/gobuster/hydra等)の実行中だけtrueにする。
+   * ls/catのような日常操作まで1文字ずつ流すとテンポが悪くなるため、「ハッキングしてる感」を
+   * 出したいツール実行結果だけタイプライター演出(print/printError内)の対象にする。
+   */
+  private slowPrint = false;
 
   constructor(
     screenEl: HTMLElement,
@@ -274,10 +281,14 @@ export class Terminal {
   print(line = ""): void {
     const row = document.createElement("div");
     row.className = "line";
-    row.textContent = line;
     // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
     // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
     this.screenEl.insertBefore(row, this.ui.inputRowEl);
+    if (this.slowPrint && line.length > 0) {
+      void typewriteInto(row, line, this.screenEl);
+    } else {
+      row.textContent = line;
+    }
     this.screenEl.scrollTop = this.screenEl.scrollHeight;
   }
 
@@ -285,8 +296,12 @@ export class Terminal {
     this.dispatchHadError = true;
     const row = document.createElement("div");
     row.className = "line line--error";
-    row.textContent = line;
     this.screenEl.insertBefore(row, this.ui.inputRowEl);
+    if (this.slowPrint && line.length > 0) {
+      void typewriteInto(row, line, this.screenEl);
+    } else {
+      row.textContent = line;
+    }
     this.screenEl.scrollTop = this.screenEl.scrollHeight;
   }
 
@@ -380,6 +395,8 @@ export class Terminal {
     // (パスワード入力等でrunLine実行中に一時的にモードが切り替わることがあるため)。
     const modeAtDispatch = this.mode;
     this.dispatchHadError = false;
+    const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
+    this.slowPrint = COMMANDS.get(commandName ?? "")?.category === "tool";
     try {
       await runLine(value, this.ctx);
     } finally {

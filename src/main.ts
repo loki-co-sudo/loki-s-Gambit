@@ -49,6 +49,9 @@ const MOBILE_ACTIONS_HTML = `
 `;
 
 function buildLayout(root: HTMLElement): {
+  appMenuBtn: HTMLButtonElement;
+  appMenu: HTMLElement;
+  appCloseBtn: HTMLButtonElement;
   mailView: HTMLElement;
   chatView: HTMLElement;
   bankView: HTMLElement;
@@ -109,22 +112,29 @@ function buildLayout(root: HTMLElement): {
 } {
   root.innerHTML = `
     <header class="app-header">
-      <span class="app-title">LOKI'S GAMBIT</span>
-      <nav class="tab-bar">
-        <button type="button" class="tab-btn" data-tab="mail">MAIL</button>
-        <button type="button" class="tab-btn" data-tab="chat">CHAT</button>
-        <button type="button" class="tab-btn" data-tab="bank">BANK</button>
-        <button type="button" class="tab-btn" data-tab="news">NEWS</button>
-        <button type="button" class="tab-btn" data-tab="training">TRAINING</button>
-        <button type="button" class="tab-btn" data-tab="terminal">TERMINAL</button>
-      </nav>
+      <div class="app-header__left">
+        <button type="button" id="app-menu-btn" class="app-menu-btn" aria-label="メニューを開く" aria-expanded="false">&#9776;</button>
+        <nav id="app-menu" class="app-menu hidden">
+          <button type="button" class="app-menu__item" data-tab="mail">&#9993; MAIL</button>
+          <button type="button" class="app-menu__item" data-tab="chat">&#128172; CHAT</button>
+          <button type="button" class="app-menu__item" data-tab="bank">&#165; BANK</button>
+          <button type="button" class="app-menu__item" data-tab="news">&#128240; NEWS</button>
+          <button type="button" class="app-menu__item" data-tab="training">&#127919; TRAINING</button>
+          <button type="button" class="app-menu__item" data-tab="terminal">&gt;_ TERMINAL</button>
+        </nav>
+      </div>
+      <div class="app-header__right">
+        <button type="button" class="app-ctrl-btn" aria-label="minimize">&#8722;</button>
+        <button type="button" class="app-ctrl-btn" aria-label="maximize">&#9633;</button>
+        <button type="button" id="app-close-btn" class="app-ctrl-btn app-ctrl-btn--close" aria-label="close">&#10005;</button>
+      </div>
     </header>
     <div class="app-body">
       <div id="mail-view" class="view mail-view"></div>
       <div id="chat-view" class="view chat-view hidden"></div>
       <div id="bank-view" class="view bank-view hidden"></div>
       <div id="news-view" class="view news-view hidden"></div>
-      <div id="training-view" class="view mail-view hidden"></div>
+      <div id="training-view" class="view training-view hidden"></div>
       <div id="training-overlay" class="terminal-overlay hidden">
         <div id="training-window-stack" class="window-stack">
           <div class="terminal-window">
@@ -251,6 +261,9 @@ function buildLayout(root: HTMLElement): {
   const defenseInputRow = root.querySelector("#defense-input-row") as HTMLElement;
   const trainingInputRow = root.querySelector("#training-input-row") as HTMLElement;
   return {
+    appMenuBtn: root.querySelector("#app-menu-btn") as HTMLButtonElement,
+    appMenu: root.querySelector("#app-menu") as HTMLElement,
+    appCloseBtn: root.querySelector("#app-close-btn") as HTMLButtonElement,
     mailView: root.querySelector("#mail-view") as HTMLElement,
     chatView: root.querySelector("#chat-view") as HTMLElement,
     bankView: root.querySelector("#bank-view") as HTMLElement,
@@ -370,6 +383,9 @@ function main(): void {
   if (!root) return;
 
   const {
+    appMenuBtn,
+    appMenu,
+    appCloseBtn,
     mailView,
     chatView,
     bankView,
@@ -580,12 +596,55 @@ function main(): void {
     }
   });
 
-  tabMail.addEventListener("click", () => showView("mail"));
-  tabChat.addEventListener("click", () => showView("chat"));
-  tabBank.addEventListener("click", () => showView("bank"));
-  tabNews.addEventListener("click", () => showView("news"));
-  tabTraining.addEventListener("click", () => showView("training"));
-  tabTerminal.addEventListener("click", () => showView("terminal"));
+  // ハンバーガーメニュー: 開閉トグル、メニュー内の項目タップ・メニュー外タップで閉じる。
+  function closeAppMenu(): void {
+    appMenu.classList.add("hidden");
+    appMenuBtn.setAttribute("aria-expanded", "false");
+  }
+  appMenuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = appMenu.classList.contains("hidden");
+    appMenu.classList.toggle("hidden", !willOpen);
+    appMenuBtn.setAttribute("aria-expanded", String(willOpen));
+  });
+  document.addEventListener("click", (e) => {
+    if (!appMenu.classList.contains("hidden") && !appMenu.contains(e.target as Node) && e.target !== appMenuBtn) {
+      closeAppMenu();
+    }
+  });
+
+  tabMail.addEventListener("click", () => {
+    showView("mail");
+    closeAppMenu();
+  });
+  tabChat.addEventListener("click", () => {
+    showView("chat");
+    closeAppMenu();
+  });
+  tabBank.addEventListener("click", () => {
+    showView("bank");
+    closeAppMenu();
+  });
+  tabNews.addEventListener("click", () => {
+    showView("news");
+    closeAppMenu();
+  });
+  tabTraining.addEventListener("click", () => {
+    showView("training");
+    closeAppMenu();
+  });
+  tabTerminal.addEventListener("click", () => {
+    showView("terminal");
+    closeAppMenu();
+  });
+
+  // ウィンドウ操作ボタンの「閉じる」: アプリ全体をデスクトップへ戻す(minimize/maximizeは
+  // 実在のLinuxターミナルの見た目を再現するための装飾で、TERMINALウィンドウの同ボタン同様に機能は持たせない)。
+  appCloseBtn.addEventListener("click", () => {
+    defenseConsole.stop();
+    root.classList.add("hidden");
+    desktop.show();
+  });
 
   setViewportMetrics();
   window.addEventListener("resize", setViewportMetrics);

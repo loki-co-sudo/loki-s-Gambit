@@ -12,6 +12,7 @@ import { Command, CommandContext } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
 import { BuilderCommand, CommandBuilder } from "./commandBuilder";
+import { typewriteInto } from "./typewriter";
 
 /**
  * TRAININGモードのコンソールで実行できるコマンドの全て。ストーリーの`ssh`/`sudo`/`submit`等は
@@ -52,6 +53,8 @@ export class TrainingConsole {
   private readonly builder: CommandBuilder;
   private mode: TrainingInputMode = "typed";
   private onFinish: (() => void) | null = null;
+  /** category:"tool"のコマンド(nmap/gobuster/hydra)の実行中だけtrueにし、出力を1文字ずつ流す。 */
+  private slowPrint = false;
 
   constructor(private readonly el: TrainingConsoleElements) {
     this.builder = new CommandBuilder({
@@ -110,16 +113,24 @@ export class TrainingConsole {
   private print(line = ""): void {
     const row = document.createElement("div");
     row.className = "line";
-    row.textContent = line;
     this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+    if (this.slowPrint && line.length > 0) {
+      void typewriteInto(row, line, this.el.screenEl);
+    } else {
+      row.textContent = line;
+    }
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }
 
   private printError(line = ""): void {
     const row = document.createElement("div");
     row.className = "line line--error";
-    row.textContent = line;
     this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+    if (this.slowPrint && line.length > 0) {
+      void typewriteInto(row, line, this.el.screenEl);
+    } else {
+      row.textContent = line;
+    }
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }
 
@@ -201,6 +212,8 @@ export class TrainingConsole {
   private async dispatch(value: string): Promise<void> {
     if (!this.ctx) return;
     this.el.inputEl.disabled = true;
+    const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
+    this.slowPrint = TRAINING_COMMANDS.get(commandName ?? "")?.category === "tool";
     try {
       await runLine(value, this.ctx, TRAINING_COMMANDS);
     } finally {

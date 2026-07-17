@@ -1,6 +1,11 @@
 import { TrainingDrill, TrainingManager } from "../missions/trainingManager";
 
-/** TRAININGアプリ(デスクトップの新アイコン)のリスト→詳細UI。MailViewと同じ構造・CSSクラスを再利用する。 */
+/**
+ * TRAININGアプリ(デスクトップの新アイコン)のUI。MAILの受信トレイ的な「リスト」ではなく、
+ * どのツールの練習かが一目でわかる「パネルが並ぶダッシュボード」にすることで、
+ * MAILとは視覚的にはっきり区別する(専用CSSクラス`.training-*`、独自のアクセントカラー)。
+ * パネルをタップすると説明(ブリーフィング)画面を挟み、「▶ 開始する」でコンソールを起動する。
+ */
 export class TrainingView {
   private selectedId: string | null = null;
 
@@ -15,82 +20,82 @@ export class TrainingView {
     if (this.selectedId) {
       this.container.appendChild(this.buildDetail(this.selectedId));
     } else {
-      this.container.appendChild(this.buildList());
+      this.container.appendChild(this.buildGrid());
     }
   }
 
-  private buildList(): HTMLElement {
+  private buildGrid(): HTMLElement {
     const wrapper = document.createElement("div");
-    wrapper.className = "mail-app";
+    wrapper.className = "training-app";
 
     const header = document.createElement("div");
-    header.className = "mail-app-header";
-    header.textContent = "トレーニング";
+    header.className = "training-app-header";
+    const heading = document.createElement("div");
+    heading.className = "training-app-header__heading";
+    heading.textContent = "TRAINING";
+    const sub = document.createElement("div");
+    sub.className = "training-app-header__sub";
+    sub.textContent = "ツールごとの練習ドリル";
+    header.append(heading, sub);
     wrapper.appendChild(header);
 
-    const list = document.createElement("div");
-    list.className = "mail-list";
+    const grid = document.createElement("div");
+    grid.className = "training-grid";
     for (const drill of this.training.drills) {
-      list.appendChild(this.buildListItem(drill));
+      grid.appendChild(this.buildPanel(drill));
     }
-    wrapper.appendChild(list);
+    wrapper.appendChild(grid);
     return wrapper;
   }
 
-  private buildListItem(drill: TrainingDrill): HTMLElement {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "mail-row";
+  private buildPanel(drill: TrainingDrill): HTMLElement {
+    const panel = document.createElement("button");
+    panel.type = "button";
+    panel.className = `training-panel${drill.completed ? " training-panel--cleared" : ""}`;
 
-    const avatar = document.createElement("span");
-    avatar.className = "mail-avatar";
-    avatar.textContent = drill.toolLabel.charAt(0).toUpperCase();
-    item.appendChild(avatar);
+    const toolBadge = document.createElement("div");
+    toolBadge.className = "training-panel__tool";
+    toolBadge.textContent = drill.toolLabel;
+    panel.appendChild(toolBadge);
 
-    const main = document.createElement("span");
-    main.className = "mail-row__main";
+    const title = document.createElement("div");
+    title.className = "training-panel__title";
+    title.textContent = drill.title;
+    panel.appendChild(title);
 
-    const topLine = document.createElement("span");
-    topLine.className = "mail-row__top";
-    const sender = document.createElement("span");
-    sender.className = "mail-row__sender";
-    sender.textContent = drill.toolLabel;
-    topLine.appendChild(sender);
+    const summary = document.createElement("div");
+    summary.className = "training-panel__summary";
+    summary.textContent = drill.summary;
+    panel.appendChild(summary);
 
-    const subject = document.createElement("span");
-    subject.className = "mail-row__subject";
-    subject.textContent = drill.title;
+    const status = document.createElement("div");
+    status.className = "training-panel__status";
+    status.textContent = drill.completed ? "✓ クリア済み" : "未クリア";
+    panel.appendChild(status);
 
-    const preview = document.createElement("span");
-    preview.className = "mail-row__preview";
-    preview.textContent = drill.completed ? `✓ クリア済み — ${drill.summary}` : drill.summary;
-
-    main.append(topLine, subject, preview);
-    item.appendChild(main);
-
-    item.addEventListener("click", () => {
+    panel.addEventListener("click", () => {
       this.selectedId = drill.id;
       this.render();
     });
 
-    return item;
+    return panel;
   }
 
   private buildDetail(drillId: string): HTMLElement {
     const drill = this.training.drills.find((d) => d.id === drillId);
     if (!drill) {
       this.selectedId = null;
-      return this.buildList();
+      return this.buildGrid();
     }
 
     const wrapper = document.createElement("div");
-    wrapper.className = "mail-app";
+    wrapper.className = "training-app";
 
     const toolbar = document.createElement("div");
-    toolbar.className = "mail-toolbar";
+    toolbar.className = "training-toolbar";
     const back = document.createElement("button");
     back.type = "button";
-    back.className = "mail-back";
+    back.className = "training-back";
     back.textContent = "← 一覧";
     back.addEventListener("click", () => {
       this.selectedId = null;
@@ -100,15 +105,20 @@ export class TrainingView {
     wrapper.appendChild(toolbar);
 
     const detail = document.createElement("div");
-    detail.className = "mail-detail";
+    detail.className = "training-detail";
+
+    const toolBadge = document.createElement("div");
+    toolBadge.className = "training-detail__tool";
+    toolBadge.textContent = drill.toolLabel;
+    detail.appendChild(toolBadge);
 
     const subject = document.createElement("h1");
-    subject.className = "mail-detail__subject";
-    subject.textContent = `${drill.toolLabel}: ${drill.title}`;
+    subject.className = "training-detail__title";
+    subject.textContent = drill.title;
     detail.appendChild(subject);
 
     const body = document.createElement("div");
-    body.className = "mail-detail__body";
+    body.className = "training-detail__body";
     for (const line of drill.briefing) {
       const p = document.createElement("p");
       p.textContent = line.length > 0 ? line : " ";
@@ -117,10 +127,10 @@ export class TrainingView {
     detail.appendChild(body);
 
     const ctaParagraph = document.createElement("p");
-    ctaParagraph.className = "mail-detail__cta-line";
+    ctaParagraph.className = "training-detail__cta-line";
     const link = document.createElement("a");
     link.href = "#";
-    link.className = "mail-link";
+    link.className = "training-link";
     link.textContent = drill.completed ? "▶ もう一度挑戦する" : "▶ 開始する";
     link.addEventListener("click", (e) => {
       e.preventDefault();

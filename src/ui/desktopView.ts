@@ -74,6 +74,13 @@ export class DesktopView {
     this.el.desktopViewEl.classList.add("hidden");
   }
 
+  /** アプリ側のウィンドウ操作(閉じるボタン)から、ブート演出なしで即座にデスクトップへ戻る。 */
+  show(): void {
+    this.el.desktopViewEl.classList.remove("hidden");
+    this.el.bootEl.classList.add("hidden");
+    this.startClock();
+  }
+
   private startClock(): void {
     if (this.clockTimer !== null) return;
     const update = () => {

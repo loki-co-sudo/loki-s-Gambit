@@ -191,11 +191,15 @@ export const hydra: Command = {
         "service organizations, or for illegal purposes.",
     );
     ctx.print("");
+    await sleep(150);
     ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) starting at ${localTimestamp(new Date())}`);
+    await sleep(150);
     ctx.print(
       `[DATA] max 16 tasks per 1 server, overall 16 tasks, ${passwords.length} login tries (l:1/p:${passwords.length}), ~1 try per task`,
     );
+    await sleep(150);
     ctx.print(`[DATA] attacking ssh://${ip}:22/`);
+    await sleep(200);
 
     if (!host) {
       await sleep(400);

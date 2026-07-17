@@ -14,6 +14,16 @@
   --mail-text: #e8ecec;
   --mail-text-dim: #8b9795;
   --mail-link: #4fd88a;
+
+  /* TRAININGはMAIL(ニュートラルなダーク)ともTERMINAL(グリーン発光)ともはっきり区別するため、 */
+  /* 標的訓練場らしいアンバー/オレンジを基調にする。 */
+  --training-bg: #14100a;
+  --training-panel: #1e1610;
+  --training-border: #3a2a15;
+  --training-accent: #ff9d3d;
+  --training-accent-dim: #a86a2c;
+  --training-text: #f0e6d8;
+  --training-text-dim: #9c8a72;
 }
 
 * {
@@ -348,42 +358,111 @@ button {
 
 .app-header {
   flex: 0 0 auto;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 8px 10px;
   background: rgba(2, 6, 2, 0.85);
   border-bottom: 1px solid var(--fg-dim);
 }
 
-.app-title {
-  color: var(--fg-bright);
-  text-shadow: var(--glow);
-  font-weight: bold;
-  letter-spacing: 0.08em;
-  font-size: 13px;
-}
-
-.tab-bar {
+.app-header__left {
+  position: relative;
   display: flex;
-  gap: 6px;
+  align-items: center;
 }
 
-.tab-btn {
+.app-header__right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* --- 左上のハンバーガーメニュー: どのアプリを開いていても、ここから他のアプリへ切り替えられる。 --- */
+/* 旧仕様(横並びのタブバー)はアプリの種類が増えるほど幅を圧迫していたため、開閉式メニューにした。 */
+.app-menu-btn {
+  width: 30px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
-  color: var(--fg-dim);
+  color: var(--fg);
   border: 1px solid var(--fg-dim);
   border-radius: 4px;
-  padding: 5px 10px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 15px;
+  line-height: 1;
 }
 
-.tab-btn.active {
+.app-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 4px;
+  background: #04120a;
+  border: 1px solid var(--fg-dim);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.app-menu.hidden {
+  display: none;
+}
+
+.app-menu__item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--fg-dim);
+  border: none;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.app-menu__item:active {
+  background: rgba(57, 255, 106, 0.12);
+}
+
+.app-menu__item.active {
   color: var(--bg);
   background: var(--fg);
   text-shadow: none;
-  box-shadow: 0 0 8px rgba(57, 255, 106, 0.6);
+}
+
+/* --- 右上のウィンドウ操作ボタン: 実在のLinuxターミナル(GNOME/GTK系)を意識し、 --- */
+/* 最小化/最大化(装飾。TERMINALウィンドウの同ボタンと同様に機能は持たせない)+閉じる(デスクトップへ戻る)を並べる。 */
+.app-ctrl-btn {
+  width: 24px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fg-dim);
+  border: 1px solid var(--fg-dim);
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.app-ctrl-btn:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.app-ctrl-btn--close:hover,
+.app-ctrl-btn--close:active {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
 }
 
 /* --- App body: the mail app is the persistent "desktop"; the terminal --- */
@@ -1328,6 +1407,170 @@ button {
   opacity: 0.7;
 }
 
+/* --- Training: ツール別の練習ドリル。MAILの「受信トレイ」的なリストではなく、 --- */
+/* どのツールの練習かが一目でわかる「パネルが並ぶダッシュボード」にして視覚的にはっきり区別する。 */
+
+.training-view {
+  overflow-y: auto;
+  background: var(--training-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: normal;
+}
+
+.training-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.training-app-header {
+  flex: 0 0 auto;
+  padding: 18px 16px 14px;
+  border-bottom: 1px solid var(--training-border);
+}
+
+.training-app-header__heading {
+  color: var(--training-accent);
+  font-family: "SFMono-Regular", "Menlo", "Consolas", monospace;
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+}
+
+.training-app-header__sub {
+  margin-top: 4px;
+  color: var(--training-text-dim);
+  font-size: 13px;
+}
+
+.training-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  align-content: start;
+}
+
+.training-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  background: var(--training-panel);
+  border: 1px solid var(--training-border);
+  border-radius: 8px;
+  text-align: left;
+  color: var(--training-text);
+}
+
+.training-panel:active {
+  border-color: var(--training-accent);
+}
+
+.training-panel--cleared {
+  opacity: 0.7;
+}
+
+.training-panel__tool {
+  font-family: "SFMono-Regular", "Menlo", "Consolas", monospace;
+  font-size: 18px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: var(--training-accent);
+  text-transform: uppercase;
+}
+
+.training-panel__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.training-panel__summary {
+  font-size: 12px;
+  color: var(--training-text-dim);
+  line-height: 1.5;
+}
+
+.training-panel__status {
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--training-accent-dim);
+}
+
+.training-panel--cleared .training-panel__status {
+  color: var(--training-accent);
+}
+
+.training-toolbar {
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--training-border);
+}
+
+.training-back {
+  background: transparent;
+  border: none;
+  color: var(--training-accent);
+  font-size: 14px;
+  padding: 4px 0;
+}
+
+.training-detail {
+  flex: 1 1 auto;
+  padding: 20px 18px 32px;
+}
+
+.training-detail__tool {
+  display: inline-block;
+  font-family: "SFMono-Regular", "Menlo", "Consolas", monospace;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+  color: var(--training-bg);
+  background: var(--training-accent);
+  padding: 3px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.training-detail__title {
+  margin: 10px 0 4px;
+  color: var(--training-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.training-detail__body {
+  margin-top: 12px;
+  color: var(--training-text);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.training-detail__body p {
+  margin: 0 0 12px;
+}
+
+.training-detail__cta-line {
+  margin-top: 20px;
+}
+
+.training-link {
+  color: var(--training-accent);
+  text-decoration: underline;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.training-link:active {
+  opacity: 0.7;
+}
+
 /* --- Chat: Teams風の業務チャットアプリ(MAILと同じ配色トーンを踏襲) --- */
 
 .chat-view {
@@ -1778,4 +2021,10 @@ button {
 
 .bgm-toggle.hidden {
   display: none;
+}
+
+/* #appの中にいる間(MAIL/TERMINAL等を開いている間)は、右上にapp-headerのウィンドウ操作 */
+/* ボタン(最小化/最大化/閉じる)が重なるため、ミュートボタンをその下へ避ける。 */
+#app:not(.hidden) ~ .bgm-toggle {
+  top: calc(env(safe-area-inset-top, 0px) + 50px);
 }
