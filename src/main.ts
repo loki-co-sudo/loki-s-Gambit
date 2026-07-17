@@ -371,26 +371,31 @@ function setupTitleScreen(onDive: () => void, bgm: BgmEngine, titleBgm: HTMLAudi
   const rain = new MatrixRain(canvas);
   rain.start();
 
-  // ページを開いた瞬間からタイトルBGMを鳴らし始めたいが、ブラウザの自動再生制限により
-  // 音量ありでのplay()はユーザー操作なしには成功しない。一方「ミュートでの自動再生は
-  // 常に許可される」という挙動があるため、まずミュートで再生だけ先に始めておき、
-  // 最初のユーザー操作(タップ/クリック/キー入力いずれか)でミュートを解除する。
-  // こうしておくと、実際にENTERを押す頃には読み込み・デコードがとっくに終わって
-  // 同期が取れた状態になっており、「初回再生特有の遅延で手続き的BGMと二重に鳴ってしまう」
-  // 問題(ENTERクリック時に初めてplay()するとデコードが間に合わず、潜り込み演出の終わりに
-  // タイトル曲がやっと聞こえ始めて手続き的BGMと重なる)が起きない。
+  // ページを開いた瞬間からタイトルBGMを音ありで鳴らし始めたい。ただしブラウザの自動再生
+  // 制限により、ユーザー操作なしの音量ありplay()が許可されるとは限らない。そこで:
+  //   1. まず「音あり」での自動再生を試みる(許可される環境では表示直後から鳴る)。
+  //   2. 拒否された場合だけ、従来どおり「ミュートでの自動再生(多くのブラウザで常に許可される)」に
+  //      切り替え、最初のユーザー操作(タップ/クリック/キー入力いずれか)でミュートを解除する。
+  // どちらの経路でも先に読み込み・デコードを済ませておけるため、「初回再生特有の遅延で
+  // ENTER後に手続き的BGMと二重に鳴ってしまう」問題は起きない(ENTERクリック時に初めてplay()
+  // するとデコードが間に合わず、潜り込み演出の終わりにタイトル曲がやっと聞こえ始めて重なる)。
   if (titleBgm) {
     titleBgm.loop = true;
     titleBgm.volume = 0.6;
-    titleBgm.muted = true;
+    titleBgm.muted = false;
     void titleBgm.play().catch(() => {
-      /* ミュート自動再生も拒否する極端な環境向けに、ENTERクリック時にも再試行する(下記)。 */
+      // 音ありの自動再生が拒否された環境向けのフォールバック: ミュートで再生だけ先に始めておき、
+      // 最初のユーザー操作でミュートを解除する(それでも拒否する極端な環境向けに、ENTERクリック時にも再試行する)。
+      titleBgm.muted = true;
+      void titleBgm.play().catch(() => {
+        /* ミュート自動再生すら拒否する環境向け。ENTERクリック時のフォールバックに任せる。 */
+      });
+      const unmute = () => {
+        titleBgm.muted = false;
+      };
+      document.addEventListener("pointerdown", unmute, { once: true });
+      document.addEventListener("keydown", unmute, { once: true });
     });
-    const unmute = () => {
-      titleBgm.muted = false;
-    };
-    document.addEventListener("pointerdown", unmute, { once: true });
-    document.addEventListener("keydown", unmute, { once: true });
   }
 
   startButton.addEventListener(
