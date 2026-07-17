@@ -1,5 +1,6 @@
 import { DefenseCommandContext, DEFENSE_COMMANDS, runDefenseLine } from "../defense/commands";
 import { createBoss1Scenario, DefenseEngine, KILL_CHAIN_STAGES } from "../defense/engine";
+import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, CommandBuilder } from "./commandBuilder";
 
 export interface DefenseConsoleElements {
@@ -13,7 +14,7 @@ export interface DefenseConsoleElements {
   builderExecuteBtn: HTMLButtonElement;
   builderCancelBtn: HTMLButtonElement;
   inputRowEl: HTMLElement;
-  inputEl: HTMLInputElement;
+  inputEl: HTMLTextAreaElement;
   promptEl: HTMLElement;
   resultOverlayEl: HTMLElement;
   /** スマホ表示専用の「実行」「削除」ボタン(手打ちモードの時だけ表示される)。 */
@@ -46,10 +47,11 @@ export class DefenseConsole {
       executeBtn: this.el.builderExecuteBtn,
       cancelBtn: this.el.builderCancelBtn,
     });
+    setupAutoGrow(this.el.inputEl);
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
     this.el.mobileClearBtn.addEventListener("click", () => {
-      this.el.inputEl.value = "";
+      setInputValue(this.el.inputEl, "");
       this.focus();
     });
     this.el.promptEl.textContent = PROMPT;
@@ -178,7 +180,7 @@ export class DefenseConsole {
     this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
     // 上画面(防御コンソール本体)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
     this.el.inputEl.disabled = mode === "parts";
-    this.el.inputEl.value = "";
+    setInputValue(this.el.inputEl, "");
     if (mode === "parts") {
       this.builder.render();
     } else if (!opts?.silent) {
@@ -189,7 +191,7 @@ export class DefenseConsole {
   /** コマンドビルダーで組み立て中の内容を、防御コンソールの入力欄にそのまま映す。 */
   private reflectDraft(draft: string): void {
     if (this.mode !== "parts") return;
-    this.el.inputEl.value = draft;
+    setInputValue(this.el.inputEl, draft);
   }
 
   private onKeyDown(e: KeyboardEvent): void {
@@ -201,7 +203,7 @@ export class DefenseConsole {
 
   private submitCurrentInput(): void {
     const value = this.el.inputEl.value;
-    this.el.inputEl.value = "";
+    setInputValue(this.el.inputEl, "");
     this.submitLine(value);
   }
 

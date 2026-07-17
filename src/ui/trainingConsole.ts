@@ -11,6 +11,7 @@ import { createTrainingRangeFileSystem } from "../fs/trainingRange";
 import { Command, CommandContext } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
+import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, CommandBuilder } from "./commandBuilder";
 import { typewriteInto } from "./typewriter";
 
@@ -32,7 +33,7 @@ export interface TrainingConsoleElements {
   builderExecuteBtn: HTMLButtonElement;
   builderCancelBtn: HTMLButtonElement;
   inputRowEl: HTMLElement;
-  inputEl: HTMLInputElement;
+  inputEl: HTMLTextAreaElement;
   promptEl: HTMLElement;
   resultOverlayEl: HTMLElement;
   /** スマホ表示専用の「実行」「削除」ボタン(手打ちモードの時だけ表示される)。 */
@@ -65,10 +66,11 @@ export class TrainingConsole {
       executeBtn: this.el.builderExecuteBtn,
       cancelBtn: this.el.builderCancelBtn,
     });
+    setupAutoGrow(this.el.inputEl);
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
     this.el.mobileClearBtn.addEventListener("click", () => {
-      this.el.inputEl.value = "";
+      setInputValue(this.el.inputEl, "");
       this.focus();
     });
     this.setupModeToggle();
@@ -177,7 +179,7 @@ export class TrainingConsole {
     this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
     this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
     this.el.inputEl.disabled = mode === "parts";
-    this.el.inputEl.value = "";
+    setInputValue(this.el.inputEl, "");
     if (mode === "parts") {
       this.builder.render();
     } else if (!opts?.silent) {
@@ -187,7 +189,7 @@ export class TrainingConsole {
 
   private reflectDraft(draft: string): void {
     if (this.mode !== "parts") return;
-    this.el.inputEl.value = draft;
+    setInputValue(this.el.inputEl, draft);
   }
 
   private onKeyDown(e: KeyboardEvent): void {
@@ -199,7 +201,7 @@ export class TrainingConsole {
 
   private submitCurrentInput(): void {
     const value = this.el.inputEl.value;
-    this.el.inputEl.value = "";
+    setInputValue(this.el.inputEl, "");
     this.submitLine(value);
   }
 

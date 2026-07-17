@@ -1,4 +1,4 @@
-const CACHE_NAME = "lokis-gambit-v2";
+const CACHE_NAME = "lokis-gambit-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const APP_SHELL = [
   "./favicon.svg",
   "./favicon.ico",
   "./apple-touch-icon.png",
+  "./audio/title-theme.mp3",
 ];
 
 self.addEventListener("install", (event) => {

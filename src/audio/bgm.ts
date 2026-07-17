@@ -69,6 +69,8 @@ export class BgmEngine {
   private currentStep = 0;
   private muted = false;
   private started = false;
+  /** タイトル画面のmp3(title-theme.mp3)からゲームプレイBGMへ実際に音を出す(reveal)まではtrue。 */
+  private revealed = false;
 
   private arpDelay: DelayNode | null = null;
   private reverbSend: ConvolverNode | null = null;
@@ -79,7 +81,14 @@ export class BgmEngine {
     return this.muted;
   }
 
-  /** タイトル画面のENTERタップ等、ユーザー操作の直後に呼ぶこと(AudioContextはユーザー操作なしに鳴らせないブラウザ制限があるため)。 */
+  /**
+   * タイトル画面のENTERタップ等、ユーザー操作の直後に呼ぶこと(AudioContextはユーザー操作なしに
+   * 鳴らせないブラウザ制限があるため)。**音量0(無音)の状態でスケジューラだけ起動する**。
+   * タイトル画面では別途mp3(title-theme.mp3)を再生するため、このゲームプレイ用BGMは
+   * `reveal()`が呼ばれるまで実際には聞こえない。無音であっても先にAudioContextを生成・起動
+   * しておくことで、実際に音を出す(reveal)タイミングが最初のユーザー操作から離れていても
+   * (ブラウザの自動再生制限に阻まれず)確実に鳴らせるようにしている。
+   */
   start(): void {
     if (this.started) {
       void this.ctx?.resume();
@@ -93,7 +102,7 @@ export class BgmEngine {
     this.ctx = ctx;
 
     const master = ctx.createGain();
-    master.gain.value = this.muted ? 0 : 0.5;
+    master.gain.value = 0; // revealed()が呼ばれるまでは常に無音
     master.connect(ctx.destination);
     this.masterGain = master;
 
@@ -132,6 +141,14 @@ export class BgmEngine {
     document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
 
+  /** タイトル画面のmp3からこのゲームプレイBGMへ切り替える瞬間に呼ぶ。ミュート中でなければ音量をフェードインする。 */
+  reveal(): void {
+    this.revealed = true;
+    if (this.masterGain && this.ctx && !this.muted) {
+      this.masterGain.gain.setTargetAtTime(0.5, this.ctx.currentTime, 0.6);
+    }
+  }
+
   toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
@@ -140,7 +157,8 @@ export class BgmEngine {
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.5, this.ctx.currentTime, 0.05);
+      const target = muted || !this.revealed ? 0 : 0.5;
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
     }
   }
 
@@ -307,5 +325,6 @@ export class BgmEngine {
     void this.ctx?.close();
     this.ctx = null;
     this.started = false;
+    this.revealed = false;
   }
 }

@@ -687,7 +687,14 @@ button {
 /* (キーボード表示中に画面下へ固定表示する時だけ、下記でバーらしい見た目を復活させる)。 */
 .input-row {
   display: flex;
-  align-items: center;
+  /* スマホの「実行」「削除」ボタン(flex-shrinkしない)が幅を圧迫し、入力欄が極端に */
+  /* 狭くなって折り返しだらけになるのを防ぐため、収まらない時はボタン側を次の行へ逃がす */
+  /* (.cmd-inputのmin-widthを0より大きくしてあるので、幅が足りない時に折り返すのは */
+  /* 入力欄自身の内容ではなくこの行全体の方になる)。 */
+  flex-wrap: wrap;
+  /* 入力欄(textarea)が複数行に折り返した時、プロンプトが先頭行の高さに揃うようにする */
+  /* (center のままだと、行が増えるたびにプロンプトが縦方向の中央へずれてしまうため)。 */
+  align-items: flex-start;
   gap: 6px;
   padding: 2px 0;
 }
@@ -742,16 +749,30 @@ button {
   margin-right: 4px;
 }
 
+/* 手打ち入力欄は`<textarea rows="1">`(JSで内容に応じて自動的に縦へ伸びる)。 */
+/* 画面端まで打つと、`<input>`のように隠れて横スクロールするのではなく、 */
+/* 本物の端末のように下段へ折り返して見えるようにするための構成。 */
 .cmd-input {
   flex: 1 1 auto;
+  display: block;
   background: transparent;
   border: none;
   outline: none;
+  margin: 0;
+  padding: 0;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
   color: var(--fg);
   text-shadow: var(--glow);
   font: inherit;
+  line-height: inherit;
   caret-color: var(--accent);
-  min-width: 0;
+  /* 0のままだと、スマホの「実行」「削除」ボタンに押されて入力欄がほぼ0幅まで潰れてしまい、 */
+  /* わずかな文字数でも大量の行に折り返って画面を占領してしまう。最低限の幅は確保しておき、 */
+  /* 収まらない分は(.input-rowのflex-wrapにより)ボタン側を次の行へ逃がす。 */
+  min-width: 120px;
 }
 
 /* TERMINAL本体(上画面)は本物の端末らしく黒背景+白文字にする(発光なし)。 */
@@ -1443,13 +1464,26 @@ button {
   font-size: 13px;
 }
 
+/* ツールごとのセクション(見出し+No.1〜No.3のパネル3枚)を縦に並べる。 */
+.training-tool-section {
+  padding: 4px 16px 8px;
+}
+
+.training-tool-section__heading {
+  padding-top: 12px;
+  font-family: "SFMono-Regular", "Menlo", "Consolas", monospace;
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+  color: var(--training-accent);
+  text-transform: uppercase;
+}
+
 .training-grid {
-  flex: 1 1 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-  padding: 16px;
-  align-content: start;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 10px 0 6px;
 }
 
 .training-panel {
@@ -1470,16 +1504,21 @@ button {
 }
 
 .training-panel--cleared {
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
-.training-panel__tool {
+/* 前段未クリアで挑戦できないドリル。タップできないことが一目でわかるよう、大きく減光する。 */
+.training-panel--locked {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.training-panel__tier {
   font-family: "SFMono-Regular", "Menlo", "Consolas", monospace;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: bold;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--training-accent);
-  text-transform: uppercase;
 }
 
 .training-panel__title {

@@ -63,7 +63,7 @@ function buildLayout(root: HTMLElement): {
   trainingScreen: HTMLElement;
   trainingTitle: HTMLElement;
   trainingPrompt: HTMLElement;
-  trainingInput: HTMLInputElement;
+  trainingInput: HTMLTextAreaElement;
   trainingInputRow: HTMLElement;
   trainingMobileExecBtn: HTMLButtonElement;
   trainingMobileClearBtn: HTMLButtonElement;
@@ -78,7 +78,7 @@ function buildLayout(root: HTMLElement): {
   windowStack: HTMLElement;
   screen: HTMLElement;
   prompt: HTMLElement;
-  input: HTMLInputElement;
+  input: HTMLTextAreaElement;
   inputRow: HTMLElement;
   mobileExecBtn: HTMLButtonElement;
   mobileClearBtn: HTMLButtonElement;
@@ -106,7 +106,7 @@ function buildLayout(root: HTMLElement): {
   defenseInputRow: HTMLElement;
   defenseMobileExecBtn: HTMLButtonElement;
   defenseMobileClearBtn: HTMLButtonElement;
-  defenseInput: HTMLInputElement;
+  defenseInput: HTMLTextAreaElement;
   defensePrompt: HTMLElement;
   defenseResult: HTMLElement;
 } {
@@ -151,8 +151,8 @@ function buildLayout(root: HTMLElement): {
               <div id="training-screen" class="screen">
                 <div class="input-row" id="training-input-row">
                   <span id="training-prompt" class="prompt"></span>
-                  <input id="training-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-                    autocorrect="off" spellcheck="false" inputmode="text" />
+                  <textarea id="training-cmd-input" class="cmd-input" rows="1" autocomplete="off" autocapitalize="off"
+                    autocorrect="off" spellcheck="false" inputmode="text"></textarea>
                   ${MOBILE_ACTIONS_HTML}
                 </div>
               </div>
@@ -191,8 +191,8 @@ function buildLayout(root: HTMLElement): {
               <div id="screen" class="screen">
                 <div class="input-row" id="input-row">
                   <span id="prompt" class="prompt"></span>
-                  <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-                    autocorrect="off" spellcheck="false" inputmode="text" />
+                  <textarea id="cmd-input" class="cmd-input" rows="1" autocomplete="off" autocapitalize="off"
+                    autocorrect="off" spellcheck="false" inputmode="text"></textarea>
                   ${MOBILE_ACTIONS_HTML}
                 </div>
               </div>
@@ -232,8 +232,8 @@ function buildLayout(root: HTMLElement): {
             <div id="defense-screen" class="screen defense-screen">
               <div class="input-row" id="defense-input-row">
                 <span id="defense-prompt" class="prompt"></span>
-                <input id="defense-cmd-input" class="cmd-input" type="text" autocomplete="off" autocapitalize="off"
-                  autocorrect="off" spellcheck="false" inputmode="text" />
+                <textarea id="defense-cmd-input" class="cmd-input" rows="1" autocomplete="off" autocapitalize="off"
+                  autocorrect="off" spellcheck="false" inputmode="text"></textarea>
                 ${MOBILE_ACTIONS_HTML}
               </div>
             </div>
@@ -275,7 +275,7 @@ function buildLayout(root: HTMLElement): {
     trainingScreen: root.querySelector("#training-screen") as HTMLElement,
     trainingTitle: root.querySelector("#training-titlebar-title") as HTMLElement,
     trainingPrompt: root.querySelector("#training-prompt") as HTMLElement,
-    trainingInput: root.querySelector("#training-cmd-input") as HTMLInputElement,
+    trainingInput: root.querySelector("#training-cmd-input") as HTMLTextAreaElement,
     trainingInputRow,
     trainingMobileExecBtn: trainingInputRow.querySelector(".mobile-exec-btn") as HTMLButtonElement,
     trainingMobileClearBtn: trainingInputRow.querySelector(".mobile-clear-btn") as HTMLButtonElement,
@@ -290,7 +290,7 @@ function buildLayout(root: HTMLElement): {
     windowStack: root.querySelector("#window-stack") as HTMLElement,
     screen: root.querySelector("#screen") as HTMLElement,
     prompt: root.querySelector("#prompt") as HTMLElement,
-    input: root.querySelector("#cmd-input") as HTMLInputElement,
+    input: root.querySelector("#cmd-input") as HTMLTextAreaElement,
     inputRow: terminalInputRow,
     mobileExecBtn: terminalInputRow.querySelector(".mobile-exec-btn") as HTMLButtonElement,
     mobileClearBtn: terminalInputRow.querySelector(".mobile-clear-btn") as HTMLButtonElement,
@@ -318,7 +318,7 @@ function buildLayout(root: HTMLElement): {
     defenseInputRow,
     defenseMobileExecBtn: defenseInputRow.querySelector(".mobile-exec-btn") as HTMLButtonElement,
     defenseMobileClearBtn: defenseInputRow.querySelector(".mobile-clear-btn") as HTMLButtonElement,
-    defenseInput: root.querySelector("#defense-cmd-input") as HTMLInputElement,
+    defenseInput: root.querySelector("#defense-cmd-input") as HTMLTextAreaElement,
     defensePrompt: root.querySelector("#defense-prompt") as HTMLElement,
     defenseResult: root.querySelector("#defense-result") as HTMLElement,
   };
@@ -328,14 +328,40 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** HTMLAudioElementの音量を滑らかに0まで下げてから停止する(Web Audioと違い自動でのGain操作ができないため手動で刻む)。 */
+function fadeOutAudio(el: HTMLAudioElement, durationMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    const steps = 12;
+    const stepMs = durationMs / steps;
+    const startVolume = el.volume;
+    let i = 0;
+    const id = setInterval(() => {
+      i++;
+      el.volume = Math.max(0, startVolume * (1 - i / steps));
+      if (i >= steps) {
+        clearInterval(id);
+        el.pause();
+        el.currentTime = 0;
+        el.volume = startVolume;
+        resolve();
+      }
+    }, stepMs);
+  });
+}
+
 /**
  * ENTERタップ後の「サイバー空間に潜り込む」演出を、2段階に分けて再生する。
  * 1. diving: 中心から放射状に広がる文字のトンネルがじわっと形成され、画面いっぱいに広がる
  * 2. fading: トンネルが画面を満たした状態からゆっくり暗転する
  * この後、タイトル画面を隠してデスクトップ画面の起動シーケンス(PCが立ち上がる演出)へつながる。
- * ENTERタップはブラウザの自動再生制限を満たす「ユーザー操作」でもあるため、ここでBGMの再生も開始する。
+ *
+ * BGMは「タイトル画面=専用のmp3(titleBgm)」「ゲームプレイ=手続き的に合成するBgmEngine」で
+ * 使い分ける。ENTERタップはブラウザの自動再生制限を満たす「ユーザー操作」でもあるため、
+ * ここでmp3の再生開始と、BgmEngine(無音のままAudioContextだけ起動、詳細は`BgmEngine.start`
+ * 参照)の初期化を両方行う。潜り込み演出が終わってゲームプレイへ入る瞬間に、mp3をフェードアウト
+ * させながらBgmEngineをフェードイン(`reveal`)し、クロスフェードする。
  */
-function setupTitleScreen(onDive: () => void, bgm: BgmEngine): void {
+function setupTitleScreen(onDive: () => void, bgm: BgmEngine, titleBgm: HTMLAudioElement | null): void {
   const titleView = document.getElementById("title-view");
   const canvas = document.getElementById("matrix-bg");
   const startButton = document.getElementById("start-button");
@@ -349,11 +375,21 @@ function setupTitleScreen(onDive: () => void, bgm: BgmEngine): void {
     "click",
     () => {
       bgm.start();
+      if (titleBgm) {
+        titleBgm.currentTime = 0;
+        titleBgm.volume = 0.6;
+        void titleBgm.play().catch(() => {
+          /* 自動再生が拒否された場合でもゲーム進行自体は妨げない */
+        });
+      }
+
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
       if (reducedMotion) {
         rain.stop();
         rain.clear();
         titleView.classList.add("hidden");
+        if (titleBgm) void fadeOutAudio(titleBgm, 300);
+        bgm.reveal();
         onDive();
         return;
       }
@@ -366,6 +402,8 @@ function setupTitleScreen(onDive: () => void, bgm: BgmEngine): void {
         await sleep(350); // 画面いっぱいに広がった状態をひと呼吸見せる
 
         titleView.classList.add("fading");
+        if (titleBgm) void fadeOutAudio(titleBgm, 600); // 暗転(600ms)にあわせてタイトル曲もクロスフェードで消す
+        bgm.reveal();
         await sleep(600); // ゆっくり暗転する
 
         rain.stop();
@@ -696,6 +734,7 @@ function main(): void {
   );
 
   const bgm = new BgmEngine();
+  const titleBgm = document.getElementById("title-bgm") as HTMLAudioElement | null;
   const bgmToggle = document.getElementById("bgm-toggle") as HTMLButtonElement | null;
   if (bgmToggle) {
     bgmToggle.addEventListener("click", () => {
@@ -709,7 +748,7 @@ function main(): void {
     void desktop.bootAndShow();
     // BGMの再生開始(ENTERクリック時)と同時に、以後いつでもミュート切替できるようボタンを見せる。
     bgmToggle?.classList.remove("hidden");
-  }, bgm);
+  }, bgm, titleBgm);
 }
 
 main();

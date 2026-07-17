@@ -5,6 +5,7 @@ import { MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
+import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, CommandBuilder } from "./commandBuilder";
 import { typewriteInto } from "./typewriter";
 
@@ -147,7 +148,7 @@ export interface TerminalUiExtras {
 
 export class Terminal {
   private readonly screenEl: HTMLElement;
-  private readonly inputEl: HTMLInputElement;
+  private readonly inputEl: HTMLTextAreaElement;
   private readonly promptEl: HTMLElement;
 
   private readonly session: SessionState;
@@ -175,10 +176,17 @@ export class Terminal {
    * 出したいツール実行結果だけタイプライター演出(print/printError内)の対象にする。
    */
   private slowPrint = false;
+  /**
+   * パスワード入力中(readLineのmasked=true)はtrue。textarea化に伴い`type="password"`が
+   * 使えなくなったため、実際の入力値はこの`maskedValue`に手動で積み上げ、画面上の
+   * `inputEl.value`には同じ長さの伏字(•)だけを表示する。
+   */
+  private maskedInput = false;
+  private maskedValue = "";
 
   constructor(
     screenEl: HTMLElement,
-    inputEl: HTMLInputElement,
+    inputEl: HTMLTextAreaElement,
     promptEl: HTMLElement,
     session: SessionState,
     missions: MissionManager,
@@ -215,10 +223,11 @@ export class Terminal {
       cancelBtn: this.ui.builderCancelBtn,
     });
 
+    setupAutoGrow(this.inputEl);
     this.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.ui.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
     this.ui.mobileClearBtn.addEventListener("click", () => {
-      this.inputEl.value = "";
+      setInputValue(this.inputEl, "");
       this.focus();
     });
     this.setupModeToggle();
@@ -264,10 +273,10 @@ export class Terminal {
     // 上画面(ターミナル)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
     this.inputEl.disabled = mode === "parts";
     if (mode === "parts") {
-      this.inputEl.value = "";
+      setInputValue(this.inputEl, "");
       this.builder.render();
     } else {
-      this.inputEl.value = "";
+      setInputValue(this.inputEl, "");
       if (!opts?.silent) this.focus();
     }
   }
@@ -275,7 +284,7 @@ export class Terminal {
   /** コマンドビルダーで組み立て中の内容を、ターミナルの入力欄にそのまま映す。 */
   private reflectDraft(draft: string): void {
     if (this.mode !== "parts") return;
-    this.inputEl.value = draft;
+    setInputValue(this.inputEl, draft);
   }
 
   print(line = ""): void {
@@ -318,7 +327,7 @@ export class Terminal {
   }
 
   insertText(text: string): void {
-    this.inputEl.value = text;
+    setInputValue(this.inputEl, text);
     this.focus();
   }
 
@@ -329,7 +338,9 @@ export class Terminal {
   interrupt(): void {
     this.print(`${this.promptEl.textContent}${this.inputEl.value}`);
     this.print("^C");
-    this.inputEl.value = "";
+    setInputValue(this.inputEl, "");
+    this.maskedInput = false;
+    this.maskedValue = "";
     if (this.pendingResolve) {
       const resolve = this.pendingResolve;
       this.pendingResolve = null;
@@ -344,8 +355,9 @@ export class Terminal {
    */
   private readLine(label: string, masked: boolean, focusOnOpen = true): Promise<string> {
     this.promptEl.textContent = label;
-    this.inputEl.type = masked ? "password" : "text";
-    this.inputEl.value = "";
+    this.maskedInput = masked;
+    this.maskedValue = "";
+    setInputValue(this.inputEl, "");
     this.inputEl.disabled = false;
     if (this.mode === "parts") {
       this.modeBeforePrompt = "parts";
@@ -358,14 +370,15 @@ export class Terminal {
   }
 
   private submitCurrentInput(): void {
-    const value = this.inputEl.value;
+    const value = this.maskedInput ? this.maskedValue : this.inputEl.value;
     if (this.pendingResolve) {
       const resolve = this.pendingResolve;
       this.pendingResolve = null;
       const label = this.promptEl.textContent ?? "";
-      this.print(this.inputEl.type === "password" ? label : `${label}${value}`);
-      this.inputEl.value = "";
-      this.inputEl.type = "text";
+      this.print(this.maskedInput ? label : `${label}${value}`);
+      setInputValue(this.inputEl, "");
+      this.maskedInput = false;
+      this.maskedValue = "";
       this.inputEl.disabled = true;
       resolve(value);
       if (this.modeBeforePrompt) {
@@ -376,7 +389,7 @@ export class Terminal {
       return;
     }
 
-    this.inputEl.value = "";
+    setInputValue(this.inputEl, "");
     this.submitLine(value);
   }
 
@@ -464,6 +477,24 @@ export class Terminal {
       this.submitCurrentInput();
       return;
     }
+    if (this.maskedInput) {
+      // パスワード入力中は、実際の値をmaskedValueに手動で積み上げ、画面には伏字(•)だけ表示する
+      // (textarea化に伴いtype="password"のネイティブなマスキングが使えなくなったため)。
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        this.maskedValue = this.maskedValue.slice(0, -1);
+        setInputValue(this.inputEl, "•".repeat(this.maskedValue.length));
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        this.maskedValue += e.key;
+        setInputValue(this.inputEl, "•".repeat(this.maskedValue.length));
+        return;
+      }
+      // Tab/矢印キー等はパスワード入力中は特に意味を持たせない(タブ補完・履歴移動を無効化)。
+      return;
+    }
     if (e.key === "Tab") {
       e.preventDefault();
       this.completeTab();
@@ -484,7 +515,7 @@ export class Terminal {
   private navigateHistory(direction: number): void {
     if (this.history.length === 0) return;
     this.historyIndex = Math.min(Math.max(this.historyIndex + direction, 0), this.history.length);
-    this.inputEl.value = this.history[this.historyIndex] ?? "";
+    setInputValue(this.inputEl, this.history[this.historyIndex] ?? "");
   }
 
   private completeTab(): void {
@@ -502,7 +533,7 @@ export class Terminal {
     const matches = names.filter((name) => name.startsWith(last)).sort();
     if (matches.length === 1) {
       parts[parts.length - 1] = matches[0];
-      this.inputEl.value = parts.join(" ");
+      setInputValue(this.inputEl, parts.join(" "));
     } else if (matches.length > 1) {
       this.print(`${this.promptEl.textContent}${value}`);
       this.print(matches.join("  "));
@@ -511,7 +542,7 @@ export class Terminal {
 
   private applyCompletion(current: string, matches: string[]): void {
     if (matches.length === 1) {
-      this.inputEl.value = `${matches[0]} `;
+      setInputValue(this.inputEl, `${matches[0]} `);
     } else if (matches.length > 1) {
       this.print(`${this.promptEl.textContent}${current}`);
       this.print(matches.join("  "));
