@@ -1753,3 +1753,29 @@ button {
     font-size: 16px;
   }
 }
+
+/* --- BGMミュート切替: タイトル/デスクトップ/アプリのどの画面の上にも常に浮かぶ単一の常設ボタン --- */
+.bgm-toggle {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  right: calc(env(safe-area-inset-right, 0px) + 10px);
+  z-index: 100;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--fg);
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--fg-dim);
+  border-radius: 50%;
+  cursor: pointer;
+  backdrop-filter: blur(2px);
+}
+
+.bgm-toggle.hidden {
+  display: none;
+}

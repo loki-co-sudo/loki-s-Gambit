@@ -1,3 +1,4 @@
+import { BgmEngine } from "./audio/bgm";
 import { createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
@@ -319,8 +320,9 @@ function sleep(ms: number): Promise<void> {
  * 1. diving: 中心から放射状に広がる文字のトンネルがじわっと形成され、画面いっぱいに広がる
  * 2. fading: トンネルが画面を満たした状態からゆっくり暗転する
  * この後、タイトル画面を隠してデスクトップ画面の起動シーケンス(PCが立ち上がる演出)へつながる。
+ * ENTERタップはブラウザの自動再生制限を満たす「ユーザー操作」でもあるため、ここでBGMの再生も開始する。
  */
-function setupTitleScreen(onDive: () => void): void {
+function setupTitleScreen(onDive: () => void, bgm: BgmEngine): void {
   const titleView = document.getElementById("title-view");
   const canvas = document.getElementById("matrix-bg");
   const startButton = document.getElementById("start-button");
@@ -333,6 +335,7 @@ function setupTitleScreen(onDive: () => void): void {
   startButton.addEventListener(
     "click",
     () => {
+      bgm.start();
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
       if (reducedMotion) {
         rain.stop();
@@ -633,9 +636,21 @@ function main(): void {
     },
   );
 
+  const bgm = new BgmEngine();
+  const bgmToggle = document.getElementById("bgm-toggle") as HTMLButtonElement | null;
+  if (bgmToggle) {
+    bgmToggle.addEventListener("click", () => {
+      const muted = bgm.toggleMute();
+      bgmToggle.textContent = muted ? "\u{1F507}" : "\u{1F50A}";
+      bgmToggle.setAttribute("aria-label", muted ? "BGMを再生する" : "BGMを停止する");
+    });
+  }
+
   setupTitleScreen(() => {
     void desktop.bootAndShow();
-  });
+    // BGMの再生開始(ENTERクリック時)と同時に、以後いつでもミュート切替できるようボタンを見せる。
+    bgmToggle?.classList.remove("hidden");
+  }, bgm);
 }
 
 main();
