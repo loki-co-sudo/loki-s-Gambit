@@ -21,13 +21,20 @@ function setViewportMetrics(): void {
   const vv = window.visualViewport;
   const height = vv?.height ?? window.innerHeight;
   document.documentElement.style.setProperty("--app-height", `${height}px`);
-  // ソフトキーボード表示時、visualViewportの下端(=キーボード上端)までの距離を
-  // --keyboard-offset として持たせる。手打ちモードの入力欄をこの直上に固定する。
-  const keyboardOffset = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-  document.documentElement.style.setProperty("--keyboard-offset", `${keyboardOffset}px`);
-  // キーボードが実際に開いている(オフセットが生じている)時だけ、入力欄の固定表示を有効にする。
-  // これがないと、キーボードが閉じている間も固定位置が他のUI(モード切替ボタン等)に重なってしまう。
-  document.documentElement.classList.toggle("keyboard-open", keyboardOffset > 0);
+  // 入力欄フォーカス時、モバイルブラウザ(特にiOS Safari)は「フォーカス位置が見えるように」
+  // visualViewport自体を下へパン(スクロール)することがある。position:fixedの要素はレイアウト
+  // ビューポート基準のままなので、そのパン量(vv.offsetTop)だけ画面上端の外へ押し出されて見えなく
+  // なってしまう。#appをそのパン量ぶん下へtranslateして常にvisualViewportに追従させ、
+  // 高さも常にvv.heightに合わせているため、#appの矩形は常に「実際に見えている領域」と一致する。
+  // (transformを持つ要素はposition:fixedな子孫の基準にもなるため、以後#appの内部にある
+  // 「キーボード直上に固定表示する」入力欄も、この#appの矩形を基準にbottom:0で配置できる。)
+  const offsetTop = vv?.offsetTop ?? 0;
+  document.documentElement.style.setProperty("--viewport-offset-top", `${offsetTop}px`);
+  // キーボードが実際に開いている(可視領域がウィンドウ全体より明確に小さい)時だけ、
+  // 入力欄の固定表示を有効にする。これがないと、キーボードが閉じている間も固定位置が
+  // 他のUI(モード切替ボタン等)に重なってしまう。
+  const keyboardOpen = vv ? window.innerHeight - vv.height - offsetTop > 0 : false;
+  document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
 }
 
 const MOBILE_ACTIONS_HTML = `
@@ -228,11 +235,10 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * ENTERタップ後の「サイバー空間に潜り込む」演出を、3段階に分けて再生する。
- * 1. rippling: 中心にしずくを落とした水面のように、画面中心から輪状の波紋が広がって歪む
- * 2. diving:   歪みが収まり、中心から放射状に広がるトンネルがじわっと形成され、画面いっぱいに広がる
- * 3. fading:   トンネルが画面を満たした状態からゆっくり暗転する
- * この後、タイトル画面を隠してデスクトップ画面の起動シーケンスへつながる。
+ * ENTERタップ後の「サイバー空間に潜り込む」演出を、2段階に分けて再生する。
+ * 1. diving: 中心から放射状に広がる文字のトンネルがじわっと形成され、画面いっぱいに広がる
+ * 2. fading: トンネルが画面を満たした状態からゆっくり暗転する
+ * この後、タイトル画面を隠してデスクトップ画面の起動シーケンス(PCが立ち上がる演出)へつながる。
  */
 function setupTitleScreen(onDive: () => void): void {
   const titleView = document.getElementById("title-view");
@@ -256,15 +262,10 @@ function setupTitleScreen(onDive: () => void): void {
         return;
       }
 
-      titleView.classList.add("rippling");
-      rain.ripple();
+      titleView.classList.add("diving");
+      rain.accelerate();
 
       void (async () => {
-        await sleep(700); // 波打つ歪みを見せる
-
-        titleView.classList.remove("rippling");
-        titleView.classList.add("diving");
-        rain.accelerate();
         await sleep(1200); // トンネルが急に始まらず、じわっと立ち上がる
         await sleep(350); // 画面いっぱいに広がった状態をひと呼吸見せる
 

@@ -1,6 +1,6 @@
 :root {
   --app-height: 100vh;
-  --keyboard-offset: 0px;
+  --viewport-offset-top: 0px;
   --bg: #000000;
   --fg: #39ff6a;
   --fg-dim: #1c8f3a;
@@ -159,19 +159,15 @@ button {
   }
 }
 
-/* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、まず画面が水面のように波打って --- */
-/* 歪み(rippling)、その歪みが収まりながら中心から放射状のトンネルがじわっと形成され(diving)、 */
-/* 画面いっぱいに広がったところでゆっくり暗転する(fading)、という3段階で構成する。 */
-/* rippling→divingへ切り替わってもタイトル文字が再度フェードインしてこないよう、 */
-/* 両方の状態で非表示を維持する(rippling専用にすると、クラス切り替え時に一瞬opacity:1へ戻ってしまう)。 */
-.title-view.rippling .title-content,
+/* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、画面中心から放射状のトンネルが --- */
+/* じわっと形成され(diving)、画面いっぱいに広がったところでゆっくり暗転する(fading)、 */
+/* という2段階で構成する。この後、デスクトップの起動シーケンス(PCが立ち上がる演出)へつながる。 */
 .title-view.diving .title-content {
   transition: opacity 380ms ease-out, transform 380ms ease-out;
   opacity: 0;
   transform: scale(0.88);
 }
 
-.title-view.rippling .crt-overlay,
 .title-view.diving .crt-overlay {
   transition: opacity 400ms ease-out;
   opacity: 0;
@@ -332,6 +328,10 @@ button {
   /* position:fixedにしておくと、ブラウザはこの要素をスクロールで動かさなくなるため、 */
   /* 入力欄をそれぞれ切り離して固定するような特別扱いをしなくても、常にレイアウト内の */
   /* 元の位置のまま(=ターミナル/コマンドビルダーと分離せず)見え続ける。 */
+  /* ただしposition:fixedはレイアウトビューポート基準のため、iOS Safari等がフォーカス時に */
+  /* visualViewportだけを下へパンする端末では、それでも画面上端の外へ押し出されて見えなくなる。 */
+  /* --viewport-offset-top(=visualViewport.offsetTop)ぶんだけ下へtranslateして常に */
+  /* 実際に見えているvisualViewportへ追従させ、消えてしまわないようにする。 */
   position: fixed;
   top: 0;
   left: 0;
@@ -343,6 +343,7 @@ button {
   width: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
+  transform: translateY(var(--viewport-offset-top, 0px));
 }
 
 .app-header {
@@ -633,11 +634,15 @@ button {
   /* 手打ちモードの入力欄は、ソフトキーボードが実際に開いている間だけ、その直上に固定表示する。 */
   /* html.keyboard-open が付くのはキーボードでvisualViewportが縮んだ時だけなので、 */
   /* キーボードが閉じている通常時はモード切替ボタン等の上に重ならず、通常のレイアウトのまま。 */
+  /* #appがtransform: translateY(--viewport-offset-top)を持つため、この要素にとってのposition:fixedの */
+  /* 基準(containing block)は実ウィンドウではなく#appの矩形になる。#appの高さ・位置は常に */
+  /* 「実際に見えている領域(visualViewport)」と一致させているため、bottom:0だけで常に */
+  /* キーボード直上(=見えている領域の下端)にぴったり固定できる。 */
   html.keyboard-open .input-row--pinned {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: var(--keyboard-offset, 0px);
+    bottom: 0;
     z-index: 20;
     /* 固定表示になっている間だけ、地の文と区別できるようバーらしい見た目に戻す。 */
     padding: 8px 12px;

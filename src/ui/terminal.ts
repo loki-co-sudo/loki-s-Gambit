@@ -52,6 +52,15 @@ interface OnboardingStep {
   intro: string[];
   /** requireModeを満たさないコマンドを実行した際に表示する軽いヒント(揶揄せず、もう一度促すだけ)。 */
   modeHint?: string[];
+  /**
+   * コマンド名が一致しても、これを追加の成否判定として使う(例: sshは実際に接続できたか)。
+   * 省略時は「このコマンドの実行中にエラー出力(printError)が発生しなかったこと」を既定の判定に使う。
+   * これにより、コマンド名だけが一致して実際には失敗している(接続失敗・タイプミス等)のに
+   * チュートリアルの解説だけが先に進んでしまう「状況と解説の乖離」を防ぐ。
+   */
+  verify?: (ctx: CommandContext) => boolean;
+  /** verify(または既定のエラー判定)を満たさなかった際に表示するヒント。 */
+  failureHint?: string[];
 }
 
 const ONBOARDING_STEPS: OnboardingStep[] = [
@@ -63,6 +72,14 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "  ssh user@10.0.2.50",
       "(実行するとパスワードを聞かれます。メール本文のパスワードを入力してください。",
       " 画面には何も表示されませんが、盗み見防止の仕様なので、そのまま打ち切ってEnterで大丈夫です。)",
+    ],
+    // コマンド名が"ssh"でも、パスワード違い等で接続に失敗していることがある。
+    // 実際に接続できた(セッションがリモートホストへ切り替わった)ことまで確認してから次へ進める。
+    verify: (ctx) => ctx.session.isRemote,
+    failureHint: [
+      "まだ接続できていないようです。パスワードや接続先が合っているか確認して、",
+      "  ssh user@10.0.2.50",
+      "をもう一度試してみてください。",
     ],
   },
   {
@@ -85,10 +102,20 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "続けて cd でフォルダを移動してみましょう。config フォルダに入ってみてください:",
       "  cd config",
     ],
+    failureHint: [
+      "移動できなかったようです。今いる場所に config フォルダがあるか ls で確認してから、",
+      "  cd config",
+      "をもう一度試してみてください。",
+    ],
   },
   {
     command: "cat",
     intro: ["④ 移動できましたね。次は cat でファイルの中身を見てみましょう:", "  cat site.conf"],
+    failureHint: [
+      "ファイルを表示できなかったようです。ファイル名が合っているか ls で確認してから、",
+      "  cat site.conf",
+      "をもう一度試してみてください。",
+    ],
   },
   {
     command: "submit",
@@ -97,6 +124,8 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "見つけた値を submit で報告してみましょう:",
       "  submit <見つけた値>",
     ],
+    // submitの不正解時は、ミッション側の専用メッセージ(incorrectMessage)がすでにprintErrorで
+    // 表示されるため、ここで重ねて汎用ヒントを出す必要はない(既定のエラー判定のみで十分)。
   },
 ];
 
@@ -137,6 +166,8 @@ export class Terminal {
   private modeBeforePrompt: InputMode | null = null;
   /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
   private tutorialStepIndex: number | null = null;
+  /** 直近のdispatch中にprintErrorが呼ばれたか(チュートリアルの既定の成否判定に使う)。 */
+  private dispatchHadError = false;
 
   constructor(
     screenEl: HTMLElement,
@@ -251,6 +282,7 @@ export class Terminal {
   }
 
   printError(line: string): void {
+    this.dispatchHadError = true;
     const row = document.createElement("div");
     row.className = "line line--error";
     row.textContent = line;
@@ -347,6 +379,7 @@ export class Terminal {
     // どちらのモードでコマンドが発火されたかは、ここ(実行前)で記録しておく必要がある
     // (パスワード入力等でrunLine実行中に一時的にモードが切り替わることがあるため)。
     const modeAtDispatch = this.mode;
+    this.dispatchHadError = false;
     try {
       await runLine(value, this.ctx);
     } finally {
@@ -373,6 +406,16 @@ export class Terminal {
       if (step.modeHint) {
         this.print("");
         for (const line of step.modeHint) this.print(line);
+      }
+      return;
+    }
+    // コマンド名が一致しただけでは実際に成功したとは限らない(ssh接続失敗・タイプミス等)。
+    // 実解説が先走って状況と乖離しないよう、実際に成功したことまで確認してから進める。
+    const succeeded = step.verify ? step.verify(this.ctx) : !this.dispatchHadError;
+    if (!succeeded) {
+      if (step.failureHint) {
+        this.print("");
+        for (const line of step.failureHint) this.print(line);
       }
       return;
     }
