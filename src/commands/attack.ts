@@ -1,10 +1,8 @@
 import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
 import { Command } from "../shell/context";
+import { sleep } from "../util/sleep";
 import { localTimestamp } from "./network";
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import { trainingChoices } from "./trainingChoices";
 
 function parseUserAtHost(spec: string): { user: string; host: string } | null {
   const match = spec.match(/^([^@]+)@(.+)$/);
@@ -160,8 +158,10 @@ export const hydra: Command = {
   parts: [
     {
       label: "実行内容",
-      getChoices: () =>
-        KNOWN_HOST_IPS.map((ip) => `-l user -P /usr/share/wordlists/rockyou-mini.txt ssh://${ip}`),
+      getChoices: (ctx) =>
+        ctx.training
+          ? trainingChoices(ctx, "hydra")
+          : KNOWN_HOST_IPS.map((ip) => `-l user -P /usr/share/wordlists/rockyou-mini.txt ssh://${ip}`),
       allowFreeText: true,
       raw: true,
     },

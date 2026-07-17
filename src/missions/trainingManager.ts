@@ -144,7 +144,7 @@ export class TrainingManager {
         "  301 … 別の場所へ転送される(フォルダとしては存在する)",
         "  403 … 存在はするが、アクセスが拒否されている",
       ],
-      syntax: "gobuster dir -u http://10.50.0.22/ -w /usr/share/wordlists/rockyou-mini.txt",
+      syntax: "gobuster dir -u http://10.50.0.22/ -w /usr/share/wordlists/common.txt",
       objective: [
         "対象Webサーバー training-gobuster-01 (10.50.0.22) を探索せよ。",
         "",
@@ -165,7 +165,7 @@ export class TrainingManager {
       title: "紛れ込んだ非公開パスを見分けよう",
       summary: "中級: パス数が増える。それらしい200系の中から本物の非公開領域を見抜く",
       icon: "🗂️",
-      syntax: "gobuster dir -u http://10.50.0.23/ -w /usr/share/wordlists/rockyou-mini.txt",
+      syntax: "gobuster dir -u http://10.50.0.23/ -w /usr/share/wordlists/common.txt",
       objective: [
         "対象Webサーバー training-gobuster-02 (10.50.0.23) を探索せよ。",
         "",
@@ -188,7 +188,7 @@ export class TrainingManager {
       title: "偵察: 露出したバージョン管理ディレクトリ",
       summary: "終盤級: 多数のデコイの中から、実際の侵害事例でも頻出する致命的な露出を見抜く",
       icon: "🗂️",
-      syntax: "gobuster dir -u http://10.50.0.24/ -w /usr/share/wordlists/rockyou-mini.txt",
+      syntax: "gobuster dir -u http://10.50.0.24/ -w /usr/share/wordlists/common.txt",
       objective: [
         "対象Webサーバー training-gobuster-03 (10.50.0.24) を探索せよ。",
         "",

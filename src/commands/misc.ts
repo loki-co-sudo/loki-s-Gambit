@@ -1,9 +1,6 @@
 import { findHostByIp } from "../fs/hosts";
 import { Command } from "../shell/context";
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import { sleep } from "../util/sleep";
 
 export const ps: Command = {
   name: "ps",

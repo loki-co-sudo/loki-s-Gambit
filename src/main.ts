@@ -6,6 +6,7 @@ import { MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
+import { sleep } from "./util/sleep";
 import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
 import { DefenseConsole } from "./ui/defenseConsole";
@@ -48,7 +49,7 @@ const MOBILE_ACTIONS_HTML = `
   </div>
 `;
 
-function buildLayout(root: HTMLElement): {
+interface AppLayout {
   appMenuBtn: HTMLButtonElement;
   appMenu: HTMLElement;
   appCloseBtn: HTMLButtonElement;
@@ -109,7 +110,9 @@ function buildLayout(root: HTMLElement): {
   defenseInput: HTMLTextAreaElement;
   defensePrompt: HTMLElement;
   defenseResult: HTMLElement;
-} {
+}
+
+function buildLayout(root: HTMLElement): AppLayout {
   root.innerHTML = `
     <header class="app-header">
       <div class="app-header__left">
@@ -322,10 +325,6 @@ function buildLayout(root: HTMLElement): {
     defensePrompt: root.querySelector("#defense-prompt") as HTMLElement,
     defenseResult: root.querySelector("#defense-result") as HTMLElement,
   };
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** HTMLAudioElementの音量を滑らかに0まで下げてから停止する(Web Audioと違い自動でのGain操作ができないため手動で刻む)。 */

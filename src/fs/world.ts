@@ -1,4 +1,5 @@
 import { dir, file, VirtualFileSystem } from "./vfs";
+import { ROCKYOU_MINI } from "./wordlists";
 
 const AUTH_LOG = `Jul 12 02:14:01 webserver sshd[1023]: Failed password for invalid user admin from 192.168.1.100 port 51422 ssh2
 Jul 12 02:14:05 webserver sshd[1023]: Failed password for invalid user admin from 192.168.1.100 port 51430 ssh2
@@ -56,10 +57,7 @@ export function createInitialFileSystem(): VirtualFileSystem {
     dir("usr", [
       dir("share", [
         dir("wordlists", [
-          file(
-            "rockyou-mini.txt",
-            ["123456", "password", "letmein", "qwerty123", "Summer2024!", "dragon2024"].join("\n") + "\n",
-          ),
+          file("rockyou-mini.txt", ROCKYOU_MINI.join("\n") + "\n"),
         ]),
       ]),
     ]),

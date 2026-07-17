@@ -1,7 +1,24 @@
 import { dir, file, VirtualFileSystem } from "./vfs";
+import { ROCKYOU_MINI } from "./wordlists";
 
-/** ストーリーの初期ファイルシステム(world.ts)にある辞書と同内容。訓練用に独立して持たせておく。hydra No.1用。 */
-const WORDLIST_SMALL = ["123456", "password", "letmein", "qwerty123", "Summer2024!", "dragon2024"].join("\n") + "\n";
+/** ストーリーの初期ファイルシステム(world.ts)と共通の辞書。hydra No.1用。 */
+const WORDLIST_SMALL = ROCKYOU_MINI.join("\n") + "\n";
+
+/**
+ * gobuster(ディレクトリ探索)用の簡易wordlist。実機のdirb/dirbuster系common.txtに相当するもので、
+ * rockyou系(パスワード辞書)とは別物。gobuster実装自体はHostDef.webPathsを参照しVFSは読まないため
+ * 機能上は使われないが、syntax表示のリアルさのために用意する。
+ */
+const DIR_COMMON = [
+  "admin",
+  "api",
+  "assets",
+  "backup",
+  "images",
+  "login",
+  "old-site",
+  "uploads",
+].join("\n") + "\n";
 
 /** hydra No.2用。No.1より多い14件、正解("trustno1")は中盤より後ろに置いてある。 */
 const WORDLIST_MEDIUM =
@@ -63,6 +80,7 @@ export function createTrainingRangeFileSystem(): VirtualFileSystem {
           file("rockyou-mini.txt", WORDLIST_SMALL),
           file("wordlist-medium.txt", WORDLIST_MEDIUM),
           file("wordlist-large.txt", WORDLIST_LARGE),
+          file("common.txt", DIR_COMMON),
         ]),
       ]),
     ]),

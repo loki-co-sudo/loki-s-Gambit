@@ -244,7 +244,8 @@ export class MissionManager {
       print(match.submit!.successMessage);
       return { status: "correct", mission: match };
     }
-    // 複数の未完了submitミッションが同時に進行中の場合、不正解メッセージは先頭(=受注が古い方)を採用する。
+    // 複数の未完了submitミッションが同時に進行中の場合、不正解メッセージはmissions配列の
+    // 定義順で先に来る方(受注した順とは限らない)を採用する。
     const target = candidates[0];
     printError(target.submit!.incorrectMessage(flag));
     return { status: "incorrect", mission: target };

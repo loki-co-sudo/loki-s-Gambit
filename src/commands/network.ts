@@ -1,9 +1,7 @@
 import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
 import { Command } from "../shell/context";
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import { sleep } from "../util/sleep";
+import { trainingChoices } from "./trainingChoices";
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -22,7 +20,7 @@ export const nmap: Command = {
   parts: [
     {
       label: "対象IP",
-      getChoices: () => KNOWN_HOST_IPS,
+      getChoices: (ctx) => (ctx.training ? trainingChoices(ctx, "nmap") : KNOWN_HOST_IPS),
       allowFreeText: true,
     },
   ],
@@ -59,8 +57,10 @@ export const nmap: Command = {
     ctx.print(`Initiating SYN Stealth Scan at ${hhmm}`);
     ctx.print(`Scanning ${host.hostname} (${host.ip}) [1000 ports]`);
     await sleep(300);
-    for (const p of host.ports) {
-      // 発見順は実機同様ポート番号の昇順とは限らず、多少ばらつきがある方が自然。
+    // 発見順は実機同様ポート番号の昇順とは限らないため、表示用にシャッフルしたコピーを使う
+    // (結果テーブル側はhost.portsの定義順=昇順のまま出す)。
+    const discoveryOrder = [...host.ports].sort(() => Math.random() - 0.5);
+    for (const p of discoveryOrder) {
       await sleep(220 + Math.floor(Math.random() * 260));
       ctx.print(`Discovered open port ${p.port}/tcp on ${host.ip}`);
     }
