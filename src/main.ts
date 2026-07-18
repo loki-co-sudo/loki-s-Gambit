@@ -387,10 +387,18 @@ function setupTitleScreen(onDive: () => void, bgm: BgmEngine, titleBgm: HTMLAudi
       // 最初のユーザー操作でミュートを解除する(それでも拒否する極端な環境向けに、ENTERクリック時にも再試行する)。
       titleBgm.muted = true;
       void titleBgm.play().catch(() => {
-        /* ミュート自動再生すら拒否する環境向け。ENTERクリック時のフォールバックに任せる。 */
+        /* ミュート自動再生すら拒否する環境向け。以降のunmute()内のフォールバックに任せる。 */
       });
+      // ミュート自動再生自体が拒否され、titleBgmがpausedのまま止まっている環境がある。
+      // その場合、muted解除だけでは音は出ないため、ユーザー操作(ここではpointerdown/keydown)の
+      // 中でplay()を明示的に再試行する。これによりENTERタップ以外の最初の操作でも鳴り始める。
       const unmute = () => {
         titleBgm.muted = false;
+        if (titleBgm.paused) {
+          void titleBgm.play().catch(() => {
+            /* それでも拒否される場合はENTERクリック時のフォールバックに任せる。 */
+          });
+        }
       };
       document.addEventListener("pointerdown", unmute, { once: true });
       document.addEventListener("keydown", unmute, { once: true });
