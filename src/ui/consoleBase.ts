@@ -1,0 +1,145 @@
+import { setInputValue, setupAutoGrow } from "./autoGrow";
+import { BuilderCommand, CommandBuilder } from "./commandBuilder";
+import { typewriteInto } from "./typewriter";
+
+export type InputMode = "typed" | "parts";
+
+/** Terminal/TrainingConsole/DefenseConsoleの3コンソールに共通する画面要素。 */
+export interface ConsoleBaseElements {
+  screenEl: HTMLElement;
+  modeToggleEl: HTMLElement;
+  windowStackEl: HTMLElement;
+  builderContainerEl: HTMLElement;
+  builderExecuteBtn: HTMLButtonElement;
+  builderCancelBtn: HTMLButtonElement;
+  inputRowEl: HTMLElement;
+  inputEl: HTMLTextAreaElement;
+  promptEl: HTMLElement;
+  /** スマホ表示専用の「実行」「削除」ボタン(手打ちモードの時だけ表示される)。 */
+  mobileExecBtn: HTMLButtonElement;
+  mobileClearBtn: HTMLButtonElement;
+}
+
+/**
+ * Terminal/TrainingConsole/DefenseConsoleに共通する「画面出力・入力欄・モード切替・
+ * コマンドビルダー配線」を集約した基底クラス。コマンドの実行方法(どのシェルへ渡すか、
+ * どんなガード条件で弾くか)はコンソールごとに大きく異なるため、`submitLine`と
+ * `buildCommandSpecs`はサブクラスに実装を委ねる。
+ */
+export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseElements> {
+  protected mode: InputMode = "typed";
+  /**
+   * category:"tool"のコマンド実行中だけtrueにし、出力をタイプライター演出(typewriteInto)で流す。
+   * 一度もtrueにしなければ常に即時表示(DefenseConsoleはこちら)になる。
+   */
+  protected slowPrint = false;
+  protected readonly builder: CommandBuilder;
+
+  constructor(protected readonly el: TEl) {
+    this.builder = new CommandBuilder({
+      container: this.el.builderContainerEl,
+      getCommands: () => this.buildCommandSpecs(),
+      onExecute: (line) => this.submitLine(line),
+      onChange: (draft) => this.reflectDraft(draft),
+      executeBtn: this.el.builderExecuteBtn,
+      cancelBtn: this.el.builderCancelBtn,
+    });
+    setupAutoGrow(this.el.inputEl);
+    this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
+    this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
+    this.el.mobileClearBtn.addEventListener("click", () => {
+      setInputValue(this.el.inputEl, "");
+      this.focus();
+    });
+    this.setupModeToggle();
+  }
+
+  protected abstract buildCommandSpecs(): BuilderCommand[];
+  protected abstract submitLine(value: string): void;
+
+  focus(): void {
+    // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
+    // (スマホでソフトキーボードが不用意に開くのを防ぐ)。
+    if (this.el.inputEl.disabled) return;
+    this.el.inputEl.focus({ preventScroll: true });
+  }
+
+  protected print(line = ""): void {
+    const row = document.createElement("div");
+    row.className = "line";
+    // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
+    // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
+    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+    if (this.slowPrint && line.length > 0) {
+      void typewriteInto(row, line, this.el.screenEl);
+    } else {
+      row.textContent = line;
+    }
+    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+  }
+
+  protected printError(line = ""): void {
+    const row = document.createElement("div");
+    row.className = "line line--error";
+    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+    if (this.slowPrint && line.length > 0) {
+      void typewriteInto(row, line, this.el.screenEl);
+    } else {
+      row.textContent = line;
+    }
+    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+  }
+
+  protected clearScreen(): void {
+    // 入力行は画面の子要素として常駐しているため、それ以外の出力行だけを消す。
+    this.el.screenEl.querySelectorAll(".line").forEach((row) => row.remove());
+  }
+
+  private setupModeToggle(): void {
+    this.el.modeToggleEl.querySelectorAll<HTMLButtonElement>(".mode-toggle__btn").forEach((btn) => {
+      btn.addEventListener("click", () => this.applyMode((btn.dataset.mode as InputMode) ?? "typed"));
+    });
+  }
+
+  protected applyMode(mode: InputMode, opts?: { silent?: boolean }): void {
+    this.mode = mode;
+    this.el.modeToggleEl
+      .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
+      .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
+    this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
+    // 手打ちモードの入力欄はキーボード表示中に固定される対象になる(実際に固定するかは
+    // <html class="keyboard-open">が付いているか=ソフトキーボードが開いているかで決まる。CSS側参照)。
+    this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
+    // 上画面はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
+    this.el.inputEl.disabled = mode === "parts";
+    setInputValue(this.el.inputEl, "");
+    if (mode === "parts") {
+      this.builder.render();
+    } else if (!opts?.silent) {
+      this.focus();
+    }
+    this.onModeApplied(mode);
+  }
+
+  /** applyMode完了時に呼ばれるフック。共通要素に含まれない固有UI(Terminalのshortcutsel等)向け。 */
+  protected onModeApplied(_mode: InputMode): void {}
+
+  /** コマンドビルダーで組み立て中の内容を、入力欄にそのまま映す。 */
+  protected reflectDraft(draft: string): void {
+    if (this.mode !== "parts") return;
+    setInputValue(this.el.inputEl, draft);
+  }
+
+  protected onKeyDown(e: KeyboardEvent): void {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      this.submitCurrentInput();
+    }
+  }
+
+  protected submitCurrentInput(): void {
+    const value = this.el.inputEl.value;
+    setInputValue(this.el.inputEl, "");
+    this.submitLine(value);
+  }
+}

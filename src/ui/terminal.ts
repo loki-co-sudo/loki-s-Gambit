@@ -5,17 +5,15 @@ import { MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
-import { setInputValue, setupAutoGrow } from "./autoGrow";
-import { BuilderCommand, CommandBuilder } from "./commandBuilder";
-import { typewriteInto } from "./typewriter";
+import { setInputValue } from "./autoGrow";
+import { BuilderCommand } from "./commandBuilder";
+import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
 
 const BANNER = [
   "Loki's Gambit v0.1",
   "type `help` for a list of commands, `missions` to see your objectives.",
   "",
 ];
-
-export type InputMode = "typed" | "parts";
 
 /** ミッション0限定、完全初心者向けの前置き。個別コマンドの説明はステップごとに1つずつ出す(下記`ONBOARDING_STEPS`)。 */
 const ONBOARDING_INTRO_LINES = [
@@ -133,24 +131,16 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
 
 const TUTORIAL_YES_ANSWERS = new Set(["y", "yes", "はい"]);
 
-export interface TerminalUiExtras {
-  modeToggleEl: HTMLElement;
-  windowStackEl: HTMLElement;
-  builderContainerEl: HTMLElement;
-  builderExecuteBtn: HTMLButtonElement;
-  builderCancelBtn: HTMLButtonElement;
+export interface TerminalUiExtras
+  extends Omit<ConsoleBaseElements, "screenEl" | "inputEl" | "promptEl"> {
   shortcutsEl: HTMLElement;
-  inputRowEl: HTMLElement;
-  /** スマホ表示専用の「実行」「削除」ボタン(手打ちモードの時だけ表示される)。 */
-  mobileExecBtn: HTMLButtonElement;
-  mobileClearBtn: HTMLButtonElement;
 }
 
-export class Terminal {
-  private readonly screenEl: HTMLElement;
-  private readonly inputEl: HTMLTextAreaElement;
-  private readonly promptEl: HTMLElement;
+interface TerminalElements extends ConsoleBaseElements {
+  shortcutsEl: HTMLElement;
+}
 
+export class Terminal extends ConsoleBase<TerminalElements> {
   private readonly session: SessionState;
   private readonly missions: MissionManager;
   private readonly chat: ChatManager;
@@ -162,20 +152,11 @@ export class Terminal {
 
   private pendingResolve: ((value: string) => void) | null = null;
 
-  private readonly ui: TerminalUiExtras;
-  private readonly builder: CommandBuilder;
-  private mode: InputMode = "typed";
   private modeBeforePrompt: InputMode | null = null;
   /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
   private tutorialStepIndex: number | null = null;
   /** 直近のdispatch中にprintErrorが呼ばれたか(チュートリアルの既定の成否判定に使う)。 */
   private dispatchHadError = false;
-  /**
-   * category:"tool"のコマンド(nmap/gobuster/hydra等)の実行中だけtrueにする。
-   * ls/catのような日常操作まで1文字ずつ流すとテンポが悪くなるため、「ハッキングしてる感」を
-   * 出したいツール実行結果だけタイプライター演出(print/printError内)の対象にする。
-   */
-  private slowPrint = false;
   /**
    * パスワード入力中(readLineのmasked=true)はtrue。textarea化に伴い`type="password"`が
    * 使えなくなったため、実際の入力値はこの`maskedValue`に手動で積み上げ、画面上の
@@ -194,14 +175,11 @@ export class Terminal {
     bank: BankManager,
     ui: TerminalUiExtras,
   ) {
-    this.screenEl = screenEl;
-    this.inputEl = inputEl;
-    this.promptEl = promptEl;
+    super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
     this.missions = missions;
     this.chat = chat;
     this.bank = bank;
-    this.ui = ui;
 
     this.ctx = {
       session: this.session,
@@ -214,27 +192,10 @@ export class Terminal {
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
     };
 
-    this.builder = new CommandBuilder({
-      container: this.ui.builderContainerEl,
-      getCommands: () => this.buildCommandSpecs(),
-      onExecute: (line) => this.submitLine(line),
-      onChange: (draft) => this.reflectDraft(draft),
-      executeBtn: this.ui.builderExecuteBtn,
-      cancelBtn: this.ui.builderCancelBtn,
-    });
-
-    setupAutoGrow(this.inputEl);
-    this.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
-    this.ui.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
-    this.ui.mobileClearBtn.addEventListener("click", () => {
-      setInputValue(this.inputEl, "");
-      this.focus();
-    });
-    this.setupModeToggle();
     this.applyMode("typed", { silent: true });
   }
 
-  private buildCommandSpecs(): BuilderCommand[] {
+  protected buildCommandSpecs(): BuilderCommand[] {
     return [...COMMANDS.values()].map((cmd) => ({
       name: cmd.name,
       summary: cmd.summary,
@@ -253,81 +214,17 @@ export class Terminal {
     }));
   }
 
-  private setupModeToggle(): void {
-    const buttons = this.ui.modeToggleEl.querySelectorAll<HTMLButtonElement>(".mode-toggle__btn");
-    buttons.forEach((btn) => {
-      btn.addEventListener("click", () => this.applyMode((btn.dataset.mode as InputMode) ?? "typed"));
-    });
+  protected onModeApplied(mode: InputMode): void {
+    this.el.shortcutsEl.classList.toggle("hidden", mode !== "typed");
   }
 
-  private applyMode(mode: InputMode, opts?: { silent?: boolean }): void {
-    this.mode = mode;
-    this.ui.modeToggleEl
-      .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
-      .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
-    this.ui.shortcutsEl.classList.toggle("hidden", mode !== "typed");
-    this.ui.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
-    // 手打ちモードの入力欄はキーボード表示中に固定される対象になる(実際に固定するかは
-    // <html class="keyboard-open">が付いているか=ソフトキーボードが開いているかで決まる。CSS側参照)。
-    this.ui.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
-    // 上画面(ターミナル)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
-    this.inputEl.disabled = mode === "parts";
-    if (mode === "parts") {
-      setInputValue(this.inputEl, "");
-      this.builder.render();
-    } else {
-      setInputValue(this.inputEl, "");
-      if (!opts?.silent) this.focus();
-    }
-  }
-
-  /** コマンドビルダーで組み立て中の内容を、ターミナルの入力欄にそのまま映す。 */
-  private reflectDraft(draft: string): void {
-    if (this.mode !== "parts") return;
-    setInputValue(this.inputEl, draft);
-  }
-
-  print(line = ""): void {
-    const row = document.createElement("div");
-    row.className = "line";
-    // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
-    // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
-    this.screenEl.insertBefore(row, this.ui.inputRowEl);
-    if (this.slowPrint && line.length > 0) {
-      void typewriteInto(row, line, this.screenEl);
-    } else {
-      row.textContent = line;
-    }
-    this.screenEl.scrollTop = this.screenEl.scrollHeight;
-  }
-
-  printError(line: string): void {
+  protected printError(line = ""): void {
     this.dispatchHadError = true;
-    const row = document.createElement("div");
-    row.className = "line line--error";
-    this.screenEl.insertBefore(row, this.ui.inputRowEl);
-    if (this.slowPrint && line.length > 0) {
-      void typewriteInto(row, line, this.screenEl);
-    } else {
-      row.textContent = line;
-    }
-    this.screenEl.scrollTop = this.screenEl.scrollHeight;
-  }
-
-  clearScreen(): void {
-    // 入力行は画面(#screen)の子要素として常駐しているため、それ以外の出力行だけを消す。
-    this.screenEl.querySelectorAll(".line").forEach((el) => el.remove());
-  }
-
-  focus(): void {
-    // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
-    // (スマホでソフトキーボードが不用意に開くのを防ぐ)。
-    if (this.inputEl.disabled) return;
-    this.inputEl.focus({ preventScroll: true });
+    super.printError(line);
   }
 
   insertText(text: string): void {
-    setInputValue(this.inputEl, text);
+    setInputValue(this.el.inputEl, text);
     this.focus();
   }
 
@@ -336,9 +233,9 @@ export class Terminal {
   }
 
   interrupt(): void {
-    this.print(`${this.promptEl.textContent}${this.inputEl.value}`);
+    this.print(`${this.el.promptEl.textContent}${this.el.inputEl.value}`);
     this.print("^C");
-    setInputValue(this.inputEl, "");
+    setInputValue(this.el.inputEl, "");
     this.maskedInput = false;
     this.maskedValue = "";
     if (this.pendingResolve) {
@@ -354,11 +251,11 @@ export class Terminal {
    * 不用意にせり上がるのを防ぐ(タップすれば`terminalOverlay`のクリックハンドラ経由で通常通りフォーカスできる)。
    */
   private readLine(label: string, masked: boolean, focusOnOpen = true): Promise<string> {
-    this.promptEl.textContent = label;
+    this.el.promptEl.textContent = label;
     this.maskedInput = masked;
     this.maskedValue = "";
-    setInputValue(this.inputEl, "");
-    this.inputEl.disabled = false;
+    setInputValue(this.el.inputEl, "");
+    this.el.inputEl.disabled = false;
     if (this.mode === "parts") {
       this.modeBeforePrompt = "parts";
       this.applyMode("typed", { silent: true });
@@ -369,17 +266,17 @@ export class Terminal {
     });
   }
 
-  private submitCurrentInput(): void {
-    const value = this.maskedInput ? this.maskedValue : this.inputEl.value;
+  protected submitCurrentInput(): void {
+    const value = this.maskedInput ? this.maskedValue : this.el.inputEl.value;
     if (this.pendingResolve) {
       const resolve = this.pendingResolve;
       this.pendingResolve = null;
-      const label = this.promptEl.textContent ?? "";
+      const label = this.el.promptEl.textContent ?? "";
       this.print(this.maskedInput ? label : `${label}${value}`);
-      setInputValue(this.inputEl, "");
+      setInputValue(this.el.inputEl, "");
       this.maskedInput = false;
       this.maskedValue = "";
-      this.inputEl.disabled = true;
+      this.el.inputEl.disabled = true;
       resolve(value);
       if (this.modeBeforePrompt) {
         const restore = this.modeBeforePrompt;
@@ -389,12 +286,12 @@ export class Terminal {
       return;
     }
 
-    setInputValue(this.inputEl, "");
+    setInputValue(this.el.inputEl, "");
     this.submitLine(value);
   }
 
-  private submitLine(value: string): void {
-    this.print(`${this.promptEl.textContent}${value}`);
+  protected submitLine(value: string): void {
+    this.print(`${this.el.promptEl.textContent}${value}`);
     if (value.trim().length > 0) {
       this.history.push(value);
       this.historyIndex = this.history.length;
@@ -403,7 +300,7 @@ export class Terminal {
   }
 
   private async dispatch(value: string): Promise<void> {
-    this.inputEl.disabled = true;
+    this.el.inputEl.disabled = true;
     // どちらのモードでコマンドが発火されたかは、ここ(実行前)で記録しておく必要がある
     // (パスワード入力等でrunLine実行中に一時的にモードが切り替わることがあるため)。
     const modeAtDispatch = this.mode;
@@ -414,7 +311,7 @@ export class Terminal {
       await runLine(value, this.ctx);
     } finally {
       // パーツ選択モードでは実行中も含め常に無効化しておく(手打ちモードでのみ再度有効化)。
-      this.inputEl.disabled = this.mode === "parts";
+      this.el.inputEl.disabled = this.mode === "parts";
       this.updatePromptLabel();
       if (this.mode === "parts") {
         this.builder.render();
@@ -463,10 +360,10 @@ export class Terminal {
   }
 
   private updatePromptLabel(): void {
-    this.promptEl.textContent = this.session.prompt;
+    this.el.promptEl.textContent = this.session.prompt;
   }
 
-  private onKeyDown(e: KeyboardEvent): void {
+  protected onKeyDown(e: KeyboardEvent): void {
     if (e.ctrlKey && e.key.toLowerCase() === "c") {
       e.preventDefault();
       this.interrupt();
@@ -483,13 +380,13 @@ export class Terminal {
       if (e.key === "Backspace") {
         e.preventDefault();
         this.maskedValue = this.maskedValue.slice(0, -1);
-        setInputValue(this.inputEl, "•".repeat(this.maskedValue.length));
+        setInputValue(this.el.inputEl, "•".repeat(this.maskedValue.length));
         return;
       }
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         this.maskedValue += e.key;
-        setInputValue(this.inputEl, "•".repeat(this.maskedValue.length));
+        setInputValue(this.el.inputEl, "•".repeat(this.maskedValue.length));
         return;
       }
       // Tab/矢印キー等はパスワード入力中は特に意味を持たせない(タブ補完・履歴移動を無効化)。
@@ -515,11 +412,11 @@ export class Terminal {
   private navigateHistory(direction: number): void {
     if (this.history.length === 0) return;
     this.historyIndex = Math.min(Math.max(this.historyIndex + direction, 0), this.history.length);
-    setInputValue(this.inputEl, this.history[this.historyIndex] ?? "");
+    setInputValue(this.el.inputEl, this.history[this.historyIndex] ?? "");
   }
 
   private completeTab(): void {
-    const value = this.inputEl.value;
+    const value = this.el.inputEl.value;
     const hasSpace = value.includes(" ");
     if (!hasSpace) {
       const matches = [...COMMANDS.keys()].filter((name) => name.startsWith(value)).sort();
@@ -533,18 +430,18 @@ export class Terminal {
     const matches = names.filter((name) => name.startsWith(last)).sort();
     if (matches.length === 1) {
       parts[parts.length - 1] = matches[0];
-      setInputValue(this.inputEl, parts.join(" "));
+      setInputValue(this.el.inputEl, parts.join(" "));
     } else if (matches.length > 1) {
-      this.print(`${this.promptEl.textContent}${value}`);
+      this.print(`${this.el.promptEl.textContent}${value}`);
       this.print(matches.join("  "));
     }
   }
 
   private applyCompletion(current: string, matches: string[]): void {
     if (matches.length === 1) {
-      setInputValue(this.inputEl, `${matches[0]} `);
+      setInputValue(this.el.inputEl, `${matches[0]} `);
     } else if (matches.length > 1) {
-      this.print(`${this.promptEl.textContent}${current}`);
+      this.print(`${this.el.promptEl.textContent}${current}`);
       this.print(matches.join("  "));
     }
   }
@@ -582,7 +479,7 @@ export class Terminal {
     // readLine()はdispatch()の外から呼んでいるため、通常のコマンド実行後に行われる
     // 入力欄の再有効化・フォーカス処理をここで自前で行う必要がある。
     this.updatePromptLabel();
-    this.inputEl.disabled = this.mode === "parts";
+    this.el.inputEl.disabled = this.mode === "parts";
     if (this.mode === "parts") {
       this.builder.render();
     } else {

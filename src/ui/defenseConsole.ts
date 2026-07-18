@@ -1,28 +1,14 @@
 import { DefenseCommandContext, DEFENSE_COMMANDS, runDefenseLine } from "../defense/commands";
 import { createBoss1Scenario, DefenseEngine, KILL_CHAIN_STAGES } from "../defense/engine";
-import { setInputValue, setupAutoGrow } from "./autoGrow";
-import { BuilderCommand, CommandBuilder } from "./commandBuilder";
+import { BuilderCommand } from "./commandBuilder";
+import { ConsoleBase, ConsoleBaseElements } from "./consoleBase";
 
-export interface DefenseConsoleElements {
-  screenEl: HTMLElement;
+export interface DefenseConsoleElements extends ConsoleBaseElements {
   stageBarEl: HTMLElement;
   stageLabelEl: HTMLElement;
   timerEl: HTMLElement;
-  modeToggleEl: HTMLElement;
-  windowStackEl: HTMLElement;
-  builderContainerEl: HTMLElement;
-  builderExecuteBtn: HTMLButtonElement;
-  builderCancelBtn: HTMLButtonElement;
-  inputRowEl: HTMLElement;
-  inputEl: HTMLTextAreaElement;
-  promptEl: HTMLElement;
   resultOverlayEl: HTMLElement;
-  /** スマホ表示専用の「実行」「削除」ボタン(手打ちモードの時だけ表示される)。 */
-  mobileExecBtn: HTMLButtonElement;
-  mobileClearBtn: HTMLButtonElement;
 }
-
-type DefenseInputMode = "typed" | "parts";
 
 const PROMPT = "incident-response$ ";
 
@@ -31,31 +17,14 @@ const PROMPT = "incident-response$ ";
  * 前面に出る(設計メモ「防御パートの設計」参照)。DefenseEngineをリアルタイムで進行させつつ、
  * 手打ち/パーツ選択の両方の入力方式に対応する。
  */
-export class DefenseConsole {
+export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   private engine: DefenseEngine | null = null;
   private ctx: DefenseCommandContext | null = null;
-  private readonly builder: CommandBuilder;
-  private mode: DefenseInputMode = "typed";
   private onFinish: ((won: boolean) => void) | null = null;
 
-  constructor(private readonly el: DefenseConsoleElements) {
-    this.builder = new CommandBuilder({
-      container: this.el.builderContainerEl,
-      getCommands: () => this.buildCommandSpecs(),
-      onExecute: (line) => this.submitLine(line),
-      onChange: (draft) => this.reflectDraft(draft),
-      executeBtn: this.el.builderExecuteBtn,
-      cancelBtn: this.el.builderCancelBtn,
-    });
-    setupAutoGrow(this.el.inputEl);
-    this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
-    this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
-    this.el.mobileClearBtn.addEventListener("click", () => {
-      setInputValue(this.el.inputEl, "");
-      this.focus();
-    });
+  constructor(el: DefenseConsoleElements) {
+    super(el);
     this.el.promptEl.textContent = PROMPT;
-    this.setupModeToggle();
   }
 
   start(onFinish: (won: boolean) => void): void {
@@ -102,31 +71,6 @@ export class DefenseConsole {
     this.printError(">>> 対応を中断し、現場から退避した。");
   }
 
-  focus(): void {
-    // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
-    // (スマホでソフトキーボードが不用意に開くのを防ぐ)。
-    if (this.el.inputEl.disabled) return;
-    this.el.inputEl.focus({ preventScroll: true });
-  }
-
-  private print(line = ""): void {
-    const row = document.createElement("div");
-    row.className = "line";
-    row.textContent = line;
-    // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
-    // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
-    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
-  }
-
-  private printError(line = ""): void {
-    const row = document.createElement("div");
-    row.className = "line line--error";
-    row.textContent = line;
-    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
-  }
-
   private renderStageBar(): void {
     if (!this.engine) return;
     const snap = this.engine.snapshot();
@@ -144,7 +88,7 @@ export class DefenseConsole {
     this.el.timerEl.textContent = `残り ${Math.ceil(remainMs / 1000)}秒`;
   }
 
-  private buildCommandSpecs(): BuilderCommand[] {
+  protected buildCommandSpecs(): BuilderCommand[] {
     if (!this.ctx) return [];
     const ctx = this.ctx;
     return [...DEFENSE_COMMANDS.values()].map((cmd) => ({
@@ -163,51 +107,7 @@ export class DefenseConsole {
     }));
   }
 
-  private setupModeToggle(): void {
-    this.el.modeToggleEl.querySelectorAll<HTMLButtonElement>(".mode-toggle__btn").forEach((btn) => {
-      btn.addEventListener("click", () => this.applyMode((btn.dataset.mode as DefenseInputMode) ?? "typed"));
-    });
-  }
-
-  private applyMode(mode: DefenseInputMode, opts?: { silent?: boolean }): void {
-    this.mode = mode;
-    this.el.modeToggleEl
-      .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
-      .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
-    this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
-    // 手打ちモードの入力欄はキーボード表示中に固定される対象になる(実際に固定するかは
-    // <html class="keyboard-open">が付いているか=ソフトキーボードが開いているかで決まる。CSS側参照)。
-    this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
-    // 上画面(防御コンソール本体)はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
-    this.el.inputEl.disabled = mode === "parts";
-    setInputValue(this.el.inputEl, "");
-    if (mode === "parts") {
-      this.builder.render();
-    } else if (!opts?.silent) {
-      this.focus();
-    }
-  }
-
-  /** コマンドビルダーで組み立て中の内容を、防御コンソールの入力欄にそのまま映す。 */
-  private reflectDraft(draft: string): void {
-    if (this.mode !== "parts") return;
-    setInputValue(this.el.inputEl, draft);
-  }
-
-  private onKeyDown(e: KeyboardEvent): void {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      this.submitCurrentInput();
-    }
-  }
-
-  private submitCurrentInput(): void {
-    const value = this.el.inputEl.value;
-    setInputValue(this.el.inputEl, "");
-    this.submitLine(value);
-  }
-
-  private submitLine(value: string): void {
+  protected submitLine(value: string): void {
     if (!this.engine || !this.ctx || this.engine.currentOutcome !== "ongoing") return;
     this.print(`${PROMPT}${value}`);
     runDefenseLine(value, this.ctx);

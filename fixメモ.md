@@ -63,7 +63,7 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
 - 対応案: 共通の定数(例 `src/fs/wordlists.ts` に `ROCKYOU_MINI`)へ切り出して両者が参照する。
 - 対応: `src/fs/wordlists.ts`に`ROCKYOU_MINI`を切り出し、`world.ts`/`trainingRange.ts`双方が参照。
 
-### B-2. 3つのコンソールUIでコードが大量に重複 〔優先度: 中(規模大)〕
+### B-2. 3つのコンソールUIでコードが大量に重複 〔優先度: 中(規模大)〕〔対応済み〕
 
 - 該当: `src/ui/terminal.ts` / `src/ui/trainingConsole.ts` / `src/ui/defenseConsole.ts`
 - `print` / `printError` / `clearScreen` / `applyMode` / `reflectDraft` / モード切替配線 /
@@ -72,7 +72,15 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
 - 対応案: 共通の基底クラス(または委譲するヘルパ)に「画面出力・入力欄・モード切替」を寄せ、
   各コンソールは固有部分(コマンドセット、開始時のバナー、完了演出)だけ持つ形にする。
   規模が大きいので、挙動を変えずに1クラスずつ移す方針が安全。
-- 【未着手】規模が大きいため今回のセッションでは見送り、次回以降に着手する。
+- 対応: `src/ui/consoleBase.ts`に抽象基底クラス`ConsoleBase<TEl>`を新設し、
+  print/printError/clearScreen/focus/setupModeToggle/applyMode/reflectDraft/onKeyDown(既定のEnter処理)/
+  submitCurrentInput(既定実装)とコンストラクタの共通配線(autoGrow・キー入力・モバイル実行/削除ボタン)を集約。
+  `buildCommandSpecs`/`submitLine`はコンソールごとに実装が大きく異なるため抽象メソッドとしてサブクラスに残した。
+  Terminal固有の`shortcutsEl`トグルは`onModeApplied`フック、`dispatchHadError`計上は`printError`のオーバーライドで対応。
+  DefenseConsole→TrainingConsole→Terminal(差分が最も多いため最後)の順で1クラスずつ移行し、
+  各段階で`npm test`/`npm run build`に加えてPlaywrightでdevサーバーを実機操作して確認済み
+  (防御ボス戦のps実行とパーツ選択、訓練nmapドリルの完全クリア、本編オンボーディングのssh接続・
+  パスワードマスク・パーツ選択切替・Tab補完・↑履歴・cd/cat/submit正解までの一連の操作でJSエラーなし)。
 
 ### B-3. `sleep` ヘルパが4ファイルで個別定義 〔優先度: 低〕〔対応済み〕
 
