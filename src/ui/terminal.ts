@@ -9,6 +9,7 @@ import { GameState } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
+import { sleep } from "./typewriter";
 
 const BANNER = [
   "Loki's Gambit v0.1",
@@ -177,6 +178,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     ui: TerminalUiExtras,
     gameState?: GameState,
     onOpenHelp?: () => void,
+    /** ショックのモノローグ演出が終わった直後に呼ばれる(2026-07-27新設、フェーズ2)。
+     *  main.ts側がこれを受けて防御コンソール(ボス1)を起動する想定。 */
+    onShockSequenceComplete?: () => void,
   ) {
     super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
@@ -195,9 +199,33 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
       openHelp: onOpenHelp,
+      triggerShock: onShockSequenceComplete
+        ? () => void this.playShockSequence(onShockSequenceComplete)
+        : undefined,
     };
 
     this.applyMode("typed", { silent: true });
+  }
+
+  /**
+   * 第1幕→第2幕の転換点。ターミナル型モノローグに「頭が痛い」が唐突に割り込み、
+   * ほぼ同時に初回防御ボス戦(ボス1)がトリガーされる(design memo「記憶喪失(ショック)の演出案」)。
+   * 主人公はまだ自分を人間だと思い込んでいる段階なので、「頭痛」という身体感覚の申告は
+   * 表向きの体験として自然に見える(裏では学習フェーズの強制終了、という二重底になっている)。
+   */
+  private async playShockSequence(onComplete: () => void): Promise<void> {
+    this.print("");
+    await sleep(900);
+    this.print("……調査完了、か。");
+    await sleep(1100);
+    this.print("さて、次はどう報告したものか——");
+    await sleep(1400);
+    this.print("");
+    this.printError("……っ！！頭が痛い！！");
+    await sleep(700);
+    this.printError("な、なんだ……視界が、揺れる……");
+    await sleep(1300);
+    onComplete();
   }
 
   protected buildCommandSpecs(): BuilderCommand[] {

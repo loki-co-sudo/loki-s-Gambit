@@ -27,6 +27,9 @@ export interface MissionSubmitConfig {
   successChat?: { channelId: string; text: string };
   /** 不正解時にCHATへ届けるメッセージ(省略可、提出した値を受け取って組み立てる)。 */
   incorrectChat?: (submittedFlag: string) => { channelId: string; text: string };
+  /** 正解と同時に、ショック演出→初回防御ボス戦(ボス1)を発生させる(2026-07-27新設、フェーズ2)。
+   *  design memo「記憶喪失(ショック)の演出案」参照。第1幕→第2幕の転換点に使う一度きりのフラグ。 */
+  triggersShock?: boolean;
 }
 
 export interface Mission {
@@ -289,6 +292,7 @@ export class MissionManager {
           channelId: "security-team",
           text: `${flag}? いや、それは違う。もう一度 access.log を洗い直してくれ。慌てず手口の一致点を見比べてほしい。`,
         }),
+        triggersShock: true,
       },
     },
   ];

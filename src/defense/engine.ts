@@ -84,6 +84,16 @@ export function createBoss1Scenario(): DefenseScenario {
   };
 }
 
+/**
+ * ボス1(ショック事件)のストーリー版。シナリオの中身(プロセス・接続・永続化の構成)は
+ * `createBoss1Scenario`(訓練ミッションで使用)と同一で、タイトルのみストーリー文脈に
+ * 差し替える(2026-07-27、フェーズ2)。「上級者へのニヤり」の実例(4444=Metasploitの
+ * デフォルトポート、隠しディレクトリ名の/tmp/.x/agent等)は訓練版と共有する。
+ */
+export function createShockBossScenario(): DefenseScenario {
+  return { ...createBoss1Scenario(), title: "何者かによる侵入 — 初撃" };
+}
+
 export type DefenseOutcome = "ongoing" | "won" | "lost";
 
 export interface DefenseEngineSnapshot {

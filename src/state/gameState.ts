@@ -53,6 +53,9 @@ export interface GameStateData {
   endingFlags: EndingFlags;
   /** ヘルプ・コマンドマニュアル画面を一度でも開いたか。 */
   helpSeen: boolean;
+  /** ショック(記憶混濁)イベントが発生したか。trueになると全コンソールでパーツ選択への
+   *  復帰を封じる(フェーズ2、design memo「記憶喪失(ショック)の演出案」参照)。 */
+  shockOccurred: boolean;
 }
 
 const CURRENT_VERSION = 1;
@@ -66,6 +69,7 @@ export function createInitialGameStateData(): GameStateData {
     baitChainProgress: { currentStage: 0, droppedOut: false },
     endingFlags: { trueEndKeyItemObtained: false, badEndTriggered: false },
     helpSeen: false,
+    shockOccurred: false,
   };
 }
 

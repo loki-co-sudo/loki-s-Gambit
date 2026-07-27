@@ -1,5 +1,6 @@
 import { BgmEngine } from "./audio/bgm";
 import { COMMANDS } from "./commands";
+import { createShockBossScenario } from "./defense/engine";
 import { createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
@@ -551,17 +552,6 @@ function main(): void {
   // 現時点では型と初期値のみで、実際にフラグを立てる処理はフェーズ2.5以降で実装する。
   const gameState = new GameState();
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
-  const terminal = new Terminal(screen, input, prompt, session, missions, chatManager, bankManager, {
-    modeToggleEl: modeToggle,
-    windowStackEl: windowStack,
-    builderContainerEl: commandBuilder,
-    builderExecuteBtn: commandBuilderExec,
-    builderCancelBtn: commandBuilderCancel,
-    shortcutsEl: shortcuts,
-    inputRowEl: inputRow,
-    mobileExecBtn,
-    mobileClearBtn,
-  }, gameState, () => helpView.open());
 
   const defenseConsole = new DefenseConsole({
     screenEl: defenseScreen,
@@ -579,6 +569,33 @@ function main(): void {
     resultOverlayEl: defenseResult,
     mobileExecBtn: defenseMobileExecBtn,
     mobileClearBtn: defenseMobileClearBtn,
+  });
+
+  const terminal = new Terminal(screen, input, prompt, session, missions, chatManager, bankManager, {
+    modeToggleEl: modeToggle,
+    windowStackEl: windowStack,
+    builderContainerEl: commandBuilder,
+    builderExecuteBtn: commandBuilderExec,
+    builderCancelBtn: commandBuilderCancel,
+    shortcutsEl: shortcuts,
+    inputRowEl: inputRow,
+    mobileExecBtn,
+    mobileClearBtn,
+  }, gameState, () => helpView.open(), () => {
+    // ショック演出の直後: ボス1(ストーリー版)を起動する。以後、全コンソールで
+    // パーツ選択への復帰を封じる(design memo「コマンド入力方式」、フェーズ2)。
+    gameState.data.shockOccurred = true;
+    showView("defense");
+    defenseConsole.start((won) => {
+      if (won) {
+        gameState.data.defenseScenarioProgress.bossesCleared.push("boss1");
+        showView("mail");
+      }
+      // 敗北時はDefenseConsole内のリトライ/退出UIに任せる(訓練ミッションと同じ扱い)。
+    }, createShockBossScenario);
+    terminal.lockPartsMode();
+    defenseConsole.lockPartsMode();
+    trainingConsole.lockPartsMode();
   });
 
   const trainingConsole = new TrainingConsole({

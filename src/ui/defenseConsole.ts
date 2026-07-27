@@ -1,5 +1,5 @@
 import { DefenseCommandContext, DEFENSE_COMMANDS, runDefenseLine } from "../defense/commands";
-import { createBoss1Scenario, DefenseEngine, KILL_CHAIN_STAGES } from "../defense/engine";
+import { createBoss1Scenario, DefenseEngine, DefenseScenario, KILL_CHAIN_STAGES } from "../defense/engine";
 import { BuilderCommand } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements } from "./consoleBase";
 
@@ -21,20 +21,24 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   private engine: DefenseEngine | null = null;
   private ctx: DefenseCommandContext | null = null;
   private onFinish: ((won: boolean) => void) | null = null;
+  private scenarioFactory: () => DefenseScenario = createBoss1Scenario;
 
   constructor(el: DefenseConsoleElements) {
     super(el);
     this.el.promptEl.textContent = PROMPT;
   }
 
-  start(onFinish: (won: boolean) => void): void {
+  /** scenarioFactory省略時は訓練用のcreateBoss1Scenarioのまま。ストーリー上のボス戦
+   *  (ショック演出後のボス1、今後のボス2・3)は個別のシナリオを渡す(2026-07-27新設)。 */
+  start(onFinish: (won: boolean) => void, scenarioFactory: () => DefenseScenario = createBoss1Scenario): void {
     this.onFinish = onFinish;
+    this.scenarioFactory = scenarioFactory;
     // 入力行は画面(screenEl)の子要素として常駐しているため、それ以外の出力行だけを消す。
     this.el.screenEl.querySelectorAll(".line").forEach((el) => el.remove());
     this.el.resultOverlayEl.classList.add("hidden");
     this.el.resultOverlayEl.replaceChildren();
 
-    this.engine = new DefenseEngine(createBoss1Scenario, {
+    this.engine = new DefenseEngine(this.scenarioFactory, {
       onTick: () => this.renderStageBar(),
       onStageAdvance: () => {
         this.renderStageBar();
@@ -147,7 +151,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       retryBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         const onFinish = this.onFinish;
-        if (onFinish) this.start(onFinish);
+        if (onFinish) this.start(onFinish, this.scenarioFactory);
       });
       actions.appendChild(retryBtn);
     }

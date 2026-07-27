@@ -36,6 +36,9 @@ export interface CommandContext extends TerminalIO {
   /** 上級者フラグ・検知ゲージ等の新規状態(2026-07-27〜)。ストーリーのTERMINAL/防御コンソールでのみ
    *  設定され、TRAININGモード(ストーリーと完全に独立)ではundefined。 */
   gameState?: GameState;
+  /** ミッションのsubmit成功でtriggersShockが立った際に呼ばれる(2026-07-27新設、フェーズ2)。
+   *  ストーリーのTERMINALでのみ設定される。 */
+  triggerShock?: () => void;
 }
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;

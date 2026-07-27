@@ -118,6 +118,15 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     });
   }
 
+  /** パーツ選択モードへの切り替えボタンを無効化し、手打ちモードへ強制する(2026-07-27新設)。
+   *  ショック(記憶混濁)後、記憶・勘に頼れなくなったことの表現(design memo「コマンド入力方式」参照)。
+   *  呼び出し元(main.ts)がGameState.data.shockOccurredを見て、各コンソール起動時に呼ぶ想定。 */
+  lockPartsMode(): void {
+    const partsBtn = this.el.modeToggleEl.querySelector<HTMLButtonElement>('[data-mode="parts"]');
+    if (partsBtn) partsBtn.disabled = true;
+    if (this.mode === "parts") this.applyMode("typed", { silent: true });
+  }
+
   protected applyMode(mode: InputMode, opts?: { silent?: boolean }): void {
     this.mode = mode;
     this.el.modeToggleEl

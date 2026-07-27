@@ -850,6 +850,12 @@ button {
   box-shadow: 0 0 8px rgba(57, 255, 106, 0.5);
 }
 
+/* ショック後、記憶・勘に頼れなくなったことの表現としてパーツ選択を封じる(2026-07-27新設)。 */
+.mode-toggle__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .command-builder-container {
   flex: 1 1 auto;
   min-height: 0;
