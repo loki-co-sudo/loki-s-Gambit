@@ -5,6 +5,9 @@ export interface MissionMail {
   preview: string;
   timestamp: string;
   body: string[];
+  /** 受信トレイの並び順(降順、大きいほど上に来る)。表示用の`timestamp`文字列とは独立に管理する
+   *  (将来、真の時系列とプレイヤーへの提示順をズラす演出を入れても、ソート実装側は変更不要にするため)。 */
+  displayOrder: number;
 }
 
 /** `submit <answer>` で解答するミッションの、正誤判定と演出の設定。 */
@@ -41,6 +44,9 @@ export interface Mission {
   submit?: MissionSubmitConfig;
   /** 初心者向けチュートリアル(y/n選択式)をすでに提示したかどうか。ミッション0限定で使用。 */
   tutorialOffered?: boolean;
+  /** 真の時系列上の位置(T番号相当)。ショック(T5)より前か後かで入力方式(パーツ選択/手打ち)の
+   *  自動切替を判定する想定(フェーズ2で使用)。プレイヤーへの提示順(`mail.displayOrder`)とは独立。 */
+  timelineOrder?: number;
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -68,6 +74,7 @@ export class MissionManager {
         subject: "ちょっと頼みたいことがあるんだけど",
         preview: "久しぶり！ こっちロンドンで副業のサイトを始めようと思っていて、ちょっと見てもらえない？",
         timestamp: "07/10 09:00",
+        displayOrder: 1,
         body: [
           "よう、元気にしてるか？",
           "",
@@ -92,6 +99,7 @@ export class MissionManager {
       completed: false,
       read: false,
       tutorialOffered: false,
+      timelineOrder: 1,
       submit: {
         answer: "letmein123",
         successMessage: "正解！ 初期設定のままの管理者パスワードを発見した。ミッション0クリア。",
@@ -119,6 +127,7 @@ export class MissionManager {
         subject: "至急: 不正アクセスの調査依頼",
         preview: "サーバーに何者かが侵入した形跡がある。至急調査してほしい。",
         timestamp: "07/12 08:41",
+        displayOrder: 2,
         body: [
           "お疲れ様です。",
           "",
@@ -134,6 +143,7 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
+      timelineOrder: 2,
       submit: {
         answer: "192.168.1.100",
         successMessage: "正解！ 不正アクセス元IP 192.168.1.100 を特定した。ミッション1クリア。",
@@ -166,6 +176,7 @@ export class MissionManager {
         subject: "次の標的: target-server の掌握",
         preview: "target-server (10.0.2.15) に侵入し、rootを取れ。",
         timestamp: "07/12 23:07",
+        displayOrder: 3,
         body: [
           "例の件、調査ご苦労だった。",
           "",
@@ -181,6 +192,7 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
+      timelineOrder: 3,
     },
     {
       id: "defense-drill-1",
@@ -196,6 +208,7 @@ export class MissionManager {
         subject: "インシデント対応訓練のお願い",
         preview: "侵入対応(インシデントレスポンス)の訓練環境を用意した。",
         timestamp: "07/13 10:00",
+        displayOrder: 4,
         body: [
           "お疲れ様です。",
           "",
@@ -213,6 +226,64 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
+    },
+    {
+      id: "repeat-offender",
+      title: "ミッション4: 消えた痕跡",
+      briefing: [
+        "/var/log/access.log を解析し、前回(192.168.1.100)と同じ手口のIPを特定せよ。",
+        "アクセス対象・User-Agentなど手口の一致点に注目し、無関係なアクセスと区別すること。",
+        "特定したら `submit <IP>` で報告せよ。",
+      ],
+      mail: {
+        fromName: "社内セキュリティチーム",
+        from: "root@corpsec.co.uk",
+        subject: "追加調査: 同一犯の可能性",
+        preview: "先日のIPが、別の日にも似た手口で動いていた形跡がある。同一犯か確認してほしい。",
+        timestamp: "07/14 09:15",
+        displayOrder: 5,
+        body: [
+          "お疲れ様です。",
+          "",
+          "先日報告してもらった不正アクセスの件、実はその後も動きがあった。",
+          "数日後、同じ手口とおぼしきアクセスが別のIPから記録されている。",
+          "",
+          "こちらの見立てでは、これは単発の愉快犯ではない。巷で「ロキ」と",
+          "呼ばれている腕利きのハッカーが絡んでいる可能性がある。もしそう",
+          "なら、この機会に尻尾を掴んでおきたい。",
+          "",
+          "/var/log/access.log を解析し、前回の侵入者と同一の手口を使って",
+          "いるIPアドレスを特定してほしい。特定でき次第 submit で報告を頼む。",
+          "",
+          "- 社内セキュリティチーム",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 3.5,
+      submit: {
+        answer: "198.51.100.77",
+        successMessage: "正解！ 前回と同じ手口のIP 198.51.100.77 を特定した。ミッション4クリア。",
+        successBanner: [
+          "[ANALYSIS COMPLETE] -------------------------------",
+          "  198.51.100.77 が /admin/login.php への同一手口・同一User-Agentで一致",
+          "  評価: 手口の相関から追跡 — ミッション4 CLEAR",
+          "---------------------------------------------------",
+        ],
+        incorrectMessage: (flag) =>
+          `不正解: ${flag} は手口が一致しない。access.log の対象パス・User-Agentを見比べよ。`,
+        reward: 400,
+        rewardLabel: "ミッション4報酬(追加調査)",
+        successChat: {
+          channelId: "security-team",
+          text: "198.51.100.77 だな、確認した。前回と同じ手口か…厄介な奴だ。引き続き警戒を頼む。",
+        },
+        incorrectChat: (flag) => ({
+          channelId: "security-team",
+          text: `${flag}? いや、それは違う。もう一度 access.log を洗い直してくれ。慌てず手口の一致点を見比べてほしい。`,
+        }),
+      },
     },
   ];
 

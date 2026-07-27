@@ -4,14 +4,6 @@ function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
-/** "MM/DD HH:MM" 形式のタイムスタンプを、新しい順ソート用の比較可能な数値に変換する。 */
-function timestampSortKey(timestamp: string): number {
-  const match = timestamp.match(/(\d{2})\/(\d{2}) (\d{2}):(\d{2})/);
-  if (!match) return 0;
-  const [, month, day, hour, minute] = match;
-  return Number(`${month}${day}${hour}${minute}`);
-}
-
 export class MailView {
   private selectedId: string | null = null;
 
@@ -44,8 +36,11 @@ export class MailView {
     list.className = "mail-list";
 
     // 一般的なメールアプリと同様、新しいものが上にくるように並べ替える。
+    // `displayOrder`(受信トレイの並び順)は表示用の`timestamp`文字列とは独立に管理しており、
+    // 将来「真の時系列」と「プレイヤーへの提示順」をズラす演出を入れても、
+    // 並び順のロジック自体はここを変更せずに済む(design memo「真の時系列と提示順序」参照)。
     const sorted = [...this.missions.missions].sort(
-      (a, b) => timestampSortKey(b.mail.timestamp) - timestampSortKey(a.mail.timestamp),
+      (a, b) => b.mail.displayOrder - a.mail.displayOrder,
     );
     for (const mission of sorted) {
       list.appendChild(this.buildListItem(mission));
