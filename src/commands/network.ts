@@ -1,7 +1,17 @@
 import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
 import { Command } from "../shell/context";
+import { registerDetectionEvent } from "../state/gameState";
 import { sleep } from "../util/sleep";
 import { trainingChoices } from "./trainingChoices";
+
+/** 検知ゲージの警告・警報を、対応するメッセージとしてターミナルに出す(design memo「検知ゲージの仕様確定」参照)。 */
+export function printDetectionFlavor(ctx: { print: (line?: string) => void; printError: (line: string) => void }, event: "none" | "warning" | "alert" | "blocked"): void {
+  if (event === "warning") {
+    ctx.print("(……近くで誰かが動いた気配がする。少し急ぎすぎているのかもしれない。)");
+  } else if (event === "alert") {
+    ctx.printError("警告: 立て続けの行為で検知リスクがかなり高まっている。ここらで一度手を止めた方がいい。");
+  }
+}
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -30,6 +40,19 @@ export const nmap: Command = {
       ctx.printError("nmap: usage: nmap <IP>");
       return;
     }
+
+    // 検知ゲージ: TRAINING(練習用ドリル)では加算しない(何度打ち直しても学習を妨げないため)。
+    let detectionEvent: "none" | "warning" | "alert" | "blocked" = "none";
+    if (!ctx.training && ctx.gameState) {
+      detectionEvent = registerDetectionEvent(ctx.gameState, ip, 10, 15);
+      if (detectionEvent === "blocked") {
+        ctx.printError(
+          `nmap: ${ip} からの応答が拒否されている。直近の行動が検知された可能性がある。少し時間を置いてから動くべきだ。`,
+        );
+        return;
+      }
+    }
+
     const startedAt = Date.now();
     const now = new Date(startedAt);
     const hhmm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -48,6 +71,7 @@ export const nmap: Command = {
       ctx.print(`Nmap scan report for ${ip} [host down]`);
       ctx.print("Note: Host seems down. If it is really up, but blocking our ping probes, try -Pn");
       ctx.print(`Nmap done: 1 IP address (0 hosts up) scanned in ${elapsed()} seconds`);
+      printDetectionFlavor(ctx, detectionEvent);
       return;
     }
 
@@ -75,6 +99,7 @@ export const nmap: Command = {
     }
     ctx.print("");
     ctx.print(`Nmap done: 1 IP address (1 host up) scanned in ${elapsed()} seconds`);
+    printDetectionFlavor(ctx, detectionEvent);
   },
 };
 

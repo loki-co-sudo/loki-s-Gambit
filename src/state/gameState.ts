@@ -14,12 +14,52 @@ export interface AdvancedPlayerFlags {
 
 /**
  * 攻撃パートの検知ゲージ(design memo290「速度 vs 検知回避」)。
- * 2026-07-27時点でコード上は未実装(design memoに要煮詰めとして記録済み)。
- * フェーズ2.5で仕様確定・実装する。ここでは状態の置き場所だけ先に用意する。
+ * 2026-07-28、フェーズ2.5で仕様確定・実装(design memo「検知ゲージの仕様確定」参照)。
  */
 export interface DetectionGaugeState {
-  /** 0〜100。0=未検知、100到達でゲームオーバー。スケール自体はAI発明・要確認。 */
+  /** 0〜100。0=未検知、100到達で以後のnmap/hydraが拒否される(減衰で回復する)。 */
   level: number;
+  /** 対象(IP)ごとの累積攻撃コマンド実行回数。執拗な再攻撃ほど加算量が跳ね上がる。
+   *  levelと違い減衰しない(「この相手には一度目をつけられた」を表す永続カウンタ)。 */
+  scansByTarget: Record<string, number>;
+}
+
+/** 検知ゲージ操作の結果、呼び出し側がプレイヤーに伝えるべき段階。 */
+export type DetectionEvent = "none" | "warning" | "alert" | "blocked";
+
+/**
+ * nmap/hydra等、検知ゲージを上げる攻撃コマンドの実行前に呼ぶ。
+ * - 対象(target、通常はIP)ごとの累積実行回数に応じて加算量が増える
+ *   (1回目はbaseAmountのみ、n回目はbaseAmount + (n-1)*escalation)。
+ * - 呼び出し時点で既にlevelが100の場合は加算せず"blocked"を返す
+ *   (呼び出し側はコマンドの実行自体を検知拒否として打ち切ること)。
+ * - このコールでlevelが100に達した場合はまだ実行を許可し、"alert"を返す
+ *   (今回は間に合ったが次はない、という猶予を持たせるため)。
+ * - 副作用としてadvancedPlayerFlags.quietApproachを「今、静かに立ち回れているか」の
+ *   スナップショットとして更新する(design memo98行目「検知ゲージの逆」の定義通り)。
+ */
+export function registerDetectionEvent(
+  gameState: GameState,
+  target: string,
+  baseAmount: number,
+  escalation: number,
+): DetectionEvent {
+  const gauge = gameState.data.detectionGauge;
+  if (gauge.level >= 100) return "blocked";
+  const count = (gauge.scansByTarget[target] ?? 0) + 1;
+  gauge.scansByTarget[target] = count;
+  gauge.level = Math.min(100, gauge.level + baseAmount + (count - 1) * escalation);
+  gameState.data.advancedPlayerFlags.quietApproach = gauge.level < 40;
+  if (gauge.level >= 80) return "alert";
+  if (gauge.level >= 55) return "warning";
+  return "none";
+}
+
+/** 時間経過による検知ゲージの自然減衰(main.tsのタイマーから定期的に呼ばれる)。 */
+export function decayDetectionGauge(gameState: GameState, amount: number): void {
+  const gauge = gameState.data.detectionGauge;
+  gauge.level = Math.max(0, gauge.level - amount);
+  gameState.data.advancedPlayerFlags.quietApproach = gauge.level < 40;
 }
 
 /** 防御パート(ボス1〜3)のクリア状況。design memo「3つのボス戦への割り当て」参照。 */
@@ -64,7 +104,7 @@ export function createInitialGameStateData(): GameStateData {
   return {
     version: CURRENT_VERSION,
     advancedPlayerFlags: { coveredTracks: false, quietApproach: false, exploredOptional: false },
-    detectionGauge: { level: 0 },
+    detectionGauge: { level: 0, scansByTarget: {} },
     defenseScenarioProgress: { bossesCleared: [] },
     baitChainProgress: { currentStage: 0, droppedOut: false },
     endingFlags: { trueEndKeyItemObtained: false, badEndTriggered: false },

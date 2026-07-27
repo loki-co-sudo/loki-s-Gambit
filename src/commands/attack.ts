@@ -1,7 +1,8 @@
 import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
 import { Command } from "../shell/context";
+import { registerDetectionEvent } from "../state/gameState";
 import { sleep } from "../util/sleep";
-import { localTimestamp } from "./network";
+import { localTimestamp, printDetectionFlavor } from "./network";
 import { trainingChoices } from "./trainingChoices";
 
 function parseUserAtHost(spec: string): { user: string; host: string } | null {
@@ -183,6 +184,20 @@ export const hydra: Command = {
       ctx.printError(`hydra: cannot open wordlist ${wordlistPath}`);
       return;
     }
+
+    // 検知ゲージ: ブルートフォースはnmapより「うるさい」ため加算量を大きくする(design memo「検知ゲージの仕様確定」参照)。
+    // TRAINING(練習用ドリル)では加算しない。
+    let detectionEvent: "none" | "warning" | "alert" | "blocked" = "none";
+    if (!ctx.training && ctx.gameState) {
+      detectionEvent = registerDetectionEvent(ctx.gameState, ip, 15, 20);
+      if (detectionEvent === "blocked") {
+        ctx.printError(
+          `hydra: ${ip} への接続が拒否されている。直近の行動が検知された可能性がある。少し時間を置いてから動くべきだ。`,
+        );
+        return;
+      }
+    }
+
     const host = findHostByIp(ip);
     const passwords = wordlistResult.content.split("\n").filter((p) => p.length > 0);
 
@@ -204,6 +219,7 @@ export const hydra: Command = {
     if (!host) {
       await sleep(400);
       ctx.printError(`[ERROR] could not connect to ssh://${ip}:22`);
+      printDetectionFlavor(ctx, detectionEvent);
       return;
     }
 
@@ -216,6 +232,7 @@ export const hydra: Command = {
         ctx.print(`[22][ssh] host: ${ip}   login: ${user}   password: ${password}`);
         ctx.print("1 of 1 target successfully completed, 1 valid password found");
         ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) finished at ${localTimestamp(new Date())}`);
+        printDetectionFlavor(ctx, detectionEvent);
         return;
       }
       // 実機のhydraも長時間の試行中は数十件おきに[STATUS]行で進捗を報告する。
@@ -229,5 +246,6 @@ export const hydra: Command = {
     }
     ctx.print("0 of 1 target completed, 0 valid passwords found");
     ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) finished at ${localTimestamp(new Date())}`);
+    printDetectionFlavor(ctx, detectionEvent);
   },
 };
