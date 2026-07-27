@@ -160,6 +160,12 @@ export class TrainingManager {
         "サイトのどこからもリンクされていない、非公開のパスが1つ紛れ込んでいる。",
         "そのパスを report <パス> で報告せよ(先頭の / も含めて報告すること)。",
       ],
+      decisionCriteria: {
+        safeLabel: "サイトからリンクされている正規のページ",
+        safeDesc: "トップページやメニューから辿れる、公開されて当然のページ。",
+        riskyLabel: "どこからもリンクされていないページ",
+        riskyDesc: "URLを知っている人だけがアクセスできる「隠れた」ページ。バックアップや管理用に作ったまま消し忘れていることが多い。",
+      },
       answer: "/backup-2024",
       successMessage: "正解！ /backup-2024 はリンクされていない非公開のバックアップ領域だった。放置は情報漏洩リスクになる。",
       incorrectMessage: (v) => `不正解: ${v} は該当しない。gobusterの出力をもう一度確認せよ。`,

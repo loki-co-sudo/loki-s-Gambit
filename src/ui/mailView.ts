@@ -15,20 +15,36 @@ export class MailView {
 
   render(): void {
     this.container.replaceChildren();
-    if (this.selectedId) {
+    // ゲーティングで隠れたミッションが選択済みのまま(URLの様な永続状態はないが念のため)残ることは
+    // ないはずだが、防御的に可視性を再チェックしてから詳細/一覧を出し分ける。
+    if (this.selectedId && this.isVisible(this.selectedId)) {
       this.container.appendChild(this.buildDetail(this.selectedId));
     } else {
+      this.selectedId = null;
       this.container.appendChild(this.buildList());
     }
+  }
+
+  /** 前提ミッション(`requiresMissionId`)が未完了なら受信トレイに出さない(2026-07-27新設のゲーティング)。
+   *  design memo「受信トレイのゲーティング」参照。真の時系列シャッフル(T6先出し等)とは、
+   *  表示順(`mail.displayOrder`)側で別途対応する前提のため、ここでは単純な前提完了判定のみ行う。 */
+  private isVisible(missionId: string): boolean {
+    const mission = this.missions.missions.find((m) => m.id === missionId);
+    if (!mission) return false;
+    if (!mission.requiresMissionId) return true;
+    const prerequisite = this.missions.missions.find((m) => m.id === mission.requiresMissionId);
+    return prerequisite?.completed ?? false;
   }
 
   private buildList(): HTMLElement {
     const wrapper = document.createElement("div");
     wrapper.className = "mail-app";
 
+    const visibleMissions = this.missions.missions.filter((m) => this.isVisible(m.id));
+
     const header = document.createElement("div");
     header.className = "mail-app-header";
-    const unreadCount = this.missions.missions.filter((m) => !m.read).length;
+    const unreadCount = visibleMissions.filter((m) => !m.read).length;
     header.textContent = unreadCount > 0 ? `受信トレイ (${unreadCount})` : "受信トレイ";
     wrapper.appendChild(header);
 
@@ -39,9 +55,7 @@ export class MailView {
     // `displayOrder`(受信トレイの並び順)は表示用の`timestamp`文字列とは独立に管理しており、
     // 将来「真の時系列」と「プレイヤーへの提示順」をズラす演出を入れても、
     // 並び順のロジック自体はここを変更せずに済む(design memo「真の時系列と提示順序」参照)。
-    const sorted = [...this.missions.missions].sort(
-      (a, b) => b.mail.displayOrder - a.mail.displayOrder,
-    );
+    const sorted = [...visibleMissions].sort((a, b) => b.mail.displayOrder - a.mail.displayOrder);
     for (const mission of sorted) {
       list.appendChild(this.buildListItem(mission));
     }

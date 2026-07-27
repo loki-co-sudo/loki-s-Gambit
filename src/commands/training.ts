@@ -38,10 +38,8 @@ export const report: Command = {
       return;
     }
     const { drill, onSolved } = ctx.training;
-    if (drill.completed) {
-      ctx.print("このドリルはすでにクリア済みです。");
-      return;
-    }
+    // drill.completedは「一度でもクリアしたか」(次tier解放の判定用)であり、
+    // 「もう一度挑戦する」でのリトライを弾く理由にはならない(2026-07-27修正)。
     const answer = args[0];
     if (answer === drill.answer) {
       drill.completed = true;

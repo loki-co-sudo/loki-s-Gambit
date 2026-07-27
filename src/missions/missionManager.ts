@@ -47,6 +47,9 @@ export interface Mission {
   /** 真の時系列上の位置(T番号相当)。ショック(T5)より前か後かで入力方式(パーツ選択/手打ち)の
    *  自動切替を判定する想定(フェーズ2で使用)。プレイヤーへの提示順(`mail.displayOrder`)とは独立。 */
   timelineOrder?: number;
+  /** このIDのミッションが完了するまで、受信トレイにメールを表示しない(2026-07-27新設のゲーティング)。
+   *  未指定なら常時表示(ミッション0等、前提を持たないもの)。 */
+  requiresMissionId?: string;
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -144,6 +147,7 @@ export class MissionManager {
       completed: false,
       read: false,
       timelineOrder: 2,
+      requiresMissionId: "onboarding",
       submit: {
         answer: "192.168.1.100",
         successMessage: "正解！ 不正アクセス元IP 192.168.1.100 を特定した。ミッション1クリア。",
@@ -193,6 +197,7 @@ export class MissionManager {
       completed: false,
       read: false,
       timelineOrder: 3,
+      requiresMissionId: "log-analysis",
     },
     {
       id: "defense-drill-1",
@@ -262,6 +267,7 @@ export class MissionManager {
       completed: false,
       read: false,
       timelineOrder: 3.5,
+      requiresMissionId: "privilege-escalation",
       submit: {
         answer: "198.51.100.77",
         successMessage: "正解！ 前回と同じ手口のIP 198.51.100.77 を特定した。ミッション4クリア。",

@@ -131,7 +131,10 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
   }
 
   protected submitLine(value: string): void {
-    if (!this.ctx || !this.drill || this.drill.completed) return;
+    // drill.completedは「一度でもクリアしたか」を表すフラグ(次tierの解放判定に使う)であり、
+    // ここでガードすると「もう一度挑戦する」で開き直した際に一切コマンドを実行できなくなる
+    // 不具合になっていた(2026-07-27修正)。
+    if (!this.ctx || !this.drill) return;
     this.print(`${this.el.promptEl.textContent}${value}`);
     void this.dispatch(value);
   }
