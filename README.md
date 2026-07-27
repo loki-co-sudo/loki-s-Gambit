@@ -32,6 +32,7 @@ src/
   commands/   各コマンドの実装 (ls, cat, nmap, ssh, sudo, hydra, ...)、TRAININGモード専用コマンド(report/help)
   missions/   ミッション管理(進捗・フラグ判定・メール本文)、チャット(ChatManager)・銀行口座(BankManager)・ニュース(NewsManager)・トレーニングドリル(TrainingManager)の各データモデル
   defense/    防御パート(インシデントレスポンス)のコアループ・専用コマンドセット
+  state/      GameState(上級者フラグ・検知ゲージ・防御シナリオ進行度等、新規状態の集約先。詳細は下記「状態管理」参照)
   ui/         メール画面(MailView)・チャット画面(ChatView)・銀行画面(BankView)・ニュース画面(NewsView)・トレーニング画面(TrainingView)・デスクトップ画面(DesktopView)・ターミナルUI・防御コンソール・トレーニングコンソール・パーツ選択UI(CommandBuilder)・マトリックス背景・ショートカットバー
 public/       manifest.json, service-worker.js, favicon.svg/ico, apple-touch-icon.png, icons/(PWAアイコン)
 ```
@@ -182,7 +183,15 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 - **`#app` を `position: fixed` にして、モバイルブラウザの「フォーカスした入力欄が見えるようにページを自動スクロール(パン)する」挙動によってアプリ全体が画面外に押し出される問題を防いでいる。** これにより、コマンドビルダーの自由入力欄(検索パターン・対象ファイルなど、画面内の様々な位置にネストされた入力欄)にフォーカスしても、入力欄をターミナルから切り離して個別に固定するような特別扱いをせずに済んでいる(通常のスクロール可能領域として自然に追従する)
 - **`#app` は `visualViewport.offsetTop` ぶんだけ縦方向に`translateY`する**(`--viewport-offset-top`)。iOS Safari等、入力欄フォーカス時に`visualViewport`自体を下へパン(スクロール)する端末では、`position: fixed`だけではレイアウトビューポート基準のままズレが残り、アプリ全体(ターミナル含む)が画面上端の外へ押し出されて消えてしまう問題があった。`#app`の高さ(`--app-height`)・位置を常に「実際に見えている領域(visualViewport)」へ追従させることでこれを解消している
 - **手打ちモードの入力欄は、ソフトキーボードが実際に開いている間だけその直上に固定表示する**(`<html class="keyboard-open">`。キーボードが閉じている間は通常のレイアウトのまま)。`#app`に`transform`を持たせたことで、この入力欄(`position: fixed`)の基準(containing block)は実ウィンドウではなく`#app`の矩形になる。`#app`の矩形は常にvisualViewportと一致しているため、単純に`bottom: 0`とするだけで常にキーボード直上(＝見えている領域の下端)にぴったり固定できる
+- **画面遷移時に(表示上は消えている)入力欄へフォーカスが飛ばないよう、各オーバーレイのクリックハンドラを統一してある(2026-07-27)**: `terminalOverlay`/`defenseOverlay`/`trainingOverlay`は「外側タップで一覧へ戻る、内側タップでコンソールへフォーカスを戻す」という共通ロジックを持つが、内部の「閉じる/退出/戻る」ボタンをタップした際にクリックが親のオーバーレイへバブリングし、遷移直後に非表示の入力欄へ`focus()`が呼ばれる経路が複数箇所にあった(モバイルでソフトキーボードが意図せず開き直る不具合の原因)。該当ボタン(`terminalCloseBtn`/`trainingCloseBtn`/`defenseRetireBtn`/防御パートの退出・リトライボタン/TrainingConsoleの「一覧に戻る」ボタン)に`stopPropagation`を追加して解消した。
 - PWAとして `manifest.json` の `standalone` / `portrait` 設定でホーム画面から全画面起動可能
+
+## 状態管理
+
+- **`GameState`(`src/state/gameState.ts`、2026-07-27新設)**: 上級者フラグ(`AdvancedPlayerFlags`)・攻撃パートの検知ゲージ(`DetectionGaugeState`)・防御シナリオ進行度(`DefenseScenarioProgress`)・バイト連鎖進行度(`BaitChainProgress`)・エンディング分岐フラグ(`EndingFlags`)・ヘルプ既読状態をまとめて持つ。`CommandContext.gameState`経由でストーリーのコマンド実装から参照・更新できる(TRAININGモードはストーリーと完全に独立しているため対象外)。
+  - 現時点では**型と初期値のみ**で、実際にフラグを立てる処理はフェーズ2.5以降で順次実装する。
+  - `SessionState`・`MissionManager`・`BankManager`・`ChatManager`・`NewsManager`は現状`GameState`に含めず、`main.ts`で個別にインスタンス化したままにしてある。これらは「静的な提示テキスト(メール本文等)」と「動的な進捗フラグ」が未分離のため、含めた完全な集約・セーブ対応は今後の課題として残している。
+- **`VirtualFileSystem.toJSON`/`fromJSON`(`src/fs/vfs.ts`)**: プレイヤーの改変(ファイル作成・削除等)を含めVFS全体とカレントディレクトリをまるごと直列化・復元できる。内部で`Map`を配列に変換している。
 
 ## 開発ルール
 

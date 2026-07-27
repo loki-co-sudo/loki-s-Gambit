@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialFileSystem } from "./world";
+import { VirtualFileSystem } from "./vfs";
 
 describe("VirtualFileSystem", () => {
   it("starts in /home/user", () => {
@@ -46,5 +47,20 @@ describe("VirtualFileSystem", () => {
     if (result.ok) {
       expect(result.content).toContain("192.168.1.100");
     }
+  });
+
+  it("round-trips through toJSON/fromJSON, including player edits and cwd", () => {
+    const vfs = createInitialFileSystem();
+    vfs.changeDir("/var/log");
+    vfs.writeFile("notes.txt", "痕跡を消した");
+    const restored = VirtualFileSystem.fromJSON(vfs.toJSON());
+
+    expect(restored.pwd).toBe("/var/log");
+    const note = restored.readFile("notes.txt");
+    expect(note.ok).toBe(true);
+    if (note.ok) expect(note.content).toBe("痕跡を消した");
+    // 元からあった静的コンテンツも一緒に復元されていること。
+    const authLog = restored.readFile("auth.log");
+    expect(authLog.ok).toBe(true);
   });
 });

@@ -13,6 +13,14 @@ export interface VDir {
   children: Map<string, VNode>;
 }
 
+/** VDirの直列化形。children(Map)はJSON.stringifyでは空オブジェクトになってしまうため配列に変換する。 */
+export interface SerializedVDir {
+  type: "dir";
+  name: string;
+  children: SerializedVNode[];
+}
+export type SerializedVNode = VFile | SerializedVDir;
+
 export function dir(name: string, children: VNode[] = []): VDir {
   const map = new Map<string, VNode>();
   for (const child of children) map.set(child.name, child);
@@ -21,6 +29,16 @@ export function dir(name: string, children: VNode[] = []): VDir {
 
 export function file(name: string, content: string, mode?: string): VFile {
   return { type: "file", name, content, mode };
+}
+
+function serializeNode(node: VNode): SerializedVNode {
+  if (node.type === "file") return node;
+  return { type: "dir", name: node.name, children: [...node.children.values()].map(serializeNode) };
+}
+
+function deserializeNode(node: SerializedVNode): VNode {
+  if (node.type === "file") return node;
+  return dir(node.name, node.children.map(deserializeNode));
 }
 
 function normalizeSegments(path: string, cwd: string[]): string[] {
@@ -105,5 +123,16 @@ export class VirtualFileSystem {
     }
     parent.children.set(name, file(name, content));
     return { ok: true };
+  }
+
+  /** プレイヤーの改変(ファイルの作成・削除等)を含めまるごと保存する。cwdも含む(design memo「セーブ・ニューゲーム」参照)。 */
+  toJSON(): { root: SerializedVDir; cwd: string[] } {
+    return { root: serializeNode(this.root) as SerializedVDir, cwd: [...this.cwd] };
+  }
+
+  static fromJSON(data: { root: SerializedVDir; cwd: string[] }): VirtualFileSystem {
+    const vfs = new VirtualFileSystem(deserializeNode(data.root) as VDir);
+    vfs.cwd = [...data.cwd];
+    return vfs;
   }
 }

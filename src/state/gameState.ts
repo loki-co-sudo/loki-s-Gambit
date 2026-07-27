@@ -1,0 +1,100 @@
+/**
+ * true endの「上級者フラグ」。個別行動に対する離散的なフラグとして管理する
+ * (design memo「バイトモード」参照、常時稼働の警戒度メーターは既定方針として不採用)。
+ * 2026-07-27、フェーズ1.5にて型のみ新設。実際に立てる処理はフェーズ2.5以降で実装する。
+ */
+export interface AdvancedPlayerFlags {
+  /** 侵入後に痕跡を消す行動を取ったか(ログ削除・履歴クリア等)。 */
+  coveredTracks: boolean;
+  /** スキャン等を強引に行わず、静かで検知されにくいやり方を選んだか。 */
+  quietApproach: boolean;
+  /** ミッションに必須ではない探索(隠しファイルの発見等)を行ったか。 */
+  exploredOptional: boolean;
+}
+
+/**
+ * 攻撃パートの検知ゲージ(design memo290「速度 vs 検知回避」)。
+ * 2026-07-27時点でコード上は未実装(design memoに要煮詰めとして記録済み)。
+ * フェーズ2.5で仕様確定・実装する。ここでは状態の置き場所だけ先に用意する。
+ */
+export interface DetectionGaugeState {
+  /** 0〜100。0=未検知、100到達でゲームオーバー。スケール自体はAI発明・要確認。 */
+  level: number;
+}
+
+/** 防御パート(ボス1〜3)のクリア状況。design memo「3つのボス戦への割り当て」参照。 */
+export interface DefenseScenarioProgress {
+  bossesCleared: string[];
+}
+
+/** バイト連鎖ミッション(7段階)の進行度。design memo「バイト連鎖ミッションの段階設計」参照。 */
+export interface BaitChainProgress {
+  /** 0 = 未着手。1〜7が各段階の完了を表す。 */
+  currentStage: number;
+  /** 段階の途中で降りた(以後の深入りをやめた)か。 */
+  droppedOut: boolean;
+}
+
+/**
+ * 3エンディングの分岐判定に使うフラグ。design memo「第4幕・クライマックス」参照。
+ * badEndTriggeredは件数ではなくバイト連鎖の進行度(段階7の受注・完了)で判定する既定方針。
+ */
+export interface EndingFlags {
+  trueEndKeyItemObtained: boolean;
+  badEndTriggered: boolean;
+}
+
+export interface GameStateData {
+  version: number;
+  advancedPlayerFlags: AdvancedPlayerFlags;
+  detectionGauge: DetectionGaugeState;
+  defenseScenarioProgress: DefenseScenarioProgress;
+  baitChainProgress: BaitChainProgress;
+  endingFlags: EndingFlags;
+  /** ヘルプ・コマンドマニュアル画面を一度でも開いたか。 */
+  helpSeen: boolean;
+}
+
+const CURRENT_VERSION = 1;
+
+export function createInitialGameStateData(): GameStateData {
+  return {
+    version: CURRENT_VERSION,
+    advancedPlayerFlags: { coveredTracks: false, quietApproach: false, exploredOptional: false },
+    detectionGauge: { level: 0 },
+    defenseScenarioProgress: { bossesCleared: [] },
+    baitChainProgress: { currentStage: 0, droppedOut: false },
+    endingFlags: { trueEndKeyItemObtained: false, badEndTriggered: false },
+    helpSeen: false,
+  };
+}
+
+/**
+ * ゲーム全体の新規状態(上級者フラグ・検知ゲージ・防御シナリオ進行度・バイト連鎖進行度・
+ * エンディング分岐フラグ・ヘルプ既読状態)を一箇所に集約する。
+ *
+ * 既存のSessionState・MissionManager・BankManager・ChatManager・NewsManager・
+ * TrainingManagerは個々の責務を保持したまま`main.ts`側で別途インスタンス化されており、
+ * ここには含めていない。理由: これらは現状「静的な提示テキスト」と「動的な進捗フラグ」が
+ * 未分離のため、含めた完全なセーブ/ロードはフェーズ6(セーブUI本実装)で扱う
+ * (design memo「セーブ・ニューゲーム」の実装ガイドライン参照)。
+ * このクラスの目的は、今後追加する新規状態が既存マネージャー群のように散らばらず、
+ * 最初から一本化された置き場所を持つようにすること(2026-07-27、advisor指摘)。
+ */
+export class GameState {
+  data: GameStateData;
+
+  constructor(data: GameStateData = createInitialGameStateData()) {
+    this.data = data;
+  }
+
+  toJSON(): GameStateData {
+    return this.data;
+  }
+
+  static fromJSON(data: GameStateData): GameState {
+    // 開発中は非互換セーブをクラッシュさせず新規扱いで作り直す(design memo方針)。
+    if (data.version !== CURRENT_VERSION) return new GameState();
+    return new GameState(data);
+  }
+}

@@ -5,6 +5,7 @@ import { MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
+import { GameState } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
@@ -174,6 +175,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     chat: ChatManager,
     bank: BankManager,
     ui: TerminalUiExtras,
+    gameState?: GameState,
   ) {
     super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
@@ -186,6 +188,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       missions: this.missions,
       chat: this.chat,
       bank: this.bank,
+      gameState,
       print: (line = "") => this.print(line),
       printError: (line: string) => this.printError(line),
       clear: () => this.clearScreen(),

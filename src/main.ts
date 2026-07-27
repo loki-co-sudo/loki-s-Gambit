@@ -6,6 +6,7 @@ import { MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
+import { GameState } from "./state/gameState";
 import { sleep } from "./util/sleep";
 import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
@@ -526,6 +527,9 @@ function main(): void {
   const bankManager = new BankManager();
   const newsManager = new NewsManager();
   const trainingManager = new TrainingManager();
+  // 上級者フラグ・検知ゲージ等、今後追加する新規状態の集約先(design memo「セーブ・ニューゲーム」参照)。
+  // 現時点では型と初期値のみで、実際にフラグを立てる処理はフェーズ2.5以降で実装する。
+  const gameState = new GameState();
   const terminal = new Terminal(screen, input, prompt, session, missions, chatManager, bankManager, {
     modeToggleEl: modeToggle,
     windowStackEl: windowStack,
@@ -536,7 +540,7 @@ function main(): void {
     inputRowEl: inputRow,
     mobileExecBtn,
     mobileClearBtn,
-  });
+  }, gameState);
 
   const defenseConsole = new DefenseConsole({
     screenEl: defenseScreen,

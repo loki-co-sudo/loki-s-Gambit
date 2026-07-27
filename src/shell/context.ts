@@ -2,6 +2,7 @@ import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
 import { TrainingDrill } from "../missions/trainingManager";
+import { GameState } from "../state/gameState";
 import { SessionState } from "./session";
 
 export interface RequestLineOptions {
@@ -30,6 +31,9 @@ export interface CommandContext extends TerminalIO {
   bank: BankManager;
   /** TRAININGモードのコンソールから実行された場合のみ設定される。ストーリーのTERMINALではundefined。 */
   training?: TrainingRuntime;
+  /** 上級者フラグ・検知ゲージ等の新規状態(2026-07-27〜)。ストーリーのTERMINAL/防御コンソールでのみ
+   *  設定され、TRAININGモード(ストーリーと完全に独立)ではundefined。 */
+  gameState?: GameState;
 }
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;
