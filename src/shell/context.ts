@@ -15,6 +15,8 @@ export interface TerminalIO {
   printError(line: string): void;
   clear(): void;
   requestLine(promptText: string, opts?: RequestLineOptions): Promise<string>;
+  /** ヘルプ・コマンドマニュアル画面を開く(2026-07-27新設)。TRAININGコンソールでは未提供。 */
+  openHelp?: () => void;
 }
 
 /** TRAININGモードのコンソールでのみ設定される、挑戦中ドリルの情報(`report`コマンド用)。 */

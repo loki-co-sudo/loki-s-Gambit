@@ -95,6 +95,12 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 - Kaliツール(簡易シミュレーション): `ps`, `netstat`, `searchsploit`, `john`, `hashcat`, `sqlmap`, `aircrack-ng`, `tcpdump`, `msfconsole`, `nikto`, `gobuster`
 - ミッション: `submit <answer>`, `missions`
 
+**`help`は別ウィンドウのヘルプ・コマンドマニュアル画面(`src/ui/helpView.ts`、2026-07-27新設)を開く**(design memo「ヘルプ・コマンドマニュアル」参照)。全コマンドの名前・usage・説明を一覧表示し、上部の検索欄で名前・説明の部分一致絞り込みができる。存在しないコマンドを打った場合(`command not found`)は、実機のシェルに寄せたエラー文言自体は変えず、`help`を促す一言だけを添える(TRAININGモード等`help`が使えないコンテキストでは出さない)。
+
+**パーツ選択(COMMAND BUILDER)のコマンド一覧にも検索/フィルタを追加(2026-07-27)**: コマンド数が多く目的のコマンドをスクロールして探す手間があったため、一覧の上に検索欄を常設した。
+
+**タイプライター演出(nmap/hydra等のツール実行結果)は画面タップでスキップできる(2026-07-27)**: `TERMINAL`/`TRAINING`のウィンドウ内をタップすると、進行中の演出があれば残りを一括表示して即座に終える。専用のスキップボタンは設けず、既存の「画面タップで入力欄にフォーカスを戻す」操作に相乗りさせている(`ConsoleBase.skipTypewriters`)。
+
 `john` / `hashcat` / `sqlmap` / `aircrack-ng` / `tcpdump` / `msfconsole` はKali Linuxの雰囲気を再現するための簡易フレーバー実装で、詳細な判定ロジックは今後のアップデートで拡張予定。コマンドは `src/commands/` に `Command` オブジェクトを追加し `src/commands/index.ts` の `ALL_COMMANDS` に登録するだけで追加できる。
 
 `nmap`/`ping`/`dig`/`whois`/`wget`/`hydra`/`ps`/`netstat`/`gobuster` は実際のコマンド出力(バナー・タイムスタンプ・統計情報・権限による表示差など)により近づけている。`gobuster`は対象ホストが`HostDef.webPaths`を持っていれば(TRAININGモードの練習用ホスト等)そのホスト固有の探索結果を返し、未定義のホストは従来通りの簡易フォールバック出力になる。例: `netstat`はroot権限がないとPID/プログラム名列が`-`になる、`ps`は`-e`/`aux`等のオプションなしでは自分のシェル関連プロセスしか見えない、`ping`は応答がない宛先には(実機同様)何も表示せず最後に統計だけ出す、など。ゲームの判定に使う出力(ポート番号・IPアドレス・`sudo -l`の内容等)自体は変更していない。

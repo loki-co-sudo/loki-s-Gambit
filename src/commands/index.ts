@@ -21,6 +21,13 @@ const help: Command = {
   name: "help",
   summary: "使用できるコマンドの一覧を表示する",
   run(_args, ctx) {
+    // ヘルプ・コマンドマニュアル画面(別ウィンドウ)が使える場合はそちらを開く
+    // (design memo「ヘルプ・コマンドマニュアル」参照)。未提供のコンテキスト(TRAINING等)では
+    // 従来通りテキストで一覧を出す。
+    if (ctx.openHelp) {
+      ctx.openHelp();
+      return;
+    }
     const names = [...COMMANDS.keys()].sort();
     ctx.print("使用できるコマンド:");
     for (const name of names) {

@@ -42,6 +42,9 @@ export class CommandBuilder {
   private selectedName: string | null = null;
   private slotChoice: (string | null)[] = [];
   private slotFreeText: string[] = [];
+  /** コマンド一覧の検索クエリ(2026-07-27新設)。実測で「目的のコマンドをスクロールして
+   *  探す手間」が確認されたため、名前・説明文の部分一致でその場で絞り込めるようにする。 */
+  private searchQuery = "";
 
   private previewEl: HTMLElement | null = null;
 
@@ -67,15 +70,12 @@ export class CommandBuilder {
       wrapper.appendChild(this.renderCategoryTabs(categories));
     }
 
+    wrapper.appendChild(this.renderSearchRow());
+
     const cmdList = document.createElement("div");
     cmdList.className = "command-builder__commands";
-    const visibleSpecs = this.specs
-      .filter((s) => categories.length <= 1 || s.category === this.selectedCategory)
-      .sort((a, b) => a.name.localeCompare(b.name));
-    for (const spec of visibleSpecs) {
-      cmdList.appendChild(this.renderCommandItem(spec));
-    }
     wrapper.appendChild(cmdList);
+    this.renderCommandList(cmdList, categories);
 
     const spec = this.specs.find((s) => s.name === this.selectedName);
     if (spec) {
@@ -133,6 +133,45 @@ export class CommandBuilder {
       tabs.appendChild(btn);
     }
     return tabs;
+  }
+
+  private renderSearchRow(): HTMLElement {
+    const row = document.createElement("div");
+    row.className = "command-builder__search-row";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "command-builder__search-input";
+    input.placeholder = "コマンド名で検索...";
+    input.value = this.searchQuery;
+    input.addEventListener("input", () => {
+      this.searchQuery = input.value;
+      const cmdList = this.opts.container.querySelector(".command-builder__commands");
+      if (cmdList instanceof HTMLElement) {
+        const categories = [...new Set(this.specs.map((s) => s.category))];
+        this.renderCommandList(cmdList, categories);
+      }
+    });
+    row.appendChild(input);
+    return row;
+  }
+
+  private renderCommandList(container: HTMLElement, categories: string[]): void {
+    container.replaceChildren();
+    const q = this.searchQuery.trim().toLowerCase();
+    const visibleSpecs = this.specs
+      .filter((s) => categories.length <= 1 || s.category === this.selectedCategory)
+      .filter((s) => !q || s.name.toLowerCase().includes(q) || s.summary.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (visibleSpecs.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "command-builder__empty";
+      empty.textContent = "該当するコマンドが見つかりません。";
+      container.appendChild(empty);
+      return;
+    }
+    for (const spec of visibleSpecs) {
+      container.appendChild(this.renderCommandItem(spec));
+    }
   }
 
   private renderCommandItem(spec: BuilderCommand): HTMLElement {

@@ -1,6 +1,6 @@
 import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, CommandBuilder } from "./commandBuilder";
-import { typewriteInto } from "./typewriter";
+import { typewriteInto, TypewriterHandle } from "./typewriter";
 
 export type InputMode = "typed" | "parts";
 
@@ -57,11 +57,28 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
   protected abstract buildCommandSpecs(): BuilderCommand[];
   protected abstract submitLine(value: string): void;
 
+  /** 進行中のタイプライター演出(複数行が同時に流れることがあるため配列で保持)。 */
+  private activeTypewriters: TypewriterHandle[] = [];
+
   focus(): void {
     // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
     // (スマホでソフトキーボードが不用意に開くのを防ぐ)。
     if (this.el.inputEl.disabled) return;
     this.el.inputEl.focus({ preventScroll: true });
+  }
+
+  /** 進行中のタイプライター演出があれば、残りを一括表示して即座に終える(2026-07-27新設)。
+   *  画面タップ(フォーカス)と同じ操作に相乗りさせ、専用ボタンを増やさない設計にしている。 */
+  skipTypewriters(): void {
+    for (const handle of this.activeTypewriters) handle.skip();
+  }
+
+  private runTypewriter(row: HTMLElement, line: string): void {
+    const handle = typewriteInto(row, line, this.el.screenEl);
+    this.activeTypewriters.push(handle);
+    void handle.promise.then(() => {
+      this.activeTypewriters = this.activeTypewriters.filter((h) => h !== handle);
+    });
   }
 
   protected print(line = ""): void {
@@ -71,7 +88,7 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
     this.el.screenEl.insertBefore(row, this.el.inputRowEl);
     if (this.slowPrint && line.length > 0) {
-      void typewriteInto(row, line, this.el.screenEl);
+      this.runTypewriter(row, line);
     } else {
       row.textContent = line;
     }
@@ -83,7 +100,7 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     row.className = "line line--error";
     this.el.screenEl.insertBefore(row, this.el.inputRowEl);
     if (this.slowPrint && line.length > 0) {
-      void typewriteInto(row, line, this.el.screenEl);
+      this.runTypewriter(row, line);
     } else {
       row.textContent = line;
     }

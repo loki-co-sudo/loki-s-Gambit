@@ -20,6 +20,9 @@ export async function runLine(
   const command = commands.get(name);
   if (!command) {
     ctx.printError(`${name}: command not found`);
+    // 実機のシェルに寄せた文言自体は変えず(design memo「上級者への手応え」参照)、
+    // 次の一手だけを添える。openHelp未提供のコンテキスト(TRAINING等)では出さない。
+    if (ctx.openHelp) ctx.print("  ヒント: help で使えるコマンドの一覧を確認できます。");
     return;
   }
   await command.run(args, ctx);

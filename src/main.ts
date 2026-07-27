@@ -1,4 +1,5 @@
 import { BgmEngine } from "./audio/bgm";
+import { COMMANDS } from "./commands";
 import { createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
@@ -12,6 +13,7 @@ import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
 import { DefenseConsole } from "./ui/defenseConsole";
 import { DesktopView } from "./ui/desktopView";
+import { HelpView } from "./ui/helpView";
 import { MailView } from "./ui/mailView";
 import { MatrixRain } from "./ui/matrixRain";
 import { NewsView } from "./ui/newsView";
@@ -111,6 +113,9 @@ interface AppLayout {
   defenseInput: HTMLTextAreaElement;
   defensePrompt: HTMLElement;
   defenseResult: HTMLElement;
+  helpOverlay: HTMLElement;
+  helpBody: HTMLElement;
+  helpCloseBtn: HTMLButtonElement;
 }
 
 function buildLayout(root: HTMLElement): AppLayout {
@@ -259,6 +264,15 @@ function buildLayout(root: HTMLElement): AppLayout {
           <button type="button" class="mode-toggle__btn" data-mode="parts">パーツ選択</button>
         </div>
       </div>
+      <div id="help-overlay" class="help-overlay hidden">
+        <div class="help-window">
+          <div class="help-titlebar">
+            <span class="help-titlebar__title">📖 ヘルプ・コマンドマニュアル</span>
+            <button type="button" id="help-close-btn" class="terminal-ctrl-btn terminal-ctrl-btn--close" aria-label="close">&#10005;</button>
+          </div>
+          <div id="help-body" class="help-body"></div>
+        </div>
+      </div>
     </div>
   `;
   const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
@@ -325,6 +339,9 @@ function buildLayout(root: HTMLElement): AppLayout {
     defenseInput: root.querySelector("#defense-cmd-input") as HTMLTextAreaElement,
     defensePrompt: root.querySelector("#defense-prompt") as HTMLElement,
     defenseResult: root.querySelector("#defense-result") as HTMLElement,
+    helpOverlay: root.querySelector("#help-overlay") as HTMLElement,
+    helpBody: root.querySelector("#help-body") as HTMLElement,
+    helpCloseBtn: root.querySelector("#help-close-btn") as HTMLButtonElement,
   };
 }
 
@@ -519,6 +536,9 @@ function main(): void {
     defenseInput,
     defensePrompt,
     defenseResult,
+    helpOverlay,
+    helpBody,
+    helpCloseBtn,
   } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
@@ -530,6 +550,7 @@ function main(): void {
   // 上級者フラグ・検知ゲージ等、今後追加する新規状態の集約先(design memo「セーブ・ニューゲーム」参照)。
   // 現時点では型と初期値のみで、実際にフラグを立てる処理はフェーズ2.5以降で実装する。
   const gameState = new GameState();
+  const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
   const terminal = new Terminal(screen, input, prompt, session, missions, chatManager, bankManager, {
     modeToggleEl: modeToggle,
     windowStackEl: windowStack,
@@ -540,7 +561,7 @@ function main(): void {
     inputRowEl: inputRow,
     mobileExecBtn,
     mobileClearBtn,
-  }, gameState);
+  }, gameState, () => helpView.open());
 
   const defenseConsole = new DefenseConsole({
     screenEl: defenseScreen,
@@ -619,6 +640,8 @@ function main(): void {
     if (e.target === terminalOverlay) {
       showView("mail");
     } else {
+      // 画面タップにタイプライター演出のスキップも相乗りさせる(2026-07-27新設)。
+      terminal.skipTypewriters();
       terminal.focus();
     }
   });
@@ -646,6 +669,7 @@ function main(): void {
     if (e.target === trainingOverlay) {
       showView("training");
     } else {
+      trainingConsole.skipTypewriters();
       trainingConsole.focus();
     }
   });

@@ -889,9 +889,36 @@ button {
   box-shadow: 0 0 8px rgba(57, 255, 106, 0.5);
 }
 
+.command-builder__search-row {
+  flex: 0 0 auto;
+}
+
+.command-builder__search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  background: #050805;
+  border: 1px solid var(--fg-dim);
+  border-radius: 4px;
+  color: var(--fg-bright);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.command-builder__search-input:focus {
+  outline: 1px solid var(--fg-bright);
+}
+
+.command-builder__empty {
+  padding: 8px 2px;
+  opacity: 0.7;
+  font-size: 13px;
+}
+
 .command-builder__commands {
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 
 .command-builder__command-item {
@@ -2432,4 +2459,138 @@ button {
 
 .training-clear__back-btn {
   width: 100%;
+}
+
+/* --- ヘルプ・コマンドマニュアル画面(2026-07-27新設) --- */
+/* どのコンソールからも開ける中立的な別ウィンドウ。ターミナルの黒背景+緑文字を踏襲する。 */
+
+.help-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.help-overlay.hidden {
+  display: none;
+}
+
+.help-window {
+  width: min(100%, 640px);
+  height: min(100%, 640px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--fg-dim);
+  border-radius: 10px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(57, 255, 106, 0.08),
+    0 0 30px rgba(57, 255, 106, 0.15);
+  overflow: hidden;
+}
+
+.help-titlebar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(2, 6, 2, 0.85);
+  border-bottom: 1px solid var(--fg-dim);
+}
+
+.help-titlebar__title {
+  color: var(--fg-bright);
+  text-shadow: var(--glow);
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.help-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.help-search-row {
+  flex: 0 0 auto;
+}
+
+.help-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  background: #050805;
+  border: 1px solid var(--fg-dim);
+  border-radius: 6px;
+  color: var(--fg-bright);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.help-search-input:focus {
+  outline: 1px solid var(--fg-bright);
+}
+
+.help-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-entry {
+  padding: 8px 10px;
+  border: 1px solid var(--fg-dim);
+  border-radius: 6px;
+}
+
+.help-entry__name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-entry__name {
+  color: var(--fg-bright);
+  text-shadow: var(--glow);
+  font-weight: bold;
+}
+
+.help-entry__badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid var(--fg-dim);
+  border-radius: 4px;
+  opacity: 0.8;
+}
+
+.help-entry__usage {
+  margin-top: 4px;
+  font-size: 12.5px;
+  opacity: 0.85;
+  white-space: pre-wrap;
+}
+
+.help-entry__summary {
+  margin-top: 2px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.help-empty {
+  opacity: 0.7;
+  padding: 8px 0;
 }

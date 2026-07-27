@@ -176,6 +176,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     bank: BankManager,
     ui: TerminalUiExtras,
     gameState?: GameState,
+    onOpenHelp?: () => void,
   ) {
     super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
@@ -193,6 +194,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       printError: (line: string) => this.printError(line),
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
+      openHelp: onOpenHelp,
     };
 
     this.applyMode("typed", { silent: true });
