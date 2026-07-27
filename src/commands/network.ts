@@ -235,6 +235,23 @@ export const curl: Command = {
       return;
     }
     await sleep(300);
+    // ホスト+パス単位でページ本文を持つホスト(HostDef.httpPages)があれば、そちらを返す。
+    // 未定義の組み合わせは従来通りの簡易フォールバックのまま(2026-07-28新設)。
+    let hostPart = "";
+    let pathPart = "/";
+    try {
+      const parsed = new URL(url.startsWith("http") ? url : `http://${url}`);
+      hostPart = parsed.hostname;
+      pathPart = parsed.pathname || "/";
+    } catch {
+      /* URLとして解釈できない場合はフォールバック表示のみ行う */
+    }
+    const host = findHostByIp(hostPart);
+    const page = host?.httpPages?.[pathPart];
+    if (page) {
+      for (const line of page) ctx.print(line);
+      return;
+    }
     ctx.print(`<html><body><h1>It works! (${url})</h1></body></html>`);
   },
 };

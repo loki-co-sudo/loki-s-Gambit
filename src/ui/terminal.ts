@@ -9,6 +9,7 @@ import { GameState } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
+import { ThoughtWindow } from "./thoughtWindow";
 import { sleep } from "./typewriter";
 
 const BANNER = [
@@ -148,6 +149,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private readonly chat: ChatManager;
   private readonly bank: BankManager;
   private readonly ctx: CommandContext;
+  private readonly thoughts?: ThoughtWindow;
 
   private readonly history: string[] = [];
   private historyIndex = 0;
@@ -181,12 +183,20 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     /** ショックのモノローグ演出が終わった直後に呼ばれる(2026-07-27新設、フェーズ2)。
      *  main.ts側がこれを受けて防御コンソール(ボス1)を起動する想定。 */
     onShockSequenceComplete?: () => void,
+    /** ボス2(なりすまし)の導入モノローグが終わった直後に呼ばれる(2026-07-28新設、フェーズ4)。
+     *  main.ts側がこれを受けて防御コンソール(ボス2)を起動する想定。 */
+    onBoss2SequenceComplete?: () => void,
+    /** 内心モノローグ専用の別窓(2026-07-28新設、ユーザー要望)。渡された場合、ショック演出・
+     *  ボス2導入の独白はTERMINAL本体ではなくこちらに表示される。未指定時は演出自体をスキップせず、
+     *  従来通りTERMINAL本体に出す(フォールバック)。 */
+    thoughts?: ThoughtWindow,
   ) {
     super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
     this.missions = missions;
     this.chat = chat;
     this.bank = bank;
+    this.thoughts = thoughts;
 
     this.ctx = {
       session: this.session,
@@ -202,29 +212,64 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       triggerShock: onShockSequenceComplete
         ? () => void this.playShockSequence(onShockSequenceComplete)
         : undefined,
+      triggerBoss2: onBoss2SequenceComplete
+        ? () => void this.playBoss2Sequence(onBoss2SequenceComplete)
+        : undefined,
     };
 
     this.applyMode("typed", { silent: true });
   }
 
+  /** TERMINAL画面タップでのスキップに、独白窓(ThoughtWindow)の文字送りも相乗りさせる
+   *  (2026-07-28新設)。専用のスキップボタンを増やさない、という既存方針を独白窓にも適用する。 */
+  skipTypewriters(): void {
+    super.skipTypewriters();
+    this.thoughts?.skip();
+  }
+
   /**
-   * 第1幕→第2幕の転換点。ターミナル型モノローグに「頭が痛い」が唐突に割り込み、
-   * ほぼ同時に初回防御ボス戦(ボス1)がトリガーされる(design memo「記憶喪失(ショック)の演出案」)。
-   * 主人公はまだ自分を人間だと思い込んでいる段階なので、「頭痛」という身体感覚の申告は
-   * 表向きの体験として自然に見える(裏では学習フェーズの強制終了、という二重底になっている)。
+   * 第1幕→第2幕の転換点。独白に「頭が痛い」が唐突に割り込み、ほぼ同時に初回防御ボス戦
+   * (ボス1)がトリガーされる(design memo「記憶喪失(ショック)の演出案」)。主人公はまだ
+   * 自分を人間だと思い込んでいる段階なので、「頭痛」という身体感覚の申告は表向きの体験として
+   * 自然に見える(裏では学習フェーズの強制終了、という二重底になっている)。
+   * **独白は`ThoughtWindow`(内心の別窓)へ流す**(2026-07-28、ユーザー要望によりTERMINAL本体から分離)。
+   * `thoughts`未指定時(呼び出し元が別窓を渡さなかった場合)はTERMINAL本体へフォールバックする。
    */
   private async playShockSequence(onComplete: () => void): Promise<void> {
-    this.print("");
+    this.thoughts?.clear();
+    const line = (text: string, error = false) =>
+      this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
     await sleep(900);
-    this.print("……調査完了、か。");
+    await line("……調査完了、か。");
     await sleep(1100);
-    this.print("さて、次はどう報告したものか——");
+    await line("さて、次はどう報告したものか——");
     await sleep(1400);
-    this.print("");
-    this.printError("……っ！！頭が痛い！！");
+    await line("……っ！！頭が痛い！！", true);
     await sleep(700);
-    this.printError("な、なんだ……視界が、揺れる……");
+    await line("な、なんだ……視界が、揺れる……", true);
     await sleep(1300);
+    this.thoughts?.hide();
+    onComplete();
+  }
+
+  /**
+   * ボス2(なりすまし)の導入。裏バイト②(outpost-relayの外形調査)の直後に発生する。
+   * design memo「二面性の示唆タイミング・強度」Tier1(「自他の区別がつかない」がボス2ギミックの
+   * 構造的相似形として機能する)を踏まえ、モノローグ自体にも「自分の作業ログなのか、
+   * 誰かに見られているのか判然としない」という違和感を薄く滲ませてある。
+   */
+  private async playBoss2Sequence(onComplete: () => void): Promise<void> {
+    this.thoughts?.clear();
+    const line = (text: string, error = false) =>
+      this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
+    await sleep(900);
+    await line("……レポートはこんなところか。");
+    await sleep(1200);
+    await line("あれ……この端末、さっき自分が打った覚えのないログが残ってる……？");
+    await sleep(1500);
+    await line("……気のせいじゃない。何かが、こっちの中に入り込んでいる。", true);
+    await sleep(1300);
+    this.thoughts?.hide();
     onComplete();
   }
 

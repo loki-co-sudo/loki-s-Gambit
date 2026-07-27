@@ -94,6 +94,70 @@ export function createShockBossScenario(): DefenseScenario {
   return { ...createBoss1Scenario(), title: "何者かによる侵入 — 初撃" };
 }
 
+/**
+ * ボス2「なりすまし」(2026-07-28新設、design memo「3つのボス戦への割り当て」参照)。
+ * ボス1は悪性エントリが名前・ポートで明らかに分かる作り(4444=Metasploit既定ポート、
+ * /tmp/.x/agent 等)だったのに対し、ボス2はロキの「シェイプシフター性」を体現するため、
+ * **悪性側が正規のものになりすまし、無害側がいかにも怪しく見える**逆転した構成にしてある。
+ * エンジン自体(kill/block/removeで無害を処理するとペナルティ)は共通で、シナリオの中身だけで
+ * 「本物の悪性PIDを見分けないと囮を殺して正規プロセスを巻き添えにし自滅する」を表現する。
+ *
+ * - **sshdの二重化(なりすましの核)**: PID 118が本物のsshd、PID 3390が「systemd-resolveu」
+ *   という偽装プロセス。実在するsystemdの名前解決デーモン`systemd-resolved`から末尾の
+ *   `d`を`u`に変えただけのタイポスクワット(実際のマルウェアでも使われる古典的な手口)。
+ *   `ps`の一覧だけをざっと見た初心者は素通りしやすいが、綴りまで読む慣れたプレイヤーは
+ *   気づける、という難易度カーブ。
+ * - **囮(無害だが怪しく見える)**: `[kworker/1:3]`はLinuxカーネルのワーカースレッドの
+ *   実在の命名規則で、ブラケット付きの見慣れない名前だが完全に正常(初心者が誤って
+ *   killしがちな典型例)。
+ * - **C2接続はポート443(HTTPSに偽装)**: ボス1の4444(いかにも怪しいポート)と対比させ、
+ *   「見慣れたポート番号だから安全とは限らない」という教訓を持たせてある。接続元IP
+ *   `45.77.12.30`は、shadow-netの依頼「情報屋のサーバー」(dropzone)で発見した`l0ki_ghost`の
+ *   ログイン元IPと同一(`src/fs/dropzone.ts`参照)。 気づいたプレイヤーへの「これはロキだ」
+ *   という無言の裏付け(上級者への「ニヤり」ポイント)。
+ * - **持ち出し用の永続化**: `systemd-resolveu`をcronで再起動する行が、プロセスと
+ *   持続化エントリを繋ぐ手がかりになる(crontab -lの中身とpsの中身を突き合わせて初めて
+ *   「systemd-resolveuという名前自体が怪しい」と気づける設計)。
+ */
+export function createBoss2Scenario(): DefenseScenario {
+  return {
+    title: "インシデント対応訓練: なりすまし",
+    stageDurationMs: 100_000,
+    processes: [
+      { pid: 118, name: "sshd", malicious: false, killed: false, discovered: false },
+      { pid: 2044, name: "cron", malicious: false, killed: false, discovered: false },
+      { pid: 2871, name: "[kworker/1:3]", malicious: false, killed: false, discovered: false },
+      { pid: 3390, name: "systemd-resolveu", malicious: true, killed: false, discovered: false },
+    ],
+    connections: [
+      { id: "conn-1", remoteIp: "172.16.0.9", port: 587, malicious: false, blocked: false, discovered: false },
+      { id: "conn-2", remoteIp: "104.18.32.12", port: 8443, malicious: false, blocked: false, discovered: false },
+      { id: "conn-3", remoteIp: "45.77.12.30", port: 443, malicious: true, blocked: false, discovered: false },
+    ],
+    persistence: [
+      {
+        id: "pers-1",
+        description: "0 3 * * * /usr/sbin/logrotate",
+        malicious: false,
+        removed: false,
+        discovered: false,
+      },
+      {
+        id: "pers-2",
+        description: "*/10 * * * * /usr/lib/systemd/systemd-resolveu --daemon",
+        malicious: true,
+        removed: false,
+        discovered: false,
+      },
+    ],
+  };
+}
+
+/** ボス2のストーリー版。中身は`createBoss2Scenario`(訓練)と同一、タイトルのみ差し替える。 */
+export function createBoss2StoryScenario(): DefenseScenario {
+  return { ...createBoss2Scenario(), title: "反撃 — なりすましの罠" };
+}
+
 export type DefenseOutcome = "ongoing" | "won" | "lost";
 
 export interface DefenseEngineSnapshot {

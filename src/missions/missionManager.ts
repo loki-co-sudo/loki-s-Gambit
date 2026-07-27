@@ -32,6 +32,9 @@ export interface MissionSubmitConfig {
   /** 正解と同時に、ショック演出→初回防御ボス戦(ボス1)を発生させる(2026-07-27新設、フェーズ2)。
    *  design memo「記憶喪失(ショック)の演出案」参照。第1幕→第2幕の転換点に使う一度きりのフラグ。 */
   triggersShock?: boolean;
+  /** 正解と同時に、ボス2(なりすまし)のストーリー版を起動する(2026-07-28新設、フェーズ4)。
+   *  design memo「3つのボス戦への割り当て」参照。triggersShockと同じ配線パターン。 */
+  triggersBoss2?: boolean;
   /** 正解時にGameStateへ副作用を適用する汎用フック(2026-07-28新設)。triggersShockのような
    *  個別の単発フラグでは表現しきれない副作用(バイト連鎖の進行度更新など)をミッションごとに
    *  任意で指定できる。CommandContext全体ではなくGameStateだけを渡すのは、missionManager.tsが
@@ -176,7 +179,12 @@ export class MissionManager {
         incorrectMessage: (flag) => `不正解: ${flag} は侵入経路のIPと一致しない。auth.log を再確認せよ。`,
         reward: 300,
         rewardLabel: "ミッション1報酬(不正アクセスの調査)",
-        successChat: { channelId: "security-team", text: "IP特定、確認した。お疲れ様、助かった。" },
+        // Tier0の示唆(design memo「二面性の示唆タイミング・強度」参照、2026-07-28追加): 100%言い逃れ
+        // 可能な雑談レベルの一言。ミステリー要素はゼロで、後で読み返すと意味深、という仕込み。
+        successChat: {
+          channelId: "security-team",
+          text: "IP特定、確認した。お疲れ様、助かった。……それにしても、駆け出しにしては手際が良すぎる気もするな。前にも似たようなことを?",
+        },
         incorrectChat: (flag) => ({
           channelId: "security-team",
           text: `おい、さっき送ってきたIP(${flag})は違うぞ。もう一度 auth.log を確認してくれ。慌てて外れを報告されると、こっちの調査も混乱する。`,
@@ -549,11 +557,49 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? それはよく見るパスですね。もう少し目立って場違いなものを探してもらえますか。`,
         }),
+        // 裏バイト②の直後、外形調査でこちらの動きに気づいた相手が反撃してくる形で
+        // ボス2(なりすまし)のストーリー版へつなぐ(design memo「3つのボス戦への割り当て」参照)。
+        triggersBoss2: true,
         onCorrect: (gameState) => {
           if (!gameState) return;
           gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 2);
         },
       },
+    },
+    {
+      id: "defense-drill-2",
+      title: "訓練: なりすましへの対応",
+      kind: "defense",
+      briefing: [
+        "ps / ss / crontab -l で調査し、囮に惑わされず本物の悪性エントリを見極めよ。",
+        "kill / block / remove で対応せよ。名前だけで判断せず、綴りやポートまで見比べること。",
+      ],
+      mail: {
+        fromName: "社内セキュリティチーム",
+        from: "root@corpsec.co.uk",
+        subject: "追加の訓練: なりすまし対策",
+        preview: "巧妙になりすます侵入者への対応訓練を追加した。",
+        timestamp: "07/16 14:00",
+        displayOrder: 10,
+        body: [
+          "お疲れ様です。",
+          "",
+          "最近の侵入者は、正規のプロセス名に酷似した偽装(なりすまし)を使うケースが",
+          "増えています。名前だけで「いかにも怪しい」ものを処理すればいいわけでは",
+          "ありません。",
+          "",
+          "今回の訓練環境では、一見無害に見えるものの中に本物の脅威が、逆に",
+          "見慣れないものの中に無害なものが混ざっています。焦らず、綴り・ポート・",
+          "永続化設定との整合性まで見比べてから対応してください。",
+          "",
+          "- 社内セキュリティチーム",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 4.3,
+      requiresMissionId: "repeat-offender",
     },
   ];
 

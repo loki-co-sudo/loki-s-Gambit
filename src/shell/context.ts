@@ -39,6 +39,9 @@ export interface CommandContext extends TerminalIO {
   /** ミッションのsubmit成功でtriggersShockが立った際に呼ばれる(2026-07-27新設、フェーズ2)。
    *  ストーリーのTERMINALでのみ設定される。 */
   triggerShock?: () => void;
+  /** ミッションのsubmit成功でtriggersBoss2が立った際に呼ばれる(2026-07-28新設、フェーズ4)。
+   *  triggerShockと同じ配線パターンで、ボス2(なりすまし)のストーリー版を起動する。 */
+  triggerBoss2?: () => void;
 }
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;

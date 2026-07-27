@@ -1,6 +1,6 @@
 import { BgmEngine } from "./audio/bgm";
 import { COMMANDS } from "./commands";
-import { createShockBossScenario } from "./defense/engine";
+import { createBoss2Scenario, createBoss2StoryScenario, createShockBossScenario, DefenseScenario } from "./defense/engine";
 import { createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
@@ -20,6 +20,7 @@ import { MatrixRain } from "./ui/matrixRain";
 import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
+import { ThoughtWindow } from "./ui/thoughtWindow";
 import { TrainingConsole } from "./ui/trainingConsole";
 import { TrainingView } from "./ui/trainingView";
 import "./style.css";
@@ -117,6 +118,8 @@ interface AppLayout {
   helpOverlay: HTMLElement;
   helpBody: HTMLElement;
   helpCloseBtn: HTMLButtonElement;
+  thoughtOverlay: HTMLElement;
+  thoughtScreen: HTMLElement;
 }
 
 function buildLayout(root: HTMLElement): AppLayout {
@@ -274,6 +277,15 @@ function buildLayout(root: HTMLElement): AppLayout {
           <div id="help-body" class="help-body"></div>
         </div>
       </div>
+      <div id="thought-overlay" class="thought-overlay hidden">
+        <div class="thought-window">
+          <div class="thought-titlebar">
+            <span class="thought-titlebar__icon">&#128173;</span>
+            <span class="thought-titlebar__title">内心</span>
+          </div>
+          <div id="thought-screen" class="thought-screen"></div>
+        </div>
+      </div>
     </div>
   `;
   const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
@@ -343,6 +355,8 @@ function buildLayout(root: HTMLElement): AppLayout {
     helpOverlay: root.querySelector("#help-overlay") as HTMLElement,
     helpBody: root.querySelector("#help-body") as HTMLElement,
     helpCloseBtn: root.querySelector("#help-close-btn") as HTMLButtonElement,
+    thoughtOverlay: root.querySelector("#thought-overlay") as HTMLElement,
+    thoughtScreen: root.querySelector("#thought-screen") as HTMLElement,
   };
 }
 
@@ -540,6 +554,8 @@ function main(): void {
     helpOverlay,
     helpBody,
     helpCloseBtn,
+    thoughtOverlay,
+    thoughtScreen,
   } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
@@ -551,6 +567,7 @@ function main(): void {
   // 上級者フラグ・検知ゲージ等の新規状態の集約先(design memo「セーブ・ニューゲーム」参照)。
   const gameState = new GameState();
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
+  const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
   // 検知ゲージの自然減衰(design memo「検知ゲージの仕様確定」参照)。「急ぐと危ないが、
   // 少し待てば回復する」というトレードオフを表す。scansByTarget(対象ごとの累積回数)は
   // 減衰しない(一度目をつけられた相手は、以後も警戒されやすいまま)。
@@ -599,7 +616,18 @@ function main(): void {
     terminal.lockPartsMode();
     defenseConsole.lockPartsMode();
     trainingConsole.lockPartsMode();
-  });
+  }, () => {
+    // ボス2(なりすまし)導入モノローグの直後: ストーリー版を起動する(2026-07-28新設、フェーズ4)。
+    // 裏バイト②(gig-recon-sweep)の正解がトリガー。ボス1と異なり入力方式は既にロック済みのため、
+    // lockPartsModeの再呼び出しは不要。
+    showView("defense");
+    defenseConsole.start((won) => {
+      if (won) {
+        gameState.data.defenseScenarioProgress.bossesCleared.push("boss2");
+        showView("mail");
+      }
+    }, createBoss2StoryScenario);
+  }, thoughts);
 
   const trainingConsole = new TrainingConsole({
     screenEl: trainingScreen,
@@ -715,10 +743,14 @@ function main(): void {
 
     if (mission.kind === "defense") {
       showView("defense");
+      // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化)。
+      // 未定義のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、DefenseConsole.start既定値)のまま。
+      const scenarioFactory: (() => DefenseScenario) | undefined =
+        mission.id === "defense-drill-2" ? createBoss2Scenario : undefined;
       defenseConsole.start((won) => {
         if (won) missions.markCompleted(mission.id);
         showView("mail");
-      });
+      }, scenarioFactory);
       return;
     }
 

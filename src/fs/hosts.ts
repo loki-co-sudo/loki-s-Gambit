@@ -19,6 +19,9 @@ export interface HostDef {
   buildFs: () => VirtualFileSystem;
   /** gobusterが発見するWebパス一覧。未指定のホストはgobuster側の簡易フォールバック出力を使う。 */
   webPaths?: { path: string; status: number }[];
+  /** curlで特定パスにアクセスした際に返す本文(行配列)。未定義のパスは汎用フォールバック
+   *  ("It works!")のまま(2026-07-28新設)。 */
+  httpPages?: Record<string, string[]>;
 }
 
 const HOSTS: HostDef[] = [
@@ -73,6 +76,22 @@ const HOSTS: HostDef[] = [
       { path: "/vpn-portal", status: 200 },
       { path: "/backup", status: 403 },
     ],
+    // design memo「二面性の示唆タイミング・強度」Tier1向け(2026-07-28新設): ログ解析で
+    // 見つかる時系列矛盾の中に「自分の"声"(手口)にやけに似た過去ログが1件混ざっている」
+    // という示唆を、gobusterで見つけた/vpn-portalをcurlした先に仕込んである。ミッション達成には
+    // 不要な、気づいた人だけのボーナス(素通りしても裏バイト②の`submit`は成立する)。
+    httpPages: {
+      "/vpn-portal": [
+        "<!DOCTYPE html>",
+        "<html><body>",
+        "<h1>Outpost Relay - Internal VPN Portal</h1>",
+        "<p>Authorized personnel only.</p>",
+        "<!-- maintenance note: recon audit re-run 2026-06, same methodology as before",
+        "     (nmap -> gobuster -> single anomaly flagged), filed as recon-only,",
+        "     no findings retained. -->",
+        "</body></html>",
+      ],
+    },
   },
 ];
 

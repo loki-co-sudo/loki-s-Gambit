@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DefenseEngine, KILL_CHAIN_STAGES, createBoss1Scenario } from "./engine";
+import { DefenseEngine, KILL_CHAIN_STAGES, createBoss1Scenario, createBoss2Scenario } from "./engine";
 
 describe("DefenseEngine", () => {
   beforeEach(() => {
@@ -73,5 +73,32 @@ describe("DefenseEngine", () => {
     expect(engine.currentOutcome).toBe("ongoing");
     expect(engine.processes.every((p) => !p.discovered && !p.killed)).toBe(true);
     engine.stop();
+  });
+
+  describe("boss2 (なりすまし)", () => {
+    it("wins by handling the impersonating process/connection/persistence, not the decoys", () => {
+      const onWin = vi.fn();
+      const engine = new DefenseEngine(createBoss2Scenario, { onWin });
+      engine.investigateProcesses();
+      engine.investigateConnections();
+      engine.investigatePersistence();
+
+      // 悪性側はいずれも正規のものになりすましている(design memo「3つのボス戦への割り当て」参照)。
+      expect(engine.killProcess(3390)).toMatchObject({ ok: true, malicious: true }); // systemd-resolveu(偽装)
+      expect(engine.blockConnection("conn-3")).toMatchObject({ ok: true, malicious: true }); // 45.77.12.30:443
+      expect(engine.removePersistence("pers-2")).toMatchObject({ ok: true, malicious: true });
+
+      expect(onWin).toHaveBeenCalledTimes(1);
+      expect(engine.currentOutcome).toBe("won");
+    });
+
+    it("penalizes killing the decoy kernel worker thread, not the impersonator", () => {
+      const engine = new DefenseEngine(createBoss2Scenario);
+      engine.investigateProcesses();
+      expect(engine.snapshot().stageIndex).toBe(0);
+      const result = engine.killProcess(2871); // [kworker/1:3], 見た目は怪しいが無害
+      expect(result).toMatchObject({ ok: true, malicious: false });
+      expect(engine.snapshot().stageIndex).toBe(1);
+    });
   });
 });
