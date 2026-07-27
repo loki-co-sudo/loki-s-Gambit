@@ -57,8 +57,16 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
   protected abstract buildCommandSpecs(): BuilderCommand[];
   protected abstract submitLine(value: string): void;
 
-  /** 進行中のタイプライター演出(複数行が同時に流れることがあるため配列で保持)。 */
+  /** 現在アニメーション中のタイプライター演出(スキップ対象は常にこれだけ)。 */
   private activeTypewriters: TypewriterHandle[] = [];
+  /** タイプライター行を上から順に1本ずつ流すための直列キュー(2026-07-28新設)。
+   *  print()は同期的に呼ばれる(呼び出し元はawaitしない)ため、行ごとに独立して
+   *  typewriteIntoを起動すると、前の行の文字送りが終わる前に次の行が始まり、
+   *  複数行が同時に流れて見える不具合があった。 */
+  private typewriterChain: Promise<void> = Promise.resolve();
+  /** skipTypewriters()以降、このコマンドの出力分はキューに積まれた分も含めて即座に全文表示する。
+   *  resetTypewriterQueue()(新しいコマンドの実行開始時)でfalseに戻る。 */
+  private skipQueuedTypewriters = false;
 
   focus(): void {
     // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
@@ -67,17 +75,43 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     this.el.inputEl.focus({ preventScroll: true });
   }
 
-  /** 進行中のタイプライター演出があれば、残りを一括表示して即座に終える(2026-07-27新設)。
-   *  画面タップ(フォーカス)と同じ操作に相乗りさせ、専用ボタンを増やさない設計にしている。 */
+  /** プロンプトラベルを更新する(2026-07-28新設、4箇所の直接代入を集約)。 */
+  protected setPrompt(text: string): void {
+    this.el.promptEl.textContent = text;
+  }
+
+  /** 進行中および これから始まるタイプライター演出を、残りを一括表示して即座に終える
+   *  (2026-07-27新設)。画面タップ(フォーカス)と同じ操作に相乗りさせ、専用ボタンを増やさない設計。 */
   skipTypewriters(): void {
+    this.skipQueuedTypewriters = true;
     for (const handle of this.activeTypewriters) handle.skip();
   }
 
+  /** 新しいコマンドの出力を始める前に呼ぶ(Terminal/TrainingConsoleのdispatch冒頭)。
+   *  直列キューとスキップ状態を、コマンドの区切りごとにリセットする。
+   *  前のコマンドの出力がまだアニメーション中(例: 直前のprint()が呼ばれた直後にdispatchが
+   *  終わり、入力欄が再度有効になった瞬間にユーザーが即座に次のコマンドを打った場合)に
+   *  そのままキューだけ空にすると、古い行のタイプライターと新しいコマンドの1行目が同時に
+   *  流れてしまう。先に古い分を完了させてから(skipと同じ経路)キューを空にする(2026-07-28修正)。 */
+  protected resetTypewriterQueue(): void {
+    for (const handle of this.activeTypewriters) handle.skip();
+    this.typewriterChain = Promise.resolve();
+    this.skipQueuedTypewriters = false;
+  }
+
   private runTypewriter(row: HTMLElement, line: string): void {
-    const handle = typewriteInto(row, line, this.el.screenEl);
-    this.activeTypewriters.push(handle);
-    void handle.promise.then(() => {
-      this.activeTypewriters = this.activeTypewriters.filter((h) => h !== handle);
+    // 前の行の文字送りが終わるまでこの行の文字送りを始めない(直列化)。
+    this.typewriterChain = this.typewriterChain.then(() => {
+      if (this.skipQueuedTypewriters) {
+        row.textContent = line;
+        this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+        return;
+      }
+      const handle = typewriteInto(row, line, this.el.screenEl);
+      this.activeTypewriters.push(handle);
+      return handle.promise.then(() => {
+        this.activeTypewriters = this.activeTypewriters.filter((h) => h !== handle);
+      });
     });
   }
 
@@ -160,6 +194,13 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     if (e.key === "Enter") {
       e.preventDefault();
       this.submitCurrentInput();
+      return;
+    }
+    // Tabはブラウザのネイティブなフォーカス移動キーでもあるため、補完機能を持たない
+    // コンソール(TrainingConsole/DefenseConsole)でも、ここで確実にpreventDefaultして
+    // 下のショートカットボタン列へフォーカスが飛ばないようにする(Terminalは補完付きで上書き)。
+    if (e.key === "Tab") {
+      e.preventDefault();
     }
   }
 

@@ -107,7 +107,7 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
 
   private updatePromptLabel(): void {
     if (!this.ctx) return;
-    this.el.promptEl.textContent = this.ctx.session.prompt;
+    this.setPrompt(this.ctx.session.prompt);
   }
 
   protected buildCommandSpecs(): BuilderCommand[] {
@@ -144,6 +144,7 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     this.el.inputEl.disabled = true;
     const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
     this.slowPrint = TRAINING_COMMANDS.get(commandName ?? "")?.category === "tool";
+    this.resetTypewriterQueue();
     try {
       await runLine(value, this.ctx, TRAINING_COMMANDS);
     } finally {

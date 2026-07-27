@@ -25,7 +25,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
 
   constructor(el: DefenseConsoleElements) {
     super(el);
-    this.el.promptEl.textContent = PROMPT;
+    this.setPrompt(PROMPT);
   }
 
   /** scenarioFactory省略時は訓練用のcreateBoss1Scenarioのまま。ストーリー上のボス戦

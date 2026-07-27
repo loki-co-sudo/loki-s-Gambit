@@ -263,6 +263,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
 
   simulateTab(): void {
     this.completeTab();
+    // ボタンクリックはブラウザのネイティブな挙動でボタン自身にフォーカスを奪うため、
+    // 補完後に明示的に入力欄へフォーカスを戻す(2026-07-28修正、shortcutBarのTABボタン経由)。
+    this.focus();
   }
 
   interrupt(): void {
@@ -276,6 +279,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       this.pendingResolve = null;
       resolve("");
     }
+    // simulateTab()と同様、ボタン(Ctrl+C)クリックでボタン自身に奪われたフォーカスを戻す。
+    this.focus();
   }
 
   /**
@@ -284,7 +289,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
    * 不用意にせり上がるのを防ぐ(タップすれば`terminalOverlay`のクリックハンドラ経由で通常通りフォーカスできる)。
    */
   private readLine(label: string, masked: boolean, focusOnOpen = true): Promise<string> {
-    this.el.promptEl.textContent = label;
+    this.setPrompt(label);
     this.maskedInput = masked;
     this.maskedValue = "";
     setInputValue(this.el.inputEl, "");
@@ -340,6 +345,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.dispatchHadError = false;
     const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
     this.slowPrint = COMMANDS.get(commandName ?? "")?.category === "tool";
+    this.resetTypewriterQueue();
     try {
       await runLine(value, this.ctx);
     } finally {
@@ -393,7 +399,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   private updatePromptLabel(): void {
-    this.el.promptEl.textContent = this.session.prompt;
+    this.setPrompt(this.session.prompt);
   }
 
   protected onKeyDown(e: KeyboardEvent): void {
@@ -423,6 +429,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
         return;
       }
       // Tab/矢印キー等はパスワード入力中は特に意味を持たせない(タブ補完・履歴移動を無効化)。
+      // ただしpreventDefaultは必須: 呼ばなければTabがブラウザのネイティブなフォーカス移動として
+      // 働き、下のショートカットボタン列にフォーカスが飛んでしまう(2026-07-28修正)。
+      e.preventDefault();
       return;
     }
     if (e.key === "Tab") {
