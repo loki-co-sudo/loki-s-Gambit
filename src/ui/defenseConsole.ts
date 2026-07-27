@@ -142,7 +142,10 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       retryBtn.type = "button";
       retryBtn.className = "cb-btn cb-btn--execute";
       retryBtn.textContent = "リトライ";
-      retryBtn.addEventListener("click", () => {
+      // stopPropagationしないと、クリックが親のdefenseOverlayへバブリングし、
+      // 退出/リトライ操作の直後に(表示上は消えている)入力欄へfocus()が呼ばれてしまう。
+      retryBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
         const onFinish = this.onFinish;
         if (onFinish) this.start(onFinish);
       });
@@ -152,7 +155,8 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     exitBtn.type = "button";
     exitBtn.className = "cb-btn cb-btn--clear";
     exitBtn.textContent = "退出する";
-    exitBtn.addEventListener("click", () => {
+    exitBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const onFinish = this.onFinish;
       this.stop();
       onFinish?.(won);

@@ -619,10 +619,21 @@ function main(): void {
     }
   });
   // タイトルバーの閉じるボタン(×)でもMAILへ戻れるようにする(Linux風ウィンドウ操作)。
-  terminalCloseBtn.addEventListener("click", () => showView("mail"));
-  defenseOverlay.addEventListener("click", () => defenseConsole.focus());
+  // stopPropagationしないと、クリックが親のterminalOverlayへバブリングし、MAILへ遷移して
+  // 表示上は消えたはずのターミナル入力欄へfocus()が呼ばれてしまう(モバイルでキーボードが
+  // 意図せず開き直る不具合の原因になっていた)。
+  terminalCloseBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    showView("mail");
+  });
+  // 対応中の誤操作防止のため、防御パートはウィンドウの外側タップでは離脱しない(リタイアボタンのみ)。
+  // ウィンドウ内側のタップはterminalOverlay同様、操作に戻るためのフォーカスとして扱う。
+  defenseOverlay.addEventListener("click", (e) => {
+    if (e.target !== defenseOverlay) defenseConsole.focus();
+  });
   // 対応の途中でもリタイアしてMAILへ戻れるようにする。ミッションは未完了のまま、後で再挑戦できる。
-  defenseRetireBtn.addEventListener("click", () => {
+  defenseRetireBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
     defenseConsole.retire();
     showView("mail");
   });
@@ -634,7 +645,10 @@ function main(): void {
       trainingConsole.focus();
     }
   });
-  trainingCloseBtn.addEventListener("click", () => showView("training"));
+  trainingCloseBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    showView("training");
+  });
 
   const chat = new ChatView(chatView, chatManager);
   const bank = new BankView(bankView, bankManager);

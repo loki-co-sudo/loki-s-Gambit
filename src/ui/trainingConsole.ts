@@ -220,7 +220,12 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     backBtn.type = "button";
     backBtn.className = "training-link training-clear__back-btn";
     backBtn.textContent = "一覧に戻る";
-    backBtn.addEventListener("click", () => this.onFinish?.());
+    // stopPropagationしないと、クリックが親のtrainingOverlayへバブリングし、
+    // 一覧に戻った直後に(表示上は消えている)入力欄へfocus()が呼ばれてしまう。
+    backBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.onFinish?.();
+    });
     actions.appendChild(backBtn);
     panel.appendChild(actions);
     return panel;
