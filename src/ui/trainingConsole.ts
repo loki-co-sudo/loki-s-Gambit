@@ -11,6 +11,7 @@ import { createTrainingRangeFileSystem } from "../fs/trainingRange";
 import { Command, CommandContext } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
+import { setInputValue } from "./autoGrow";
 import { BuilderCommand } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements } from "./consoleBase";
 
@@ -69,17 +70,39 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     };
     this.updatePromptLabel();
 
+    // 概念解説(explanation)は詳細画面ですでに読んでいるため、ここでは再掲しない
+    // (同じ長文を2回読ませるのは初心者の離脱要因になる。詳細はdesign memo参照)。
+    // コンソール側は「今すぐ何をするか」の行動情報だけに絞る。
     this.print(`ドリル: ${drill.toolLabel} ${drill.tierLabel} — ${drill.title}`);
-    if (drill.explanation) {
-      for (const line of drill.explanation) this.print(line);
-      this.print("");
-    }
+    this.print("");
     for (const line of drill.objective) this.print(line);
     this.print("");
-    this.print(`ヒント: 次のコマンドから始めてみよう → ${drill.syntax}`);
+    this.printHint(drill.syntax);
     this.print("");
     this.applyMode("typed", { silent: true });
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
+  }
+
+  /** ヒント行を「入力欄にセット」ボタン付きで表示する。「コマンドの打ち方が分からない」という
+   *  初心者の詰まりに対応する最小コストの手当て(ステップ実行式の全面改修は見送った、design memo参照)。
+   *  ボタンは値をセットするだけで実行はしない(押すのはあくまでプレイヤー自身)。 */
+  private printHint(syntax: string): void {
+    const row = document.createElement("div");
+    row.className = "line training-hint-row";
+    const text = document.createElement("span");
+    text.textContent = `ヒント: このコマンドで始めよう → ${syntax}`;
+    const fillBtn = document.createElement("button");
+    fillBtn.type = "button";
+    fillBtn.className = "training-hint-row__fill-btn";
+    fillBtn.textContent = "入力欄にセット";
+    fillBtn.addEventListener("click", () => {
+      if (this.mode !== "typed") this.applyMode("typed");
+      setInputValue(this.el.inputEl, syntax);
+      this.focus();
+    });
+    row.append(text, fillBtn);
+    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }
 
   private updatePromptLabel(): void {

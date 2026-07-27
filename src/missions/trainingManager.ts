@@ -16,6 +16,9 @@ export interface TrainingDrill {
   icon: string;
   /** 概念解説(tier1のみ、完全初心者向けにくどいくらい丁寧に)。tier2以降は省略。 */
   explanation?: string[];
+  /** 「どれが正解か」を判断するための一般化された視点(tier1のみ)。個別の答え(ポート番号等)には
+   *  触れず原則だけを示す(このtierの答えを名指しせず、他tierの答えのネタバレも避けるため)。 */
+  decisionCriteria?: { safeLabel: string; safeDesc: string; riskyLabel: string; riskyDesc: string };
   /** 実際に打つべきコマンド。詳細画面ではコードブロックとして強調表示する。 */
   syntax: string;
   /** 課題の具体的な指示(複数行)。 */
@@ -67,6 +70,12 @@ export class TrainingManager {
         "結果のうち、本来インターネットに公開されているべきでないサービスが",
         "1つ紛れ込んでいる。そのポート番号を report <ポート番号> で報告せよ。",
       ],
+      decisionCriteria: {
+        safeLabel: "外部の利用者向けに作られたサービス",
+        safeDesc: "Webサーバー(80番)やSSH(22番)のように、外部から接続されることを前提に安全対策が施されている。",
+        riskyLabel: "社内専用のはずのサービス",
+        riskyDesc: "本来は社内のアプリケーションからだけ使われる想定のサービス。外部に開いていると、認証が甘く突破されやすい。",
+      },
       answer: "3306",
       successMessage:
         "正解！ 3306番ポートでMySQLが外部公開されていた。本来は内部ネットワークからのみアクセスできるべき設定ミスだ。",

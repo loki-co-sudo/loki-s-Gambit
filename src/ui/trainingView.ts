@@ -167,9 +167,20 @@ export class TrainingView {
     hero.append(heroIcon, heroText);
     detail.appendChild(hero);
 
+    // 「今回やるべきこと」を最初に置く: 完全初心者ほど、詳しい説明より先に
+    // 「結局何をするドリルなのか」が一目で分かることを優先する(基礎知識やコマンド例の後に
+    // 目的が来ると、そこへ辿り着く前に離脱しやすいため)。
+    detail.appendChild(this.buildSection("🎯", "ミッション", drill.objective, true));
+
     // 基礎知識セクション(tier1のみ): 完全初心者向けの丁寧な概念解説を、独立したカードで見せる。
     if (drill.explanation && drill.explanation.length > 0) {
       detail.appendChild(this.buildSection("🎓", "基礎知識", drill.explanation));
+    }
+
+    // 判断基準セクション(tier1のみ、設定されているドリルだけ): 個別の答えは明かさず、
+    // 「何を根拠に正解を選べばよいか」という視点だけを、対比カードで視覚的に示す。
+    if (drill.decisionCriteria) {
+      detail.appendChild(this.buildDecisionCriteriaSection(drill.decisionCriteria));
     }
 
     // 実行コマンドをコードブロックとして強調表示する。
@@ -188,9 +199,6 @@ export class TrainingView {
     syntaxBlock.append(syntaxPrompt, syntaxCode);
     syntaxSection.append(syntaxHeading, syntaxBlock);
     detail.appendChild(syntaxSection);
-
-    // 課題(objective)は他のセクションよりも強く目立たせ、「今回やるべきこと」を明確にする。
-    detail.appendChild(this.buildSection("🎯", "ミッション", drill.objective, true));
 
     const ctaParagraph = document.createElement("p");
     ctaParagraph.className = "training-detail__cta-line";
@@ -230,4 +238,54 @@ export class TrainingView {
 
     return section;
   }
+
+  private buildDecisionCriteriaSection(
+    criteria: NonNullable<TrainingDrill["decisionCriteria"]>,
+  ): HTMLElement {
+    const section = document.createElement("div");
+    section.className = "training-detail__section";
+
+    const headingEl = document.createElement("div");
+    headingEl.className = "training-detail__section-heading";
+    headingEl.textContent = "⚖️ 判断のポイント";
+    section.appendChild(headingEl);
+
+    const cards = document.createElement("div");
+    cards.className = "training-principle-cards";
+    cards.appendChild(
+      this.buildPrincipleCard("safe", CHECK_ICON_SVG, criteria.safeLabel, criteria.safeDesc),
+    );
+    cards.appendChild(
+      this.buildPrincipleCard("risk", WARNING_ICON_SVG, criteria.riskyLabel, criteria.riskyDesc),
+    );
+    section.appendChild(cards);
+
+    return section;
+  }
+
+  private buildPrincipleCard(kind: "safe" | "risk", iconSvg: string, label: string, desc: string): HTMLElement {
+    const card = document.createElement("div");
+    card.className = `training-principle-card training-principle-card--${kind}`;
+
+    const icon = document.createElement("div");
+    icon.className = "training-principle-card__icon";
+    icon.innerHTML = iconSvg;
+
+    const label_ = document.createElement("div");
+    label_.className = "training-principle-card__label";
+    label_.textContent = label;
+
+    const descEl = document.createElement("div");
+    descEl.className = "training-principle-card__desc";
+    descEl.textContent = desc;
+
+    card.append(icon, label_, descEl);
+    return card;
+  }
 }
+
+const CHECK_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7 12l3 3 7-7"/></svg>';
+
+const WARNING_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r="0.5" fill="currentColor"/></svg>';

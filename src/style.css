@@ -682,6 +682,31 @@ button {
   min-height: 1.4em;
 }
 
+/* TRAININGコンソールのヒント行: テキストの隣に「入力欄にセット」ボタンを添える。 */
+.training-hint-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.training-hint-row__fill-btn {
+  flex: 0 0 auto;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--training-bg);
+  background: var(--training-accent);
+  border: none;
+  border-radius: 4px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.training-hint-row__fill-btn:active {
+  opacity: 0.75;
+}
+
 /* 入力行(プロンプト+入力欄)は#screen/#defense-screenの最終行として常駐する。 */
 /* 本物の端末のように、出力と地続きに見えるよう枠線・背景色は付けず、通常時はブレンドさせる */
 /* (キーボード表示中に画面下へ固定表示する時だけ、下記でバーらしい見た目を復活させる)。 */
@@ -1694,6 +1719,51 @@ button {
   color: var(--fg-bright);
   text-shadow: var(--glow);
   white-space: pre;
+}
+
+/* 判断基準セクション: 「安全」「危険」の2枚のカードを対比させ、原則を視覚的に見せる。 */
+.training-principle-cards {
+  margin-top: 10px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.training-principle-card {
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.training-principle-card--safe {
+  background: rgba(80, 220, 140, 0.08);
+  border: 1px solid rgba(80, 220, 140, 0.4);
+  color: #7fe3a8;
+}
+
+.training-principle-card--risk {
+  background: rgba(255, 90, 90, 0.08);
+  border: 1px solid rgba(255, 90, 90, 0.4);
+  color: #ff8a8a;
+}
+
+.training-principle-card__icon {
+  line-height: 0;
+}
+
+.training-principle-card__label {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.training-principle-card__desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--training-text);
+  opacity: 0.9;
 }
 
 .training-detail__cta-line {
