@@ -1,4 +1,5 @@
 import { VirtualFileSystem } from "./vfs";
+import { createDropzoneFileSystem } from "./dropzone";
 import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
 import { TRAINING_HOSTS } from "./trainingHosts";
@@ -41,6 +42,17 @@ const HOSTS: HostDef[] = [
     sshUser: "user",
     sshPassword: "Summer2024!",
     buildFs: createTargetServerFileSystem,
+  },
+  {
+    ip: "10.0.2.88",
+    hostname: "dropzone",
+    ports: [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+    ],
+    sshUser: "ops",
+    sshPassword: "dragon2024",
+    buildFs: createDropzoneFileSystem,
   },
 ];
 

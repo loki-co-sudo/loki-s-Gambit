@@ -27,6 +27,13 @@ export class ChatManager {
       ],
       hasUnread: false,
     },
+    {
+      id: "shadow-net",
+      name: "差出人不明",
+      fromName: "差出人不明",
+      messages: [],
+      hasUnread: false,
+    },
   ];
 
   /** 指定チャンネルにNPCからのメッセージを追加し、未読状態にする。 */
