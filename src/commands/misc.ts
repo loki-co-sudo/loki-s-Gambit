@@ -1,5 +1,7 @@
 import { findHostByIp } from "../fs/hosts";
+import { printDetectionFlavor } from "./network";
 import { Command } from "../shell/context";
+import { registerDetectionEvent } from "../state/gameState";
 import { sleep } from "../util/sleep";
 
 export const ps: Command = {
@@ -202,6 +204,22 @@ export const gobuster: Command = {
     const wordlist = wIndex !== -1 ? args[wIndex + 1] : "/usr/share/wordlists/dirb/common.txt";
     const baseUrl = url.endsWith("/") ? url : `${url}/`;
 
+    // 検知ゲージ: nmapと同じ仕組みに乗せる(2026-07-28新設)。大量のHTTPリクエストを機械的に
+    // 送りつける点でnmapのポートスキャンと同種の「機械的な足跡」のため対象にするが、
+    // 単なるWebアクセスの延長でありポートスキャンほど露骨ではないため、加算量はnmapより
+    // 控えめ(base 8/escalation 12、nmapはbase 10/escalation 15)にする。TRAINING同様加算しない。
+    const hostPartForDetection = url.replace(/^https?:\/\//, "").split(/[/:]/)[0];
+    let detectionEvent: "none" | "warning" | "alert" | "blocked" = "none";
+    if (!ctx.training && ctx.gameState) {
+      detectionEvent = registerDetectionEvent(ctx.gameState, hostPartForDetection, 8, 12);
+      if (detectionEvent === "blocked") {
+        ctx.printError(
+          `gobuster: ${hostPartForDetection} への接続が拒否されている。直近の行動が検知された可能性がある。少し時間を置いてから動くべきだ。`,
+        );
+        return;
+      }
+    }
+
     // 実機のgobusterと同様、まず設定内容のヘッダーブロックを一括表示してから探索を開始する
     // (このヘッダー部分に実機のような間を置く意味はないため、一気に出す)。
     ctx.print("===============================================================");
@@ -240,5 +258,6 @@ export const gobuster: Command = {
     ctx.print("===============================================================");
     ctx.print("Finished");
     ctx.print("===============================================================");
+    printDetectionFlavor(ctx, detectionEvent);
   },
 };

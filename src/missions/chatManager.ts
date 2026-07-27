@@ -34,6 +34,16 @@ export class ChatManager {
       messages: [],
       hasUnread: false,
     },
+    {
+      // バイト連鎖ミッション(裏バイト)の依頼者ブローカーとの単発ギグ用チャンネル。
+      // メインの社内セキュリティ/shadow-netとは体裁を分け、「単発の仲介業者」の見た目にする
+      // (design memo「バイト連鎖ミッションの段階設計」参照)。
+      id: "gig-broker",
+      name: "Meridian Research (仲介)",
+      fromName: "メリディアン・リサーチ",
+      messages: [],
+      hasUnread: false,
+    },
   ];
 
   /** 指定チャンネルにNPCからのメッセージを追加し、未読状態にする。 */

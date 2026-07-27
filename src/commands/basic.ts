@@ -1,4 +1,19 @@
 import { Command, CommandContext } from "../shell/context";
+import { GameState } from "../state/gameState";
+
+/**
+ * 必須ではない探索(隠しファイル等)を`cat`で開いた際に、上級者フラグ
+ * (`advancedPlayerFlags.exploredOptional`)を立てるための対象パス一覧(2026-07-28新設)。
+ * バイト連鎖ミッション段階1「公開情報の収集」向け(design memo「バイト連鎖ミッションの段階設計」参照)。
+ * 一覧に足すだけで新しい「気づいた人だけのボーナス」を増やせる、汎用の小さな仕組みにしてある。
+ */
+const OPTIONAL_DISCOVERY_PATHS = new Set<string>(["/home/user/gigs/meridian/.internal_note.log"]);
+
+function applyCatDiscovery(absPath: string, gameState: GameState): void {
+  if (OPTIONAL_DISCOVERY_PATHS.has(absPath)) {
+    gameState.data.advancedPlayerFlags.exploredOptional = true;
+  }
+}
 
 function dirNames(ctx: CommandContext): string[] {
   const result = ctx.session.vfs.list(".");
@@ -90,6 +105,10 @@ export const cat: Command = {
         continue;
       }
       for (const line of result.content.split("\n")) ctx.print(line);
+      if (ctx.gameState) {
+        const absPath = ctx.session.vfs.pathToString(ctx.session.vfs.resolvePath(path));
+        applyCatDiscovery(absPath, ctx.gameState);
+      }
     }
   },
 };

@@ -1,5 +1,6 @@
 import { VirtualFileSystem } from "./vfs";
 import { createDropzoneFileSystem } from "./dropzone";
+import { createOutpostRelayFileSystem } from "./outpostRelay";
 import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
 import { TRAINING_HOSTS } from "./trainingHosts";
@@ -53,6 +54,25 @@ const HOSTS: HostDef[] = [
     sshUser: "ops",
     sshPassword: "dragon2024",
     buildFs: createDropzoneFileSystem,
+  },
+  {
+    ip: "10.0.4.12",
+    hostname: "outpost-relay",
+    ports: [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+    ],
+    sshUser: "staff",
+    sshPassword: "Relay#2026",
+    buildFs: createOutpostRelayFileSystem,
+    // バイト連鎖ミッション段階2用。/vpn-portal がこの段階の提出解答(design memo「バイト連鎖
+    // ミッションの段階設計」の段階4「VPN/踏み台へのアクセス確立」への伏線でもある)。
+    webPaths: [
+      { path: "/assets", status: 301 },
+      { path: "/status", status: 200 },
+      { path: "/vpn-portal", status: 200 },
+      { path: "/backup", status: 403 },
+    ],
   },
 ];
 

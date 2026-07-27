@@ -29,6 +29,49 @@ const ACCESS_LOG = `192.168.1.100 - - [12/Jul/2026:02:14:18 +0100] "GET /admin/l
 45.33.12.9 - - [14/Jul/2026:03:42:05 +0100] "GET /robots.txt HTTP/1.1" 200 24 "-" "Googlebot/2.1"
 `;
 
+// バイト連鎖ミッション段階1「公開情報の収集(OSINT整形)」用(design memo「バイト連鎖ミッションの
+// 段階設計」参照)。整形対象の下書きデータ自体は完全に無害だが、隠しファイル(.internal_note.log)
+// だけに、依頼者(メリディアン・リサーチ)が名乗る「競合調査会社」ではありえない内部パイプライン名
+// (shadownet-relay)が紛れている。素通りせず`ls -a`→`cat`まで踏み込んだプレイヤーだけが気づける
+// 赤信号で、上級者フラグ(exploredOptional)に繋がる(実際のフラグ処理はcommands/basic.ts参照)。
+const GIG_BRIEF_TEXT = `【下請け案件 #RC-2291】競合調査、公開情報の整形
+
+対象企業4社について、役員・拠点・取引先などの公開情報を集めて
+一覧に整形してください。curl / whois / dig あたりで十分揃う内容です。
+
+- Calder & Voss Logistics (英国)
+- Fenwick Maritime Holdings (英国)
+- Thornbury Defence Systems (英国)
+- Aegis Northgate Partners (英国)
+
+生データはこのディレクトリの export_raw.log を参照してください
+(スクレイピングツールの吐き出しそのままなので、多少読みにくいです)。
+
+整形が終わったら、納品確認コード RELAY-4471 を submit してください。
+`;
+
+const GIG_RAW_EXPORT = `[scrape] target=calder-voss-logistics.example fields=exec,hq,partners status=ok records=52
+[scrape] target=fenwick-maritime.example fields=exec,hq,partners status=ok records=47
+[scrape] target=thornbury-defence.example fields=exec,hq,partners status=ok records=61
+[scrape] target=aegis-northgate.example fields=exec,hq,partners status=ok records=38
+exec: R. Calder, CEO — Calder & Voss Logistics — HQ: Bristol, UK
+exec: M. Fenwick, COO — Fenwick Maritime Holdings — HQ: Southampton, UK
+exec: J. Thornbury, CTO — Thornbury Defence Systems — HQ: Portsmouth, UK
+exec: A. Reyes, Director — Aegis Northgate Partners — HQ: London, UK
+partner: Calder & Voss Logistics <-> Aegis Northgate Partners (2024 contract)
+partner: Thornbury Defence Systems <-> Fenwick Maritime Holdings (subcontract)
+# batch export complete — 198 records processed, 0 errors
+`;
+
+// スクレイピングツールが吐き捨てた内部ログ(隠しファイル)。「競合調査会社の下請け」を
+// 名乗る依頼者が、外部の下請けにこんな内部ビルド名のツールを使わせるはずがない、という
+// 小さな違和感(design memo「バイト連鎖ミッションの段階設計」の【引き返し】に相当)。
+const GIG_INTERNAL_NOTE = `debug: auth token cached (ttl=3600s)
+debug: rate-limit backoff 220ms avg
+# pipeline: shadownet-relay/osint-normalize.py (build 3.1, internal use only — do not attribute externally)
+# note to self: keep client-facing export clean, this file stays local
+`;
+
 const HINT_TEXT = `ようこそ、新人ハッカー。
 
 ミッション1: /var/log/auth.log を解析し、不正アクセス元のIPを特定せよ。
@@ -44,6 +87,13 @@ export function createInitialFileSystem(): VirtualFileSystem {
     dir("home", [
       dir("user", [
         file("hint.txt", HINT_TEXT),
+        dir("gigs", [
+          dir("meridian", [
+            file("brief.txt", GIG_BRIEF_TEXT),
+            file("export_raw.log", GIG_RAW_EXPORT),
+            file(".internal_note.log", GIG_INTERNAL_NOTE),
+          ]),
+        ]),
       ]),
     ]),
     dir("var", [

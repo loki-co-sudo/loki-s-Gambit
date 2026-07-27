@@ -69,7 +69,7 @@ export class MailView {
 
     const item = document.createElement("button");
     item.type = "button";
-    item.className = `mail-row${unread ? " mail-row--unread" : ""}`;
+    item.className = `mail-row${unread ? " mail-row--unread" : ""}${mission.isGig ? " mail-row--gig" : ""}`;
 
     const avatar = document.createElement("span");
     avatar.className = "mail-avatar";
@@ -92,6 +92,12 @@ export class MailView {
     const subject = document.createElement("span");
     subject.className = "mail-row__subject";
     subject.textContent = mission.mail.subject;
+    if (mission.isGig) {
+      const badge = document.createElement("span");
+      badge.className = "mail-row__gig-badge";
+      badge.textContent = "裏バイト";
+      subject.prepend(badge, " ");
+    }
 
     const preview = document.createElement("span");
     preview.className = "mail-row__preview";
@@ -137,7 +143,14 @@ export class MailView {
     wrapper.appendChild(toolbar);
 
     const detail = document.createElement("div");
-    detail.className = "mail-detail";
+    detail.className = `mail-detail${mission.isGig ? " mail-detail--gig" : ""}`;
+
+    if (mission.isGig) {
+      const gigBanner = document.createElement("div");
+      gigBanner.className = "mail-detail__gig-banner";
+      gigBanner.textContent = "裏バイト — メインの依頼とは別口の単発仕事(受けなくても本編は進む)";
+      detail.appendChild(gigBanner);
+    }
 
     const subject = document.createElement("h1");
     subject.className = "mail-detail__subject";

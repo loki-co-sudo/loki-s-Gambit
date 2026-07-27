@@ -46,6 +46,7 @@ export const submit: Command = {
     if (config.triggersShock) {
       ctx.triggerShock?.();
     }
+    config.onCorrect?.(ctx.gameState);
   },
 };
 

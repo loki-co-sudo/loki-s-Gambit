@@ -1,3 +1,5 @@
+import { GameState } from "../state/gameState";
+
 export interface MissionMail {
   fromName: string;
   from: string;
@@ -30,6 +32,11 @@ export interface MissionSubmitConfig {
   /** 正解と同時に、ショック演出→初回防御ボス戦(ボス1)を発生させる(2026-07-27新設、フェーズ2)。
    *  design memo「記憶喪失(ショック)の演出案」参照。第1幕→第2幕の転換点に使う一度きりのフラグ。 */
   triggersShock?: boolean;
+  /** 正解時にGameStateへ副作用を適用する汎用フック(2026-07-28新設)。triggersShockのような
+   *  個別の単発フラグでは表現しきれない副作用(バイト連鎖の進行度更新など)をミッションごとに
+   *  任意で指定できる。CommandContext全体ではなくGameStateだけを渡すのは、missionManager.tsが
+   *  shell/context.tsを import すると循環参照になるため(context.ts側がMissionManagerを import 済み)。 */
+  onCorrect?: (gameState: GameState | undefined) => void;
 }
 
 export interface Mission {
@@ -43,6 +50,12 @@ export interface Mission {
   read: boolean;
   /** 省略時は既存の攻撃/ログ解析ミッション(TERMINAL)。"defense"は防御コンソールを起動する。 */
   kind?: "attack" | "defense";
+  /** true の場合、バイト連鎖ミッション(裏バイト)としてMAIL上で見た目・文脈を区別する
+   *  (2026-07-28新設、design memo「バイト連鎖ミッションの段階設計」参照)。メインの社内
+   *  セキュリティ/shadow-netの依頼とは独立したチェーンで、受注しなければ降りられる
+   *  (＝off-ramp。「受けない」がそのまま既存のacceptedフローで表現できるため、専用の
+   *  「辞退」導線は設けていない)。 */
+  isGig?: boolean;
   /** `submit`コマンドで完了させるミッションの設定。省略時はsubmitでは完了しない(防御・sudo等別経路で完了するミッション)。 */
   submit?: MissionSubmitConfig;
   /** 初心者向けチュートリアル(y/n選択式)をすでに提示したかどうか。ミッション0限定で使用。 */
@@ -411,6 +424,135 @@ export class MissionManager {
           text: `${flag}? いや、それは違う。もう一度 access.log を洗い直してくれ。慌てず手口の一致点を見比べてほしい。`,
         }),
         triggersShock: true,
+      },
+    },
+    // 裏バイト①・②は意図的にmissions配列の末尾に置いてある。MissionManager.submitは
+    // 誤答時、受注中・未完了のsubmit対応ミッションが複数あると配列の定義順で先に来る方の
+    // incorrectMessage/incorrectChatを採用するため、末尾に置くことでメインライン側の
+    // ミッションが優先されるようにしている(2026-07-28、advisor指摘を受けて明文化)。
+    {
+      id: "gig-osint-intake",
+      title: "裏バイト①: 競合調査、下請けの下請け",
+      isGig: true,
+      briefing: [
+        "ホームディレクトリの gigs/meridian/ を確認せよ。",
+        "brief.txt の指示に従い、公開情報を整形する(curl / whois / dig は自由に使ってよい)。",
+        "納品確認コードが分かったら `submit <コード>` で報告せよ。",
+      ],
+      mail: {
+        fromName: "メリディアン・リサーチ",
+        from: "gigs@meridian-research.biz",
+        subject: "【求人】競合調査の下請け、単発OK",
+        preview: "簡単な公開情報の整形作業です。curl/whois/digが使えれば十分、単発で構いません。",
+        timestamp: "07/15 11:00",
+        displayOrder: 8,
+        body: [
+          "はじめまして。",
+          "",
+          "弊社は複数のリサーチ会社から下請け業務を受けている仲介です。",
+          "今回、競合調査案件の一部として、指定企業の公開情報(役員・拠点・",
+          "取引先など)を集めて整形してもらえる方を探しています。",
+          "",
+          "難しいスキルは不要です。curl / whois / dig あたりで十分揃う内容で、",
+          "作業時間は長くても1時間程度かと思います。",
+          "",
+          "詳細と生データはホームディレクトリの gigs/meridian/ に置いています。",
+          "brief.txt を確認してください。",
+          "",
+          "この規模の作業にしては報酬を弾んでいます。単発なので、気軽に",
+          "受けてもらえれば。",
+          "",
+          "- メリディアン・リサーチ 仲介担当",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 4,
+      requiresMissionId: "repeat-offender",
+      submit: {
+        answer: "RELAY-4471",
+        successMessage: "正解！ 納品確認コード RELAY-4471 を報告した。裏バイト①クリア。",
+        successBanner: [],
+        incorrectMessage: (flag) => `不正解: ${flag} は納品確認コードと一致しない。brief.txt をもう一度確認せよ。`,
+        reward: 150,
+        rewardLabel: "裏バイト①報酬(競合調査の整形)",
+        successChat: {
+          channelId: "gig-broker",
+          text: "確認しました、綺麗にまとめてもらえて助かります。またお願いしたい案件があれば連絡します。",
+        },
+        incorrectChat: (flag) => ({
+          channelId: "gig-broker",
+          text: `${flag}? それらしいコードが見当たりません。brief.txt に書いてあるはずなので、もう一度見てもらえますか。`,
+        }),
+        onCorrect: (gameState) => {
+          if (!gameState) return;
+          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 1);
+        },
+      },
+    },
+    {
+      id: "gig-recon-sweep",
+      title: "裏バイト②: クライアントの外形調査",
+      isGig: true,
+      briefing: [
+        "outpost-relay (10.0.4.12) を nmap で下調べせよ。",
+        "http://10.0.4.12/ に対して gobuster でディレクトリを探索し、目立って怪しいパスを見つけよ。",
+        "見つけたら `submit <パス>` で報告せよ。",
+      ],
+      mail: {
+        fromName: "メリディアン・リサーチ",
+        from: "gigs@meridian-research.biz",
+        subject: "【続報】次の案件、単価アップです",
+        preview: "前回の仕事ぶりを見込んで次をお願いしたいです。今回は外形調査、単価も上げます。",
+        timestamp: "07/16 10:20",
+        displayOrder: 9,
+        body: [
+          "前回はありがとうございました、助かりました。",
+          "",
+          "実はもう一件お願いしたい案件があります。今回はクライアントが",
+          "自社の外部公開範囲(アタックサーフェス)を把握したいそうで、",
+          "外から簡単に診断してレポートしてほしいとのことです。",
+          "",
+          "対象は outpost-relay (10.0.4.12) です。nmapで下調べした後、",
+          "http://10.0.4.12/ にgobusterをかけて、公開されているパスを",
+          "洗い出してください。特に目立って怪しいパスがあれば、それを",
+          "報告してもらえれば十分です。",
+          "",
+          "前回の仕事ぶりを見込んでの指名なので、単価も上げています。",
+          "",
+          "- メリディアン・リサーチ 仲介担当",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 4.2,
+      requiresMissionId: "gig-osint-intake",
+      submit: {
+        answer: "/vpn-portal",
+        successMessage: "正解！ 怪しいパス /vpn-portal を発見した。裏バイト②クリア。",
+        successBanner: [
+          "[SCAN COMPLETE] -------------------------------",
+          "  /vpn-portal — クライアントの外形調査にしては場違いな内部向けパス",
+          "  評価: 外形マッピング完了 — 裏バイト② CLEAR",
+          "-------------------------------------------------",
+        ],
+        incorrectMessage: (flag) => `不正解: ${flag} はよくある公開パスに見える。gobusterの結果をもう一度見比べよ。`,
+        reward: 550,
+        rewardLabel: "裏バイト②報酬(外形調査)",
+        successChat: {
+          channelId: "gig-broker",
+          text: "/vpn-portal ですね、確認しました。さすがです。またすぐ次をお願いするかもしれません。",
+        },
+        incorrectChat: (flag) => ({
+          channelId: "gig-broker",
+          text: `${flag}? それはよく見るパスですね。もう少し目立って場違いなものを探してもらえますか。`,
+        }),
+        onCorrect: (gameState) => {
+          if (!gameState) return;
+          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 2);
+        },
       },
     },
   ];

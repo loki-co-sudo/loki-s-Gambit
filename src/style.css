@@ -1426,6 +1426,34 @@ button {
   opacity: 0.85;
 }
 
+/* バイト連鎖ミッション(裏バイト)を、メインの依頼(社内セキュリティ/shadow-net)と見た目・
+   文脈で区別するための装飾(2026-07-28新設、design memo「バイト連鎖ミッションの段階設計」参照)。 */
+.mail-row--gig {
+  border-left: 3px solid #d9a441;
+}
+
+.mail-row__gig-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(217, 164, 65, 0.18);
+  color: #d9a441;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
+.mail-detail__gig-banner {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(217, 164, 65, 0.15);
+  border: 1px solid rgba(217, 164, 65, 0.4);
+  color: #d9a441;
+  font-size: 12px;
+}
+
 .mail-detail {
   padding: 16px;
   display: flex;
