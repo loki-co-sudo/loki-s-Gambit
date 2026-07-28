@@ -15,6 +15,13 @@ export class MailView {
 
   render(): void {
     this.container.replaceChildren();
+    // ミッション完了後は詳細に留まらせず受信トレイへ自動的に戻す(2026-07-28新設)。
+    // ミッション中は元メール本文を表示し続けたいが(受注元メールにパスワード等が
+    // 書かれているため)、完了後まで居座ると次の新着メールに気づけなくなる。
+    const selected = this.selectedId ? this.missions.missions.find((m) => m.id === this.selectedId) : undefined;
+    if (selected?.completed) {
+      this.selectedId = null;
+    }
     // ゲーティングで隠れたミッションが選択済みのまま(URLの様な永続状態はないが念のため)残ることは
     // ないはずだが、防御的に可視性を再チェックしてから詳細/一覧を出し分ける。
     if (this.selectedId && this.isVisible(this.selectedId)) {
@@ -194,7 +201,10 @@ export class MailView {
     link.textContent = mission.accepted ? "▶ ミッションを再開する" : "▶ ミッション開始";
     link.addEventListener("click", (e) => {
       e.preventDefault();
-      this.selectedId = null;
+      // ミッション中は受注元メールの本文を表示し続けたい(パスワード等がメール本文に
+      // 書かれているため、ミッション中に一覧へ戻されると読めなくなる、というユーザー指摘)。
+      // selectedIdをnullに戻さないことで、TERMINALを閉じてMAILへ戻った際も
+      // このメールの詳細がそのまま出る(design memo「ミッションの区切り」参照)。
       this.onStartMission(mission.id);
     });
     ctaParagraph.appendChild(link);

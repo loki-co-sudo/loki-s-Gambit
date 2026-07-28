@@ -66,3 +66,29 @@ export const missionsCmd: Command = {
     }
   },
 };
+
+/**
+ * 受注中のミッション(依頼元メール)の本文をTERMINAL内で確認できるコマンド(2026-07-28新設、
+ * ユーザー要望)。パスワード等の接続情報がメール本文に書かれているため、MAILへ戻らず
+ * ミッション中に本文を参照できる導線が必要という指摘への対応。狭い画面ではTERMINALウィンドウが
+ * 背景のMAIL画面を覆ってしまい本文が読めなくなるため(実機のモバイル幅表示で確認済み)、
+ * 別ウィンドウを増やすのではなく「本物のターミナルが、打てば情報を返す」形で解決する。
+ */
+export const mailCmd: Command = {
+  name: "mail",
+  summary: "受注中のミッションのメール本文を表示する",
+  run(_args, ctx) {
+    const active = ctx.missions.missions.filter((m) => m.accepted && !m.completed);
+    if (active.length === 0) {
+      ctx.print("現在受注中のミッションはありません。MAILで確認してください。");
+      return;
+    }
+    for (const mission of active) {
+      ctx.print(`From: ${mission.mail.fromName} <${mission.mail.from}>`);
+      ctx.print(`Subject: ${mission.mail.subject}`);
+      ctx.print("");
+      for (const line of mission.mail.body) ctx.print(line);
+      ctx.print("");
+    }
+  },
+};

@@ -30,6 +30,7 @@ import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
 import { ThoughtWindow } from "./ui/thoughtWindow";
+import { MissionNav } from "./ui/missionNav";
 import { TrainingConsole } from "./ui/trainingConsole";
 import { TrainingView } from "./ui/trainingView";
 import "./style.css";
@@ -129,6 +130,10 @@ interface AppLayout {
   helpCloseBtn: HTMLButtonElement;
   thoughtOverlay: HTMLElement;
   thoughtScreen: HTMLElement;
+  missionNavOverlay: HTMLElement;
+  missionNavTitle: HTMLElement;
+  missionNavScreen: HTMLElement;
+  missionNavCloseBtn: HTMLButtonElement;
 }
 
 function buildLayout(root: HTMLElement): AppLayout {
@@ -295,6 +300,16 @@ function buildLayout(root: HTMLElement): AppLayout {
           <div id="thought-screen" class="thought-screen"></div>
         </div>
       </div>
+      <div id="mission-nav-overlay" class="mission-nav-overlay hidden">
+        <div class="mission-nav-window">
+          <div class="mission-nav-titlebar">
+            <span class="mission-nav-titlebar__icon">&#129517;</span>
+            <span id="mission-nav-title" class="mission-nav-titlebar__title">ナビゲーション</span>
+            <button type="button" id="mission-nav-close-btn" class="mission-nav-close-btn" aria-label="close">&#10005;</button>
+          </div>
+          <div id="mission-nav-screen" class="mission-nav-screen"></div>
+        </div>
+      </div>
     </div>
   `;
   const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
@@ -366,6 +381,10 @@ function buildLayout(root: HTMLElement): AppLayout {
     helpCloseBtn: root.querySelector("#help-close-btn") as HTMLButtonElement,
     thoughtOverlay: root.querySelector("#thought-overlay") as HTMLElement,
     thoughtScreen: root.querySelector("#thought-screen") as HTMLElement,
+    missionNavOverlay: root.querySelector("#mission-nav-overlay") as HTMLElement,
+    missionNavTitle: root.querySelector("#mission-nav-title") as HTMLElement,
+    missionNavScreen: root.querySelector("#mission-nav-screen") as HTMLElement,
+    missionNavCloseBtn: root.querySelector("#mission-nav-close-btn") as HTMLButtonElement,
   };
 }
 
@@ -629,6 +648,10 @@ function main(): void {
     helpCloseBtn,
     thoughtOverlay,
     thoughtScreen,
+    missionNavOverlay,
+    missionNavTitle,
+    missionNavScreen,
+    missionNavCloseBtn,
   } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
@@ -641,6 +664,16 @@ function main(): void {
   const gameState = new GameState();
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
   const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
+  const missionNav = new MissionNav({
+    overlayEl: missionNavOverlay,
+    titleEl: missionNavTitle,
+    screenEl: missionNavScreen,
+    closeBtnEl: missionNavCloseBtn,
+  });
+  // 各モードの初回ミッションでのみナビゲーション窓を自動表示する(2026-07-28新設、
+  // ユーザー要望)。攻撃系=ミッション0(onboarding)、防御系=初回の訓練(defense-drill-1)。
+  // TRAININGは既存のヒントUI(判断のポイントカード等)がすでにこの役割を担っているため対象外。
+  const NAV_MISSION_IDS = new Set(["onboarding", "defense-drill-1"]);
   // 検知ゲージの自然減衰(design memo「検知ゲージの仕様確定」参照)。「急ぐと危ないが、
   // 少し待てば回復する」というトレードオフを表す。scansByTarget(対象ごとの累積回数)は
   // 減衰しない(一度目をつけられた相手は、以後も警戒されやすいまま)。
@@ -737,6 +770,11 @@ function main(): void {
     if (view !== "defense") {
       defenseConsole.stop();
     }
+    // ナビゲーション窓はTERMINAL/DEFENSEの上に浮かぶ想定のため、それ以外へ移動したら隠す
+    // (2026-07-28新設)。
+    if (view !== "terminal" && view !== "defense") {
+      missionNav.hide();
+    }
     // メール/チャット/銀行/ニュース/トレーニング画面は常時マウントしたまま（PCのデスクトップのように
     // 背景表示を維持する）。背景レイヤーはMAIL/CHAT/BANK/NEWS/TRAININGで排他。TERMINAL/DEFENSEは
     // その上に浮かぶ窓なので開いている間の背景は常にMAIL、TRAINING-CONSOLEは常にTRAININGにする
@@ -827,6 +865,11 @@ function main(): void {
 
     if (mission.kind === "defense") {
       showView("defense");
+      if (NAV_MISSION_IDS.has(mission.id) && !mission.completed) {
+        missionNav.show(mission);
+      } else {
+        missionNav.hide();
+      }
       // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化)。
       // 未定義のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、DefenseConsole.start既定値)のまま。
       // ラスボス(final-showdown)は受注(=挑戦)時点のendingFlags.badEndTriggeredを見て、
@@ -872,7 +915,14 @@ function main(): void {
 
     // ミッション内容はMAILで確認できるため、TERMINALには流し込まない
     // (本物のターミナルらしく、開いた時点では何も自動表示しない)。
+    // 別ミッションへの切り替え時のみ画面をクリアし、区切りのヘッダーを出す(2026-07-28新設)。
+    terminal.startMission(mission);
     showView("terminal");
+    if (NAV_MISSION_IDS.has(mission.id) && !mission.completed) {
+      missionNav.show(mission);
+    } else {
+      missionNav.hide();
+    }
 
     // ミッション0限定: 初回のみ、飛ばせる初心者向けチュートリアル(y/n)を提示する。
     if (mission.id === "onboarding" && !mission.tutorialOffered) {

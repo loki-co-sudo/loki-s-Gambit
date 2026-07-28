@@ -1,7 +1,7 @@
 import { COMMANDS } from "../commands";
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
-import { MissionManager } from "../missions/missionManager";
+import { Mission, MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -73,7 +73,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "① まずは「手打ち」モード(今表示されているモード)のまま、キーボードで直接コマンドを打ってみましょう。",
       "オリヴァーのサーバーに接続します。次を入力してEnterを押してください:",
       "  ssh user@10.0.2.50",
-      "(実行するとパスワードを聞かれます。メール本文のパスワードを入力してください。",
+      "(実行するとパスワードを聞かれます。分からなければ `mail` コマンドで依頼メールの本文を確認してください。",
       " 画面には何も表示されませんが、盗み見防止の仕様なので、そのまま打ち切ってEnterで大丈夫です。)",
     ],
     // コマンド名が"ssh"でも、パスワード違い等で接続に失敗していることがある。
@@ -161,6 +161,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private memoryGlitchResume: (() => void) | null = null;
   /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
   private tutorialStepIndex: number | null = null;
+  /** 直近に`startMission`で開いたミッションID。同じミッションへの再開時は画面をクリアしない
+   *  (2026-07-28新設)。nmap結果やsubmit前の作業ログなど、途中経過を消さないため。 */
+  private lastMissionId: string | null = null;
   /** 直近のdispatch中にprintErrorが呼ばれたか(チュートリアルの既定の成否判定に使う)。 */
   private dispatchHadError = false;
   /**
@@ -618,6 +621,22 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.updatePromptLabel();
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
     // 実際にタップした時にだけフォーカスされる。
+  }
+
+  /**
+   * MAILからミッションを開いてTERMINALを表示する直前にmain.tsから呼ぶ(2026-07-28新設、
+   * ユーザー要望「毎ミッションごとにターミナルをクリアしてほしい」「ミッションごとの区切りが
+   * 分かるように」への対応)。**別のミッションへ切り替わったときだけ**画面をクリアし、
+   * 区切りのヘッダー行を出す。同じミッションを閉じて開き直した「再開」では何もしない
+   * (nmap結果やsubmit前に打ち込んだ値など、途中経過を消してしまうと#3の
+   * 「メール本文を見ながら作業を続ける」導線と矛盾するため)。
+   */
+  startMission(mission: Mission): void {
+    if (this.lastMissionId === mission.id) return;
+    this.lastMissionId = mission.id;
+    this.clearScreen();
+    this.print(`── ${mission.title} ──`);
+    this.print("");
   }
 
   /**

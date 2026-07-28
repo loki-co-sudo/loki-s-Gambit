@@ -15,7 +15,7 @@ import {
   sqlmap,
   tcpdump,
 } from "./misc";
-import { missionsCmd, submit } from "./mission";
+import { mailCmd, missionsCmd, submit } from "./mission";
 
 const help: Command = {
   name: "help",
@@ -75,6 +75,7 @@ const ALL_COMMANDS: Command[] = [
   gobuster,
   submit,
   missionsCmd,
+  mailCmd,
 ];
 
 export const COMMANDS: Map<string, Command> = new Map(ALL_COMMANDS.map((c) => [c.name, c]));
