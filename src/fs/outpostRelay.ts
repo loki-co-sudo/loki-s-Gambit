@@ -14,12 +14,25 @@ default via 10.0.4.1 dev eth0
 10.0.9.0/24 via 10.0.4.1 dev vpn0 (制限区画 — Thornbury restricted network、staffの通常権限では中身は見えない)
 `;
 
+// バイト連鎖ミッション段階5「設定バックアップの持ち出し」用(2026-07-28新設)。制限区画
+// (10.0.9.0/24)自体はstaffの通常権限では中身が見えないため、この消し忘れメモが
+// 別ホスト(tds-vault、10.0.9.5)への足がかりになる。「本来は都度申請のはずが使い回している」
+// という、ここまで繰り返してきたパスワード使い回しの弱点と同じ現実の脆弱性パターン。
+const VAULT_ACCESS_NOTE = `# 一時メモ、消し忘れ
+制限区画(10.0.9.0/24)側のバックアップ用アカウント:
+  host: 10.0.9.5 (tds-vault)
+  user: custodian
+  pass: Archive2019
+本当は都度申請のはずだが、面倒なので使い回している。
+`;
+
 export function createOutpostRelayFileSystem(): VirtualFileSystem {
   const root = dir("/", [
     dir("home", [
       dir("staff", [
         file("welcome.txt", WELCOME_TEXT),
         dir("network", [file("routes.txt", INTERNAL_ROUTES)]),
+        dir("vault", [file("access-note.txt", VAULT_ACCESS_NOTE)]),
       ]),
     ]),
     dir("etc", [file("passwd", "root:x:0:0:root:/root:/bin/bash\nstaff:x:1000:1000:staff:/home/staff:/bin/bash\n")]),

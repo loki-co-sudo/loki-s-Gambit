@@ -767,6 +767,190 @@ export class MissionManager {
       timelineOrder: 4.7,
       requiresMissionId: "repeat-offender",
     },
+    {
+      id: "gig-config-exfil",
+      title: "裏バイト⑤: 設定バックアップの持ち出し",
+      isGig: true,
+      briefing: [
+        "outpost-relay (10.0.4.12) の home/staff/vault/access-note.txt を確認し、制限区画のアカウントを割り出せ。",
+        "ssh custodian@10.0.9.5 で接続し、vault/ 以下の一式(configs/certs/backups)を確認せよ。",
+        "firewall.conf に記載の asset tag を `submit <値>` で報告せよ。",
+      ],
+      mail: {
+        fromName: "メリディアン・リサーチ",
+        from: "gigs@meridian-research.biz",
+        subject: "【続報】監査用スナップショットの回収",
+        preview: "制限区画側の構成一式を、監査用スナップショットとしてそのまま回収してほしいです。",
+        timestamp: "07/19 15:30",
+        displayOrder: 14,
+        body: [
+          "いつもありがとうございます。",
+          "",
+          "前回確認してもらった制限区画(10.0.9.0/24)側に、監査用の",
+          "構成スナップショットが必要になりました。中の設定・証明書・",
+          "バックアップ一式を、そのまま(改変せず)回収してもらえますか。",
+          "",
+          "アクセスに必要な情報は、前回接続した outpost-relay の",
+          "ホームディレクトリのどこかに残っていたはずです。",
+          "",
+          "回収確認のため、firewall.conf に書かれている asset tag を",
+          "報告してください。",
+          "",
+          "- メリディアン・リサーチ 仲介担当",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 4.8,
+      requiresMissionId: "gig-vpn-foothold",
+      submit: {
+        answer: "TDS-VAULT-0417",
+        successMessage: "正解！ asset tag TDS-VAULT-0417 を確認、一式を回収した。裏バイト⑤クリア。",
+        successBanner: [
+          "[COLLECT COMPLETE] -------------------------------",
+          "  TDS-VAULT-0417 — 制限区画の構成一式(configs/certs/backups)",
+          "  評価: 監査用スナップショットの回収完了 — 裏バイト⑤ CLEAR",
+          "----------------------------------------------------",
+        ],
+        incorrectMessage: (flag) => `不正解: ${flag} は asset tag と一致しない。firewall.conf をもう一度確認せよ。`,
+        reward: 1200,
+        rewardLabel: "裏バイト⑤報酬(構成スナップショットの回収)",
+        successChat: {
+          channelId: "gig-broker",
+          text: "TDS-VAULT-0417、確認しました。中身を崩さず綺麗に回収してもらえて助かります。次もお願いします。",
+        },
+        incorrectChat: (flag) => ({
+          channelId: "gig-broker",
+          text: `${flag}? asset tagが違うようです。firewall.confをもう一度見てもらえますか。`,
+        }),
+        onCorrect: (gameState) => {
+          if (!gameState) return;
+          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 5);
+        },
+      },
+    },
+    {
+      id: "gig-agent-install",
+      title: "裏バイト⑥: 監視エージェントの設置",
+      isGig: true,
+      briefing: [
+        "ssh custodian@10.0.9.5 に再接続し、vault/agent-brief.txt の指示に従ってエージェントを常駐化せよ。",
+        "発行済みのインストールトークンを `submit <トークン>` で報告せよ。",
+      ],
+      mail: {
+        fromName: "メリディアン・リサーチ",
+        from: "gigs@meridian-research.biz",
+        subject: "【続報】監視エージェントの設置をお願いします",
+        preview: "継続監視の軽量エージェントを常駐させたいだけです。アップデートを楽にしたいので。",
+        timestamp: "07/20 10:00",
+        displayOrder: 15,
+        body: [
+          "お世話になっています。",
+          "",
+          "今回は、継続監視の軽量エージェントを常駐させてほしいという",
+          "依頼です。アップデートのたびに手動で入れ直すのが面倒なので、",
+          "定期的に自動で同期させたいとのことです。",
+          "",
+          "同じアカウント(custodian@10.0.9.5)で再接続し、",
+          "vault/agent-brief.txt の指示に従って crontab 行を作成、",
+          "報告してください。",
+          "",
+          "- メリディアン・リサーチ 仲介担当",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 5.0,
+      requiresMissionId: "gig-config-exfil",
+      submit: {
+        answer: "AGENT-88F1-SYNC",
+        successMessage: "正解！ インストールトークン AGENT-88F1-SYNC でエージェントを常駐化した。裏バイト⑥クリア。",
+        successBanner: [
+          "[INSTALL COMPLETE] ---------------------------------------",
+          "  */5 * * * * /usr/local/bin/watch-agent --sync (crontab登録済み)",
+          "  評価: 常駐エージェントの設置完了 — 裏バイト⑥ CLEAR",
+          "-------------------------------------------------------------",
+        ],
+        incorrectMessage: (flag) => `不正解: ${flag} はインストールトークンと一致しない。agent-brief.txt をもう一度確認せよ。`,
+        reward: 1500,
+        rewardLabel: "裏バイト⑥報酬(監視エージェントの設置)",
+        successChat: {
+          channelId: "gig-broker",
+          text: "確認しました、綺麗に入りましたね。最後にもう一件だけお願いがあります。",
+        },
+        incorrectChat: (flag) => ({
+          channelId: "gig-broker",
+          text: `${flag}? 指定の間隔・パスと違うようです。agent-brief.txtをもう一度確認してもらえますか。`,
+        }),
+        onCorrect: (gameState) => {
+          if (!gameState) return;
+          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 6);
+        },
+      },
+    },
+    {
+      id: "gig-final-handoff",
+      title: "裏バイト⑦: 最終依頼、パッケージの統合・受け渡し",
+      isGig: true,
+      briefing: [
+        "ssh custodian@10.0.9.5 に再接続し、vault/final-manifest.txt を確認せよ。",
+        "記載のパッケージコードを `submit <コード>` で報告せよ。",
+      ],
+      mail: {
+        fromName: "メリディアン・リサーチ",
+        from: "gigs@meridian-research.biz",
+        subject: "【最終確認】契約完了のご案内",
+        preview: "集めた一式をまとめて納品してください。これで契約完了、ボーナスも出ます。",
+        timestamp: "07/21 11:15",
+        displayOrder: 16,
+        body: [
+          "長らくお世話になりました。",
+          "",
+          "これまで集めていただいた一式(ネットワーク構成・認証情報・",
+          "config・常駐エージェント)を、最後にまとめて納品してほしいです。",
+          "これで契約完了となります。ボーナスも出しますので、よろしく",
+          "お願いします。",
+          "",
+          "同じアカウントで再接続し、vault/final-manifest.txt に記載の",
+          "パッケージコードを報告してください。",
+          "",
+          "- メリディアン・リサーチ 仲介担当",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 5.2,
+      requiresMissionId: "gig-agent-install",
+      submit: {
+        answer: "PKG-7734-COMPLETE",
+        successMessage: "正解！ 一式を送信した。裏バイト⑦クリア。",
+        successBanner: [
+          "[HANDOFF COMPLETE] ---------------------------------------",
+          "  PKG-7734-COMPLETE — Thornbury Defence Systems 制限ネットワーク一式",
+          "  評価: 最終納品完了 — 裏バイト⑦ CLEAR",
+          "-------------------------------------------------------------",
+        ],
+        incorrectMessage: (flag) => `不正解: ${flag} はパッケージコードと一致しない。final-manifest.txt をもう一度確認せよ。`,
+        reward: 3000,
+        rewardLabel: "裏バイト⑦報酬(最終納品・契約完了ボーナス)",
+        successChat: {
+          channelId: "gig-broker",
+          text: "確認しました。これで契約完了です、お疲れ様でした。またお願いすることがあるかもしれません。",
+        },
+        incorrectChat: (flag) => ({
+          channelId: "gig-broker",
+          text: `${flag}? パッケージコードが違うようです。final-manifest.txtをもう一度確認してもらえますか。`,
+        }),
+        onCorrect: (gameState) => {
+          if (!gameState) return;
+          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 7);
+          gameState.data.endingFlags.badEndTriggered = true;
+        },
+      },
+    },
   ];
 
   accept(missionId: string): Mission | undefined {

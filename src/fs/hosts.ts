@@ -4,6 +4,7 @@ import { createMeridianHrFileSystem } from "./meridianHr";
 import { createOutpostRelayFileSystem } from "./outpostRelay";
 import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
+import { createTdsVaultFileSystem } from "./tdsVault";
 import { TRAINING_HOSTS } from "./trainingHosts";
 
 export interface HostPort {
@@ -103,6 +104,16 @@ const HOSTS: HostDef[] = [
     // (「組織のパスワード使い回し」という現実の脆弱性そのもの)。段階3でhydraを使って割り出す想定。
     sshPassword: "Relay#2026",
     buildFs: createMeridianHrFileSystem,
+  },
+  {
+    ip: "10.0.9.5",
+    hostname: "tds-vault",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "custodian",
+    // バイト連鎖ミッション段階5用。outpost-relayの消し忘れメモ(home/staff/vault/access-note.txt)
+    // から割り出す想定のため、KNOWN_HOST_IPSには載るが最初から見せる想定のクレデンシャルではない。
+    sshPassword: "Archive2019",
+    buildFs: createTdsVaultFileSystem,
   },
 ];
 

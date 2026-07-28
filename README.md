@@ -141,7 +141,7 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 
 ## バイト連鎖ミッション(裏バイト、2026-07-28新設、プロトタイプ)
 
-design memo「バイト連鎖ミッションの段階設計」の7段階構想のうち、**段階1〜4をプロトタイプ実装**した(段階5〜7・trueEndキーアイテム配置は今後のスコープ。ボス2固有ギミックは2026-07-28に実装済み、下記「ボス2」参照)。メインの社内セキュリティ/shadow-netの依頼とは別口の、単発ギグ仲介の体裁。
+design memo「バイト連鎖ミッションの段階設計」の7段階構想を**全段階プロトタイプ実装**した(ボス2固有ギミックは2026-07-28に実装済み、下記「ボス2」参照)。メインの社内セキュリティ/shadow-netの依頼とは別口の、単発ギグ仲介の体裁。
 
 - **見た目の区別**: `Mission.isGig`フラグを持つミッションは、MAILの受信トレイでアンバー色の左ボーダー+「裏バイト」バッジが付き、詳細画面にも「メインの依頼とは別口の単発仕事(受けなくても本編は進む)」という注記バナーが出る(`MailView`、`style.css`の`.mail-row--gig`等)。**受けなければそのままメール未受諾で放置でき、既存の`accepted`フローがそのまま「降りる(off-ramp)」を表現する**ため、専用の「辞退」導線は設けていない。
 - **依頼者の正体(2026-07-28確定)**: 表向きは「メリディアン・リサーチ」という仲介業者(`gig-broker`チャンネル)だが、design memo「バイト連鎖ミッションの段階設計」の通り**実はロキに繋がる存在**という裏設定。隠しファイル発見時のみ滲ませてある(正式なTier1実装は下記「二面性の示唆」参照)。
@@ -149,7 +149,11 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 - **裏バイト②「クライアントの外形調査」(`gig-recon-sweep`、前提: 裏バイト①)**: 新規ホスト`outpost-relay (10.0.4.12)`を`nmap`で下調べし、`http://10.0.4.12/`に`gobuster`をかけて`webPaths`の中から場違いなパス(`/vpn-portal`)を`submit`で報告する。スコープ同意書への言及がない依頼文自体が、design memoの言う「引き返しの兆し」に相当する。
 - **裏バイト③「従業員台帳の移行作業」(`gig-directory-pull`、前提: 裏バイト②、2026-07-28新設)**: design memo段階3「従業員ディレクトリ/認証情報の取得」に対応。新規ホスト`meridian-hr (10.0.5.30)`に対し、ブローカーが「効率のため」と称して用意した辞書(`gigs/meridian/wordlist-legacy.txt`)を使って`hydra`でSSHパスワードを割り出し、ログイン後`export/staff_directory.csv`から`outpost-relay`の管理者権限を持つ人物(`t.abara`)を`submit`する。**このホストのパスワードは裏バイト②の標的`outpost-relay`と使い回されている**(組織のパスワード使い回しという現実の脆弱性そのものを表現)。ブローカーが最初から的中率の高い辞書を用意している点も、Tier1の「手口が妙に鮮やか」という違和感の伏線の一部。
 - **裏バイト④「VPNゲートウェイへの疎通確認」(`gig-vpn-foothold`、前提: 裏バイト③、2026-07-28新設)**: design memo段階4「VPN/踏み台へのアクセス確立」に対応。裏バイト③で割り出したパスワードを使い回して`outpost-relay`に`ssh`し(新規のhydraクラックは不要)、`network/routes.txt`から制限区画のサブネット(`10.0.9.0/24`)を`submit`する。この区画がdesign memo段階7で明かされる「政府系/防衛関連の資産」への足がかり(モザイクの一片)。
-- 4つのミッションとも正解時に`GameState.data.baitChainProgress.currentStage`を更新する(`MissionSubmitConfig.onCorrect`フック、2026-07-28新設)。`onCorrect`は`triggersShock`と同種の「正解時の副作用」を汎用化したもので、`commands/mission.ts`の`submit`コマンドから呼ばれる。
+- **裏バイト⑤「設定バックアップの持ち出し」(`gig-config-exfil`、前提: 裏バイト④、2026-07-28新設)**: design memo段階5に対応。`outpost-relay`のホームディレクトリに残る消し忘れメモ(`vault/access-note.txt`)から、制限区画内の新規ホスト`tds-vault (10.0.9.5)`のアカウント(`custodian`)を割り出し、`ssh`で接続。`vault/`以下の構成一式(`configs/`/`certs/`/`backups/`)を確認し、`firewall.conf`記載のasset tagを`submit`する。**trueエンドのキーアイテムはここに配置**: `vault/backups/`には`.archive_notes`という隠しファイル(`ls -a`が必要)があり、`cat`で開くと「project "GAMBIT"(subject 04)」という断片が読める。design memo125行目「運ぶ中身を盲目的に転送せず自分で検めるプレイヤーだけが発見できる」を字義通り満たすため、**このフラグ(`endingFlags.trueEndKeyItemObtained`)は`submit`の正解判定ではなく`cat`での閲覧そのものに紐づけてある**(`commands/basic.ts`の`applyCatDiscovery`拡張、正解自体は`.archive_notes`を読まなくても報告できる)。
+- **裏バイト⑥「監視エージェントの設置」(`gig-agent-install`、前提: 裏バイト⑤、2026-07-28新設)**: design memo段階6に対応。同じ`tds-vault`に再接続し、`vault/agent-brief.txt`に記載のインストールトークンを`submit`で報告する。防御パートで根絶する側だった永続化(cron常駐)を、今度は自分が仕込む側になる回。
+- **裏バイト⑦「最終依頼、パッケージの統合・受け渡し」(`gig-final-handoff`、前提: 裏バイト⑥、2026-07-28新設)**: design memo段階7に対応。`vault/final-manifest.txt`にThornbury Defence Systems(政府系防衛関連企業)への恒久アクセス一式である旨が明示され、記載のパッケージコードを`submit`する。**この正解時に`endingFlags.badEndTriggered`がtrueになる**(件数ではなく最終段階の受注・完了で判定、という既定方針通り)。成功文面はここではまだ「ロキ」を最終決戦の相手として前提にした書き方をしていない(design memo通り、最終決戦の相手の切り替えは次弾のスコープ)。
+- 7つのミッションとも正解時に`GameState.data.baitChainProgress.currentStage`を更新する(`MissionSubmitConfig.onCorrect`フック、2026-07-28新設)。`onCorrect`は`triggersShock`と同種の「正解時の副作用」を汎用化したもので、`commands/mission.ts`の`submit`コマンドから呼ばれる。
+- **trueエンド到達条件(`isTrueEndReachable()`、`state/gameState.ts`、2026-07-28新設)**: キーアイテム入手(`endingFlags.trueEndKeyItemObtained`) かつ 上級者フラグ(`advancedPlayerFlags`の`exploredOptional`/`demonstratedQuietApproach`/`coveredTracks`のいずれか)。`demonstratedQuietApproach`は今回新設したフラグで、既存の`quietApproach`(検知ゲージ操作のたびに上書きされるライブスナップショット、エンディング判定には使えない)と異なり、一度trueになったら戻らない。`coveredTracks`を立てるコマンド(`rm`・履歴クリア等)は未実装のため現状は常にfalse。ラスボス・エンディング分岐そのものはまだ実装しておらず、この関数はまだどこからも呼ばれていない(次弾のスコープ)。
 - **VFSの潜在バグ修正(2026-07-28)**: `VirtualFileSystem`の既定cwdが`["home", "user"]`に固定されていたため、sshUserが`user`以外のホスト(`ops`/`staff`/`archive`等)にログインした直後は実在しないパスがcwdになり、相対パスでの`cat`/`ls`が全て失敗する潜在バグがあった(裏バイト③・④で初めて相対パス指定のミッションを作った際に発覚)。既存ミッションは絶対パスの指示文だったため表面化していなかった。`VirtualFileSystem`のコンストラクタで`/home`直下の最初のディレクトリを既定cwdにするよう修正(`src/fs/vfs.ts`)。
 
 ## ショック演出とボス1(2026-07-27新設)

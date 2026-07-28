@@ -9,9 +9,20 @@ import { GameState } from "../state/gameState";
  */
 const OPTIONAL_DISCOVERY_PATHS = new Set<string>(["/home/user/gigs/meridian/.internal_note.log"]);
 
+/**
+ * trueエンドのキーアイテム(design memo「バイト連鎖ミッションの段階設計」段階5参照)。
+ * 「運ぶ中身を盲目的に転送せず自分で検めるプレイヤーだけ」が発見できる、という条件を
+ * 満たすため、submitの正解判定ではなくcatでの閲覧そのものにフラグを紐づけてある
+ * (2026-07-28新設)。
+ */
+const TRUE_END_KEY_ITEM_PATHS = new Set<string>(["/home/custodian/vault/backups/.archive_notes"]);
+
 function applyCatDiscovery(absPath: string, gameState: GameState): void {
   if (OPTIONAL_DISCOVERY_PATHS.has(absPath)) {
     gameState.data.advancedPlayerFlags.exploredOptional = true;
+  }
+  if (TRUE_END_KEY_ITEM_PATHS.has(absPath)) {
+    gameState.data.endingFlags.trueEndKeyItemObtained = true;
   }
 }
 

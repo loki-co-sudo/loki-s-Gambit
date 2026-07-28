@@ -4,12 +4,19 @@
  * 2026-07-27、フェーズ1.5にて型のみ新設。実際に立てる処理はフェーズ2.5以降で実装する。
  */
 export interface AdvancedPlayerFlags {
-  /** 侵入後に痕跡を消す行動を取ったか(ログ削除・履歴クリア等)。 */
+  /** 侵入後に痕跡を消す行動を取ったか(ログ削除・履歴クリア等)。
+   *  2026-07-28時点、これを立てるコマンド(rm・履歴クリア等)は未実装のため常にfalse
+   *  (将来そのコマンドを追加する際に配線する想定、design memo参照)。 */
   coveredTracks: boolean;
-  /** スキャン等を強引に行わず、静かで検知されにくいやり方を選んだか。 */
+  /** 「今この瞬間」静かに立ち回れているかのライブスナップショット(検知ゲージ<40)。
+   *  攻撃コマンド実行のたびに上書きされるため、エンディング判定のような「達成できたか」の
+   *  判定には向かない(2026-07-28、advisor指摘)。そちらは`demonstratedQuietApproach`を使う。 */
   quietApproach: boolean;
   /** ミッションに必須ではない探索(隠しファイルの発見等)を行ったか。 */
   exploredOptional: boolean;
+  /** スキャン等を強引に行わず、静かで検知されにくいやり方を選んだことが一度でも確認できたか。
+   *  quietApproachと異なり一度trueになったら戻らない(2026-07-28新設、trueEnd判定用)。 */
+  demonstratedQuietApproach: boolean;
 }
 
 /**
@@ -50,6 +57,7 @@ export function registerDetectionEvent(
   gauge.scansByTarget[target] = count;
   gauge.level = Math.min(100, gauge.level + baseAmount + (count - 1) * escalation);
   gameState.data.advancedPlayerFlags.quietApproach = gauge.level < 40;
+  if (gauge.level < 40) gameState.data.advancedPlayerFlags.demonstratedQuietApproach = true;
   if (gauge.level >= 80) return "alert";
   if (gauge.level >= 55) return "warning";
   return "none";
@@ -84,6 +92,24 @@ export interface EndingFlags {
   badEndTriggered: boolean;
 }
 
+/**
+ * trueエンドに到達できる状態かどうかの判定(design memo「バイトモード」97行目〜)。
+ * キーアイテム入手(裏バイト⑤、盲目的に運ばず中身を検めたプレイヤーのみ)に加え、
+ * 「本物のハッカーらしい行動原理」を示す上級者フラグを最低1つ満たすことを条件にする
+ * (2026-07-28新設、フェーズ7第1弾)。`coveredTracks`を立てるコマンドが未実装のため、
+ * 実質`exploredOptional`/`demonstratedQuietApproach`のいずれかが条件になる。
+ * ラスボス・エンディング分岐そのもの(次弾)からはまだ呼ばれていない。
+ */
+export function isTrueEndReachable(gameState: GameState): boolean {
+  const { endingFlags, advancedPlayerFlags } = gameState.data;
+  return (
+    endingFlags.trueEndKeyItemObtained &&
+    (advancedPlayerFlags.exploredOptional ||
+      advancedPlayerFlags.demonstratedQuietApproach ||
+      advancedPlayerFlags.coveredTracks)
+  );
+}
+
 export interface GameStateData {
   version: number;
   advancedPlayerFlags: AdvancedPlayerFlags;
@@ -103,7 +129,12 @@ const CURRENT_VERSION = 1;
 export function createInitialGameStateData(): GameStateData {
   return {
     version: CURRENT_VERSION,
-    advancedPlayerFlags: { coveredTracks: false, quietApproach: false, exploredOptional: false },
+    advancedPlayerFlags: {
+      coveredTracks: false,
+      quietApproach: false,
+      exploredOptional: false,
+      demonstratedQuietApproach: false,
+    },
     detectionGauge: { level: 0, scansByTarget: {} },
     defenseScenarioProgress: { bossesCleared: [] },
     baitChainProgress: { currentStage: 0, droppedOut: false },
