@@ -5,6 +5,7 @@ import {
   createBoss2StoryScenario,
   createBoss3Scenario,
   createBoss3StoryScenario,
+  createDefenseTutorialScenario,
   createFinalGovForcesScenario,
   createFinalLokiScenario,
   createShockBossScenario,
@@ -56,6 +57,15 @@ function setViewportMetrics(): void {
   const keyboardOpen = vv ? window.innerHeight - vv.height - offsetTop > 0 : false;
   document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
 }
+
+/** final-showdown(動的分岐のため特別扱い)以外の防御ミッションの、mission.id→シナリオの対応表
+ *  (2026-07-28新設)。未登録のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、
+ *  DefenseConsole.start既定値)のまま。 */
+const DEFENSE_SCENARIOS_BY_MISSION_ID: Record<string, () => DefenseScenario> = {
+  "defense-tutorial": createDefenseTutorialScenario,
+  "defense-drill-2": createBoss2Scenario,
+  "defense-drill-3": createBoss3Scenario,
+};
 
 const MOBILE_ACTIONS_HTML = `
   <div class="input-row__mobile-actions">
@@ -131,9 +141,11 @@ interface AppLayout {
   thoughtOverlay: HTMLElement;
   thoughtScreen: HTMLElement;
   missionNavOverlay: HTMLElement;
+  missionNavWindow: HTMLElement;
   missionNavTitle: HTMLElement;
   missionNavScreen: HTMLElement;
   missionNavCloseBtn: HTMLButtonElement;
+  missionNavCollapseBtn: HTMLButtonElement;
 }
 
 function buildLayout(root: HTMLElement): AppLayout {
@@ -301,10 +313,11 @@ function buildLayout(root: HTMLElement): AppLayout {
         </div>
       </div>
       <div id="mission-nav-overlay" class="mission-nav-overlay hidden">
-        <div class="mission-nav-window">
+        <div id="mission-nav-window" class="mission-nav-window">
           <div class="mission-nav-titlebar">
             <span class="mission-nav-titlebar__icon">&#129517;</span>
             <span id="mission-nav-title" class="mission-nav-titlebar__title">ナビゲーション</span>
+            <button type="button" id="mission-nav-collapse-btn" class="mission-nav-collapse-btn" aria-label="折りたたむ/展開する">&#9660;</button>
             <button type="button" id="mission-nav-close-btn" class="mission-nav-close-btn" aria-label="close">&#10005;</button>
           </div>
           <div id="mission-nav-screen" class="mission-nav-screen"></div>
@@ -382,9 +395,11 @@ function buildLayout(root: HTMLElement): AppLayout {
     thoughtOverlay: root.querySelector("#thought-overlay") as HTMLElement,
     thoughtScreen: root.querySelector("#thought-screen") as HTMLElement,
     missionNavOverlay: root.querySelector("#mission-nav-overlay") as HTMLElement,
+    missionNavWindow: root.querySelector("#mission-nav-window") as HTMLElement,
     missionNavTitle: root.querySelector("#mission-nav-title") as HTMLElement,
     missionNavScreen: root.querySelector("#mission-nav-screen") as HTMLElement,
     missionNavCloseBtn: root.querySelector("#mission-nav-close-btn") as HTMLButtonElement,
+    missionNavCollapseBtn: root.querySelector("#mission-nav-collapse-btn") as HTMLButtonElement,
   };
 }
 
@@ -649,9 +664,11 @@ function main(): void {
     thoughtOverlay,
     thoughtScreen,
     missionNavOverlay,
+    missionNavWindow,
     missionNavTitle,
     missionNavScreen,
     missionNavCloseBtn,
+    missionNavCollapseBtn,
   } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
@@ -666,14 +683,17 @@ function main(): void {
   const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
   const missionNav = new MissionNav({
     overlayEl: missionNavOverlay,
+    windowEl: missionNavWindow,
     titleEl: missionNavTitle,
     screenEl: missionNavScreen,
     closeBtnEl: missionNavCloseBtn,
+    collapseBtnEl: missionNavCollapseBtn,
   });
   // 各モードの初回ミッションでのみナビゲーション窓を自動表示する(2026-07-28新設、
-  // ユーザー要望)。攻撃系=ミッション0(onboarding)、防御系=初回の訓練(defense-drill-1)。
+  // ユーザー要望)。攻撃系=ミッション0(onboarding)+探索チュートリアル(oliver-archive-hunt)、
+  // 防御系=入門編(defense-tutorial)+初回の訓練(defense-drill-1)。
   // TRAININGは既存のヒントUI(判断のポイントカード等)がすでにこの役割を担っているため対象外。
-  const NAV_MISSION_IDS = new Set(["onboarding", "defense-drill-1"]);
+  const NAV_MISSION_IDS = new Set(["onboarding", "oliver-archive-hunt", "defense-tutorial", "defense-drill-1"]);
   // 検知ゲージの自然減衰(design memo「検知ゲージの仕様確定」参照)。「急ぐと危ないが、
   // 少し待てば回復する」というトレードオフを表す。scansByTarget(対象ごとの累積回数)は
   // 減衰しない(一度目をつけられた相手は、以後も警戒されやすいまま)。
@@ -870,21 +890,17 @@ function main(): void {
       } else {
         missionNav.hide();
       }
-      // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化)。
+      // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化。
+      // 入門編チュートリアル追加を機にRecordへ整理し、三項演算子のネストを解消した)。
       // 未定義のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、DefenseConsole.start既定値)のまま。
-      // ラスボス(final-showdown)は受注(=挑戦)時点のendingFlags.badEndTriggeredを見て、
-      // 対峙する相手をロキ/政府側の戦力で出し分ける(design memo「第4幕・クライマックス」参照)。
+      // ラスボス(final-showdown)だけは受注(=挑戦)時点のendingFlags.badEndTriggeredを見る動的分岐が
+      // 必要なため、Recordには含めず特別扱いのままにする(design memo「第4幕・クライマックス」参照)。
       const isFinalShowdown = mission.id === "final-showdown";
-      const scenarioFactory: (() => DefenseScenario) | undefined =
-        mission.id === "defense-drill-2"
-          ? createBoss2Scenario
-          : mission.id === "defense-drill-3"
-            ? createBoss3Scenario
-            : isFinalShowdown
-              ? gameState.data.endingFlags.badEndTriggered
-                ? createFinalGovForcesScenario
-                : createFinalLokiScenario
-              : undefined;
+      const scenarioFactory: (() => DefenseScenario) | undefined = isFinalShowdown
+        ? gameState.data.endingFlags.badEndTriggered
+          ? createFinalGovForcesScenario
+          : createFinalLokiScenario
+        : DEFENSE_SCENARIOS_BY_MISSION_ID[mission.id];
       defenseConsole.start((won) => {
         if (won) {
           missions.markCompleted(mission.id);

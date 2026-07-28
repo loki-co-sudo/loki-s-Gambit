@@ -2866,7 +2866,8 @@ button {
   white-space: nowrap;
 }
 
-.mission-nav-close-btn {
+.mission-nav-close-btn,
+.mission-nav-collapse-btn {
   flex: 0 0 auto;
   background: none;
   border: none;
@@ -2878,7 +2879,8 @@ button {
   border-radius: 4px;
 }
 
-.mission-nav-close-btn:hover {
+.mission-nav-close-btn:hover,
+.mission-nav-collapse-btn:hover {
   background: rgba(240, 201, 118, 0.15);
 }
 
@@ -2891,6 +2893,13 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* パーツ選択モードではCOMMAND BUILDERが画面の大部分を占め、この窓のステップ一覧が
+   コマンドチップの上に重なって操作を妨げてしまう(実機確認で発見)。折りたたむと
+   タイトルバーだけが残り、コマンドチップの操作を邪魔しない高さになる。 */
+.mission-nav-window--collapsed .mission-nav-screen {
+  display: none;
 }
 
 .mission-nav-step {

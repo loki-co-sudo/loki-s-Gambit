@@ -22,6 +22,9 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   private ctx: DefenseCommandContext | null = null;
   private onFinish: ((won: boolean) => void) | null = null;
   private scenarioFactory: () => DefenseScenario = createBoss1Scenario;
+  /** 時間制限なしのチュートリアルで、どのコマンド名の解説(`DefenseCommand.tutorialNote`)を
+   *  既に表示したか(2026-07-28新設)。コマンド名ごとに一度だけ表示するための管理。 */
+  private explainedCommands = new Set<string>();
 
   constructor(el: DefenseConsoleElements) {
     super(el);
@@ -33,6 +36,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   start(onFinish: (won: boolean) => void, scenarioFactory: () => DefenseScenario = createBoss1Scenario): void {
     this.onFinish = onFinish;
     this.scenarioFactory = scenarioFactory;
+    this.explainedCommands.clear();
     // 入力行は画面(screenEl)の子要素として常駐しているため、それ以外の出力行だけを消す。
     this.el.screenEl.querySelectorAll(".line").forEach((el) => el.remove());
     this.el.resultOverlayEl.classList.add("hidden");
@@ -88,8 +92,12 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       this.el.stageBarEl.appendChild(seg);
     });
     this.el.stageLabelEl.textContent = `段階 ${snap.stageIndex + 1}/${KILL_CHAIN_STAGES.length}: ${snap.stage.label}`;
-    const remainMs = Math.max(0, snap.stageDurationMs - snap.stageElapsedMs);
-    this.el.timerEl.textContent = `残り ${Math.ceil(remainMs / 1000)}秒`;
+    if (this.engine.isUntimed) {
+      this.el.timerEl.textContent = "時間制限なし";
+    } else {
+      const remainMs = Math.max(0, snap.stageDurationMs - snap.stageElapsedMs);
+      this.el.timerEl.textContent = `残り ${Math.ceil(remainMs / 1000)}秒`;
+    }
   }
 
   protected buildCommandSpecs(): BuilderCommand[] {
@@ -114,6 +122,17 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   protected submitLine(value: string): void {
     if (!this.engine || !this.ctx || this.engine.currentOutcome !== "ongoing") return;
     this.print(`${PROMPT}${value}`);
+    // 時間制限なしのチュートリアルでは、コマンド名ごとに初回実行時だけ解説を挟む
+    // (2026-07-28新設)。「何を分析して、何を実行するコマンドか」を学びながら進める狙い。
+    if (this.engine.isUntimed) {
+      const name = value.trim().split(/\s+/)[0];
+      const cmd = DEFENSE_COMMANDS.get(name);
+      if (cmd?.tutorialNote && !this.explainedCommands.has(name)) {
+        this.explainedCommands.add(name);
+        for (const line of cmd.tutorialNote) this.print(line);
+        this.print("");
+      }
+    }
     runDefenseLine(value, this.ctx);
     if (this.mode === "parts" || this.mode === "fused") this.builder.render();
     if (this.mode !== "parts") this.focus();

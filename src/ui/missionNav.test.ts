@@ -5,10 +5,12 @@ import { MissionNav, MissionNavElements } from "./missionNav";
 function setup(): MissionNavElements {
   const overlayEl = document.createElement("div");
   overlayEl.classList.add("hidden");
+  const windowEl = document.createElement("div");
   const titleEl = document.createElement("span");
   const screenEl = document.createElement("div");
   const closeBtnEl = document.createElement("button");
-  return { overlayEl, titleEl, screenEl, closeBtnEl };
+  const collapseBtnEl = document.createElement("button");
+  return { overlayEl, windowEl, titleEl, screenEl, closeBtnEl, collapseBtnEl };
 }
 
 function makeMission(briefing: string[]): Mission {
@@ -71,5 +73,31 @@ describe("MissionNav", () => {
     nav.show(makeMission(["別の手順A", "別の手順B"]));
     const steps = el.screenEl.querySelectorAll(".mission-nav-step");
     expect(steps.length).toBe(2);
+  });
+
+  it("clicking the collapse button toggles the collapsed class and arrow direction", () => {
+    const el = setup();
+    const nav = new MissionNav(el);
+    nav.show(makeMission(["手順1"]));
+
+    el.collapseBtnEl.click();
+    expect(el.windowEl.classList.contains("mission-nav-window--collapsed")).toBe(true);
+    expect(el.collapseBtnEl.textContent).toBe("▲");
+
+    el.collapseBtnEl.click();
+    expect(el.windowEl.classList.contains("mission-nav-window--collapsed")).toBe(false);
+    expect(el.collapseBtnEl.textContent).toBe("▼");
+  });
+
+  it("show() resets the collapsed state for the new mission", () => {
+    const el = setup();
+    const nav = new MissionNav(el);
+    nav.show(makeMission(["手順1"]));
+    el.collapseBtnEl.click();
+    expect(el.windowEl.classList.contains("mission-nav-window--collapsed")).toBe(true);
+
+    nav.show(makeMission(["別の手順"]));
+    expect(el.windowEl.classList.contains("mission-nav-window--collapsed")).toBe(false);
+    expect(el.collapseBtnEl.textContent).toBe("▼");
   });
 });

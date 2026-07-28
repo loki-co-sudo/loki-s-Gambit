@@ -1,6 +1,7 @@
 import { VirtualFileSystem } from "./vfs";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createMeridianHrFileSystem } from "./meridianHr";
+import { createOliverArchiveFileSystem } from "./oliverArchive";
 import { createOutpostRelayFileSystem } from "./outpostRelay";
 import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
@@ -37,6 +38,14 @@ const HOSTS: HostDef[] = [
     sshUser: "user",
     sshPassword: "MindTheGap1",
     buildFs: createPracticeServerFileSystem,
+  },
+  {
+    ip: "10.0.2.60",
+    hostname: "oliver-archive",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "user",
+    sshPassword: "OldBoxes2021",
+    buildFs: createOliverArchiveFileSystem,
   },
   {
     ip: "10.0.2.15",

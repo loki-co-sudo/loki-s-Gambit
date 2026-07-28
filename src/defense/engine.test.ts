@@ -154,6 +154,44 @@ describe("DefenseEngine", () => {
     });
   });
 
+  describe("untimed scenario (時間制限なしのチュートリアル)", () => {
+    it("does not advance the stage when time passes", () => {
+      const engine = new DefenseEngine(() => ({ ...createBoss1Scenario(), untimed: true }));
+      engine.start();
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(engine.snapshot().stageIndex).toBe(0);
+      expect(engine.currentOutcome).toBe("ongoing");
+      engine.stop();
+    });
+
+    it("does not advance the stage when a benign target is mistakenly handled", () => {
+      const engine = new DefenseEngine(() => ({ ...createBoss1Scenario(), untimed: true }));
+      engine.investigateProcesses();
+      const result = engine.killProcess(118); // sshd, legit
+      expect(result).toMatchObject({ ok: true, malicious: false });
+      expect(engine.snapshot().stageIndex).toBe(0);
+    });
+
+    it("can still be won normally", () => {
+      const onWin = vi.fn();
+      const engine = new DefenseEngine(() => ({ ...createBoss1Scenario(), untimed: true }), { onWin });
+      engine.investigateProcesses();
+      engine.investigateConnections();
+      engine.investigatePersistence();
+      engine.killProcess(4471);
+      engine.blockConnection("conn-2");
+      engine.removePersistence("pers-2");
+      expect(onWin).toHaveBeenCalledTimes(1);
+    });
+
+    it("exposes isUntimed", () => {
+      const untimedEngine = new DefenseEngine(() => ({ ...createBoss1Scenario(), untimed: true }));
+      expect(untimedEngine.isUntimed).toBe(true);
+      const timedEngine = new DefenseEngine(createBoss1Scenario);
+      expect(timedEngine.isUntimed).toBe(false);
+    });
+  });
+
   describe("final boss (決着)", () => {
     it("wins the Loki route after clearing both rsync-daemon PIDs, the disguised nginx worker, both C2 connections, and all three malicious persistence entries", () => {
       const onWin = vi.fn();

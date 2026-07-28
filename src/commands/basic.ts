@@ -144,9 +144,14 @@ const COMMON_GREP_PATTERNS = ["Failed", "Accepted", "root", "error", "invalid"];
 
 export const grep: Command = {
   name: "grep",
-  summary: "キーワードを含む行を抽出する",
-  usage: "grep <keyword> <file>",
+  summary: "キーワードを含む行を抽出する(-rでディレクトリ配下を再帰検索)",
+  usage: "grep [-r] <keyword> <file|dir>",
   parts: [
+    {
+      label: "オプション(配下をまとめて探す場合は -r、省略可)",
+      getChoices: () => ["-r"],
+      optional: true,
+    },
     {
       label: "検索パターン",
       getChoices: () => COMMON_GREP_PATTERNS,
@@ -154,17 +159,32 @@ export const grep: Command = {
       freeTextPlaceholder: "例: 192.168",
     },
     {
-      label: "対象ファイル",
-      getChoices: (ctx) => fileNames(ctx),
+      label: "対象ファイル/ディレクトリ",
+      getChoices: (ctx) => [...fileNames(ctx), ...dirNames(ctx)],
       allowFreeText: true,
     },
   ],
   run(args, ctx) {
-    if (args.length < 2) {
-      ctx.printError("grep: usage: grep <keyword> <file>");
+    const recursive = args.includes("-r");
+    const rest = args.filter((a) => a !== "-r");
+    if (rest.length < 2) {
+      ctx.printError("grep: usage: grep [-r] <keyword> <file|dir>");
       return;
     }
-    const [keyword, path] = args;
+    const [keyword, path] = rest;
+    if (recursive) {
+      const hits = ctx.session.vfs
+        .walkFiles(path)
+        .flatMap(({ path: filePath, file: f }) =>
+          f.content.split("\n").filter((line) => line.includes(keyword)).map((line) => `${filePath}: ${line}`),
+        );
+      if (hits.length === 0) {
+        ctx.print(`grep: '${keyword}' に一致する行は見つからなかった`);
+        return;
+      }
+      for (const hit of hits) ctx.print(hit);
+      return;
+    }
     const result = ctx.session.vfs.readFile(path);
     if (!result.ok) {
       ctx.printError(result.error);

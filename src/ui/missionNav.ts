@@ -2,9 +2,11 @@ import { Mission } from "../missions/missionManager";
 
 export interface MissionNavElements {
   overlayEl: HTMLElement;
+  windowEl: HTMLElement;
   titleEl: HTMLElement;
   screenEl: HTMLElement;
   closeBtnEl: HTMLButtonElement;
+  collapseBtnEl: HTMLButtonElement;
 }
 
 /**
@@ -15,8 +17,15 @@ export interface MissionNavElements {
  * 独立したクラスとして新設した(演出のclear/hideに巻き込まれるとナビゲーションが消えてしまう)。
  * 呼び出し元(main.ts)が「どのミッションで表示するか(=各モードの初回ミッション)」を判断し、
  * 表示/非表示を呼び分ける想定。プレイヤーが閉じるボタンで能動的に閉じられる。
+ *
+ * **折りたたみ機能(2026-07-28追加)**: パーツ選択モードでは COMMAND BUILDER が画面の
+ * かなりの面積を占めるため、この窓がコマンドチップの上に重なり操作を妨げてしまう
+ * (実機確認で発見)。タイトルバーだけ残してステップ一覧を畳める▼/▲ボタンを追加し、
+ * 邪魔な時はワンタップで退避できるようにした。既定は展開(初心者がまず手順を見られるように)。
  */
 export class MissionNav {
+  private collapsed = false;
+
   constructor(
     private readonly el: MissionNavElements,
     onClose?: () => void,
@@ -25,9 +34,19 @@ export class MissionNav {
       this.hide();
       onClose?.();
     });
+    this.el.collapseBtnEl.addEventListener("click", () => this.toggleCollapse());
+  }
+
+  private toggleCollapse(): void {
+    this.collapsed = !this.collapsed;
+    this.el.windowEl.classList.toggle("mission-nav-window--collapsed", this.collapsed);
+    this.el.collapseBtnEl.textContent = this.collapsed ? "▲" : "▼";
   }
 
   show(mission: Mission): void {
+    this.collapsed = false;
+    this.el.windowEl.classList.remove("mission-nav-window--collapsed");
+    this.el.collapseBtnEl.textContent = "▼";
     this.el.titleEl.textContent = `ナビゲーション — ${mission.title}`;
     this.el.screenEl.replaceChildren();
     mission.briefing.forEach((step, i) => {

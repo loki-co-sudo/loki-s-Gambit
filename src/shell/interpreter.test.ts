@@ -65,6 +65,16 @@ describe("runLine", () => {
     expect(env.lines.some((l) => l.includes("192.168.1.100"))).toBe(true);
   });
 
+  it("greps recursively under a directory with -r, prefixing each hit with its path", async () => {
+    await runLine("grep -r Failed /var/log", env.ctx);
+    expect(env.lines.some((l) => l.includes("/var/log/auth.log:") && l.includes("192.168.1.100"))).toBe(true);
+  });
+
+  it("reports no matches for a recursive grep that finds nothing", async () => {
+    await runLine("grep -r nosuchkeywordatall /var/log", env.ctx);
+    expect(env.lines.some((l) => l.includes("見つからなかった"))).toBe(true);
+  });
+
   it("completes mission 0 through submit", async () => {
     env.missions.accept("onboarding");
     await runLine("submit letmein123", env.ctx);
@@ -81,6 +91,22 @@ describe("runLine", () => {
     env.pendingAnswers.push("MindTheGap1");
     await runLine("ssh user@10.0.2.50", env.ctx);
     expect(env.session.current.hostname).toBe("oliver-test");
+  });
+
+  it("completes mission 0.5 (filesystem navigation tutorial) through submit", async () => {
+    env.missions.accept("oliver-archive-hunt");
+    await runLine("submit legacy-admin-2021", env.ctx);
+    expect(env.missions.missions.find((m) => m.id === "oliver-archive-hunt")?.completed).toBe(true);
+  });
+
+  it("connects to the archive host and finds the keyword via grep -r using the exact hint from the handover note", async () => {
+    env.pendingAnswers.push("OldBoxes2021");
+    await runLine("ssh user@10.0.2.60", env.ctx);
+    expect(env.session.current.hostname).toBe("oliver-archive");
+
+    // handover-notes.txt が実際に教える検索キーワードは "HANDOVER"(切り詰めた断片ではない)。
+    await runLine("grep -r HANDOVER /srv/backups", env.ctx);
+    expect(env.lines.some((l) => l.includes("/srv/backups/2021/config/settings.txt:") && l.includes("legacy-admin-2021"))).toBe(true);
   });
 
   it("completes mission 1 through submit", async () => {

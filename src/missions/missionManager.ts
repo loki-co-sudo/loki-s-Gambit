@@ -140,6 +140,64 @@ export class MissionManager {
       },
     },
     {
+      // コマンドライン操作の基礎(pwd/ls/cdでの探索、grep -rでの横断検索)を学ぶ探索系
+      // チュートリアル(2026-07-28新設、ユーザー要望)。ログ解析(ミッション1)がいきなり
+      // 「解析」から入るため、その前段としてディレクトリ探索そのものを練習させる狙い。
+      // 番号を割り込ませると既存の「ミッション1=ログ解析」等の呼称と食い違うため、
+      // 番号は振らず「ミッション0.5」として扱う(オリヴァーからの追加の頼み事という体裁)。
+      id: "oliver-archive-hunt",
+      title: "ミッション0.5: 昔のバックアップ整理",
+      briefing: [
+        "オリヴァーの古いバックアップサーバー(10.0.2.60)にSSH接続せよ。",
+        "ssh user@10.0.2.60 (パスワードは `mail` コマンドで依頼メールの本文を確認せよ)。",
+        "archive/ 以下を pwd / ls / cd で探索し、引き継ぎメモ(handover-notes.txt)を cat で読め。",
+        "メモの手がかりをもとに `grep -r <キーワード> <フォルダ>` で /srv/backups 以下から本物の設定ファイルを見つけ、cat で中身を確認せよ。",
+        "見つけた値を `submit <値>` で報告せよ。",
+      ],
+      mail: {
+        fromName: "オリヴァー",
+        from: "oliver.hart@postbox.example",
+        subject: "もう一つだけ頼みたいんだけど",
+        preview: "この前は助かった。実はもう一つ、昔のPCのバックアップ整理を手伝ってほしくて……",
+        timestamp: "07/11 19:20",
+        displayOrder: 1.5,
+        body: [
+          "この前は本当に助かった、ありがとう。",
+          "",
+          "図々しいついでにもう一つ頼みたいことがある。前の会社を辞めた時、",
+          "何台かのPCのバックアップをまるごと1台のサーバーに放り込んだんだが、",
+          "どこに何を置いたか自分でもさっぱり分からなくなっていて……。",
+          "",
+          "接続情報:",
+          "  ssh user@10.0.2.60",
+          "  パスワード: OldBoxes2021",
+          "",
+          "archive/ の中を掘っていくと、引き継ぎに関するメモがどこかにあるはずだ。",
+          "見つけた値を `submit <値>` の形で教えてくれ。",
+          "",
+          "- オリヴァー",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 1.5,
+      requiresMissionId: "onboarding",
+      submit: {
+        answer: "legacy-admin-2021",
+        successMessage: "正解！ 引き継ぎメモに書かれていた設定値を特定した。ミッション0.5クリア。",
+        successBanner: [
+          "[SEARCH COMPLETE] ----------------------------------",
+          "  発見: /srv/backups/2021/config/settings.txt (legacy-admin-2021)",
+          "  評価: 探索コマンドを使いこなした — ミッション0.5 CLEAR",
+          "-----------------------------------------------------",
+        ],
+        incorrectMessage: () => "不正解: /srv/backups 以下をもう一度 grep -r で確認せよ。",
+        reward: 30,
+        rewardLabel: "ミッション0.5報酬(オリヴァーからのお礼)",
+      },
+    },
+    {
       id: "log-analysis",
       title: "ミッション1: 不正アクセスの調査",
       briefing: [
@@ -169,7 +227,7 @@ export class MissionManager {
       completed: false,
       read: false,
       timelineOrder: 2,
-      requiresMissionId: "onboarding",
+      requiresMissionId: "oliver-archive-hunt",
       submit: {
         answer: "192.168.1.100",
         successMessage: "正解！ 不正アクセス元IP 192.168.1.100 を特定した。ミッション1クリア。",
@@ -343,6 +401,44 @@ export class MissionManager {
           text: `${flag}? それは他の連中と変わらない、いつも通りのアクセスだ。もう一度 auth.log を洗い直してくれ。`,
         }),
       },
+    },
+    {
+      // 防御パートの入門編チュートリアル(2026-07-28新設、ユーザー要望)。既存の
+      // defense-drill-1(時間制限あり・実戦形式)の前段として、時間制限なし・誤操作しても
+      // 対応失敗にならない環境で、各コマンドの意味を解説付きでじっくり学べるようにする
+      // (`DefenseScenario.untimed`、`DefenseCommand.tutorialNote`)。
+      id: "defense-tutorial",
+      title: "訓練0: インシデントレスポンス入門",
+      kind: "defense",
+      briefing: [
+        "時間制限はない。まずは調査コマンド ps / ss / crontab -l をそれぞれ実行し、",
+        "表示される解説を読んで「何を調べるコマンドか」を確認せよ。",
+        "怪しいプロセス・通信・永続化設定を見つけたら、kill / block / remove でそれぞれ対応せよ。",
+        "正規のものを誤って対応しても、このミッションでは対応失敗にはならない。",
+      ],
+      mail: {
+        fromName: "社内セキュリティチーム",
+        from: "root@corpsec.co.uk",
+        subject: "インシデント対応 入門編のご案内",
+        preview: "実戦訓練の前に、まずは操作に慣れるための入門編を用意した。",
+        timestamp: "07/12 12:00",
+        displayOrder: 5.5,
+        body: [
+          "お疲れ様です。",
+          "",
+          "この後の実戦形式の訓練に入る前に、まずは操作そのものに慣れてもらうための",
+          "入門編を用意しました。こちらには時間制限がなく、コマンドを打つたびに",
+          "「そのコマンドが何を調べる/実行するものか」の解説が表示されます。",
+          "",
+          "焦らず ps → ss → crontab -l の順に試し、見つけた不審な点を",
+          "kill / block / remove で一つずつ対応してみてください。",
+          "",
+          "- 社内セキュリティチーム",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
     },
     {
       id: "defense-drill-1",

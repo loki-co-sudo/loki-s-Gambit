@@ -49,6 +49,21 @@ describe("VirtualFileSystem", () => {
     }
   });
 
+  it("walkFiles recursively lists files under a directory with absolute paths", () => {
+    const vfs = createInitialFileSystem();
+    const results = vfs.walkFiles("/var/log");
+    const paths = results.map((r) => r.path);
+    expect(paths).toContain("/var/log/auth.log");
+    // ディレクトリ自体は含まれない、ファイルのみ列挙される。
+    expect(results.every((r) => r.file.type === "file")).toBe(true);
+  });
+
+  it("walkFiles returns an empty array for a missing or non-directory path", () => {
+    const vfs = createInitialFileSystem();
+    expect(vfs.walkFiles("/no/such/place")).toEqual([]);
+    expect(vfs.walkFiles("/home/user/hint.txt")).toEqual([]);
+  });
+
   it("round-trips through toJSON/fromJSON, including player edits and cwd", () => {
     const vfs = createInitialFileSystem();
     vfs.changeDir("/var/log");

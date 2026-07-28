@@ -45,11 +45,15 @@ export interface DefensePersistence {
 
 export interface DefenseScenario {
   title: string;
-  /** 1段階あたりの猶予(ミリ秒)。仮の値、要調整。 */
+  /** 1段階あたりの猶予(ミリ秒)。仮の値、要調整。`untimed`時は無視される。 */
   stageDurationMs: number;
   processes: DefenseProcess[];
   connections: DefenseConnection[];
   persistence: DefensePersistence[];
+  /** trueの場合、時間経過によるステージ進行も、無害な対象への誤操作によるペナルティ進行も
+   *  発生しない(2026-07-28新設、時間制限なしのチュートリアル向け)。誤操作時のエラー
+   *  メッセージ("これは正規のプロセスだった"等)自体は変えず、それ自体を学びとして提示する。 */
+  untimed?: boolean;
 }
 
 export function createBoss1Scenario(): DefenseScenario {
@@ -76,6 +80,46 @@ export function createBoss1Scenario(): DefenseScenario {
       {
         id: "pers-2",
         description: "*/5 * * * * /tmp/.x/agent --resume",
+        malicious: true,
+        removed: false,
+        discovered: false,
+      },
+    ],
+  };
+}
+
+/**
+ * 防御パートの入門編チュートリアル(2026-07-28新設、ユーザー要望)。時間制限なし
+ * (`untimed: true`)で、各コマンドの解説(`DefenseCommand.tutorialNote`)を見ながら
+ * ps/ss/crontab -l → kill/block/remove の基本フローをじっくり練習できる。ボス1と同じく
+ * 偽装なしの明白な構成にしてある(序盤は直読みで解ける設計を保つ、design memo「難易度
+ * カーブ」参照。ボス2のような紛らわしい偽装は入門編には持ち込まない)。
+ */
+export function createDefenseTutorialScenario(): DefenseScenario {
+  return {
+    title: "インシデント対応 入門編",
+    stageDurationMs: 90_000,
+    untimed: true,
+    processes: [
+      { pid: 101, name: "sshd", malicious: false, killed: false, discovered: false },
+      { pid: 102, name: "cron", malicious: false, killed: false, discovered: false },
+      { pid: 6660, name: "sh -c /tmp/.evil/backdoor", malicious: true, killed: false, discovered: false },
+    ],
+    connections: [
+      { id: "conn-1", remoteIp: "203.0.113.50", port: 443, malicious: false, blocked: false, discovered: false },
+      { id: "conn-2", remoteIp: "198.51.100.99", port: 6666, malicious: true, blocked: false, discovered: false },
+    ],
+    persistence: [
+      {
+        id: "pers-1",
+        description: "0 4 * * * /usr/sbin/logrotate",
+        malicious: false,
+        removed: false,
+        discovered: false,
+      },
+      {
+        id: "pers-2",
+        description: "*/5 * * * * /tmp/.evil/backdoor --resume",
         malicious: true,
         removed: false,
         discovered: false,
@@ -430,6 +474,10 @@ export class DefenseEngine {
 
   private tick(): void {
     if (this.outcome !== "ongoing") return;
+    if (this.scenario.untimed) {
+      this.callbacks.onTick?.(this.snapshot());
+      return;
+    }
     this.stageElapsedMs += TICK_MS;
     if (this.stageElapsedMs >= this.scenario.stageDurationMs) {
       this.advanceStage();
@@ -437,9 +485,16 @@ export class DefenseEngine {
     this.callbacks.onTick?.(this.snapshot());
   }
 
-  /** キルチェーンを1段階進める。通常は時間切れで、過剰反応時はペナルティとして呼ばれる。 */
+  get isUntimed(): boolean {
+    return this.scenario.untimed ?? false;
+  }
+
+  /** キルチェーンを1段階進める。通常は時間切れで、過剰反応時はペナルティとして呼ばれる。
+   *  `untimed`シナリオではどちらの経路でも呼ばれても何もしない(時間制限なしのチュートリアル、
+   *  誤操作してもキルチェーンが進まない)。 */
   private advanceStage(): void {
     if (this.outcome !== "ongoing") return;
+    if (this.scenario.untimed) return;
     this.stageIndex++;
     this.stageElapsedMs = 0;
     this.callbacks.onStageAdvance?.(this.snapshot());

@@ -112,6 +112,30 @@ export class VirtualFileSystem {
     return { ok: true };
   }
 
+  /**
+   * 指定ディレクトリ配下を再帰的に辿り、ファイルを絶対パス付きで列挙する(2026-07-28新設、
+   * `grep -r`向け)。`resolveNode`は内部専用のため、`stat`のような単一ノード取得では
+   * 「配下すべてのファイル」を集められず、この探索専用メソッドが必要になる。
+   */
+  walkFiles(path: string = "."): { path: string; file: VFile }[] {
+    const startSegments = this.resolvePath(path);
+    const startNode = this.resolveNode(startSegments);
+    if (!startNode || startNode.type !== "dir") return [];
+    const results: { path: string; file: VFile }[] = [];
+    const walk = (node: VDir, segments: string[]): void => {
+      for (const child of node.children.values()) {
+        const childSegments = [...segments, child.name];
+        if (child.type === "file") {
+          results.push({ path: this.pathToString(childSegments), file: child });
+        } else {
+          walk(child, childSegments);
+        }
+      }
+    };
+    walk(startNode, startSegments);
+    return results;
+  }
+
   readFile(path: string): { ok: true; content: string } | { ok: false; error: string } {
     const node = this.resolveNode(this.resolvePath(path));
     if (!node) return { ok: false, error: `cat: ${path}: No such file or directory` };
