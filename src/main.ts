@@ -166,7 +166,7 @@ function buildLayout(root: HTMLElement): AppLayout {
         <nav id="app-menu" class="app-menu hidden">
           <button type="button" class="app-menu__item" data-tab="mail">&#9993; MAIL</button>
           <button type="button" class="app-menu__item" data-tab="chat">&#128172; CHAT</button>
-          <button type="button" class="app-menu__item" data-tab="bank">&#165; BANK</button>
+          <button type="button" class="app-menu__item" data-tab="bank">&#163; BANK</button>
           <button type="button" class="app-menu__item" data-tab="news">&#128240; NEWS</button>
           <button type="button" class="app-menu__item" data-tab="training">&#127919; TRAINING</button>
           <button type="button" class="app-menu__item" data-tab="terminal">&gt;_ TERMINAL</button>
