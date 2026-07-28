@@ -216,7 +216,7 @@ design memo「第4幕・クライマックス」のラスボス戦・エンデ�
   - **trueエンド**: 「……ああ、そういうことか」→「この対決自体が、仕組まれていた」→「乗ってやる」。ロキとの対決自体がロキ自身の仕組んだ試練(Gambit)だったと自覚する(design memo「true endの正体」参照)。
   - **通常エンド**: 「……終わった、のか」→ 倒したのは「ロキと呼ばれていた誰か」というスケープゴートだった、という違和感を残したまま終わる。
 - **バッドエンドの入力方式演出(`ConsoleBase.unlockPartsMode()`)**: design memo「失っていたはずの操作の"滑らかさ"が戻ってくる」を、既存の`InputMode`(手打ち/パーツ選択の2値)の範囲内で実現した——`lockPartsMode()`で無効化していたパーツ選択ボタンを再度有効化するだけで、新しい入力モードは追加していない。`GameState.data.shockOccurred`はあえて変更しない(ショックが起きた事実自体は記録上残る)。
-- **trueエンド専用の入力方式(パーツ選択でも手打ちでもない第三の状態)は未実装**: `InputMode`は`ConsoleBase.applyMode`・`onModeApplied`・モード切替ボタン・`reflectDraft`・CSS(`window-stack--split`等)を横断する二値の型で、第三の値を足すには全箇所に手を入れる必要があり、専用のブラウザ確認が要る(advisor指摘)。次回の増分として残す。
+- **trueエンド専用の第三の入力状態(`ConsoleBase.enableFusedMode()`、2026-07-28新設)**: `InputMode`を`"typed" | "parts" | "fused"`の3値に拡張。「両方が融合した」を、パーツ選択(ビルダー表示)と手打ち(入力欄有効)の相互排他をやめて両立させることで字義通りに実現した——ビルダーで組んだ下書きが入力欄にそのまま反映され(`reflectDraft`)、そこから手で書き換えて実行できる。モード切替ボタンは`enableFusedMode()`で両方とも無効化(以後typed/partsへ後戻りする意味がないため)、CSSは`.mode-toggle--fused`で2つのボタンを1本の帯に見せる金色の縁取り+「融合済み」ラベルを付け、ターミナル本来の文字色(緑)は変えない。Terminal/TrainingConsole/DefenseConsoleの3コンソール全てに適用し、`playEndingSequence`がtrueエンドを判定した直後、バッドエンドの`unlockPartsMode()`と同じタイミングで呼ばれる。
 
 ## 二面性の示唆(Tier0〜Tier3、2026-07-28新設)
 

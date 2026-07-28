@@ -521,9 +521,9 @@ async function playMemoryHintSequence(thoughts: ThoughtWindow): Promise<void> {
  * `badEndTriggered` → `isTrueEndReachable()` → 通常エンドの順(advisor確認済み: 段階7まで
  * 進めた場合、最終決戦の相手自体がロキから政府側の戦力に切り替わるため、trueエンドが要求する
  * 「ロキとの対決」自体が成立しない。バッドエンドがtrueエンドより優先されるのはこのため)。
- * エピローグ専用の新規ビューは設けず、既存のThoughtWindowで完結させる(advisor提案、
- * 「パーツ選択/手打ちが融合した第三の入力状態」というtrueエンド用の新規UIモードは
- * このプロトタイプでは見送り、次弾のスコープとして残す)。
+ * エピローグ専用の新規ビューは設けず、既存のThoughtWindowで完結させる。trueエンド確定時は
+ * 独白の後、呼び出し元が各コンソールの`enableFusedMode()`を呼び、パーツ選択/手打ちが
+ * 融合した第三の入力状態へ切り替える(design memo「コマンド入力方式」、2026-07-28実装)。
  */
 async function playEndingSequence(gameState: GameState, thoughts: ThoughtWindow): Promise<"normal" | "bad" | "true"> {
   const ending = gameState.data.endingFlags.badEndTriggered
@@ -854,6 +854,12 @@ function main(): void {
                 terminal.unlockPartsMode();
                 defenseConsole.unlockPartsMode();
                 trainingConsole.unlockPartsMode();
+              } else if (ending === "true") {
+                // trueエンド: ロキの記憶(パーツ選択)と自分自身の経験(手打ち)が統合された
+                // 第三の入力状態へ切り替える(design memo「コマンド入力方式」、2026-07-28実装)。
+                terminal.enableFusedMode();
+                defenseConsole.enableFusedMode();
+                trainingConsole.enableFusedMode();
               }
             });
             return;

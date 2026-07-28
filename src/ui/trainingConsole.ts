@@ -150,9 +150,10 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     } finally {
       this.el.inputEl.disabled = this.mode === "parts";
       this.updatePromptLabel();
-      if (this.mode === "parts") {
+      if (this.mode === "parts" || this.mode === "fused") {
         this.builder.render();
-      } else {
+      }
+      if (this.mode !== "parts") {
         this.focus();
       }
     }

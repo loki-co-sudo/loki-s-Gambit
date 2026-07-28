@@ -866,6 +866,41 @@ button {
   cursor: not-allowed;
 }
 
+/* trueエンド専用「融合」状態: パーツ選択と手打ちが統合され、切り替えボタン自体が
+   役目を終えたことを金色の縁取りで示す(2026-07-28新設)。文字色はあえて緑のまま変えない
+   ——変化は「入力方式そのもの」ではなく「切り替えの必要が消えたこと」なので、
+   ターミナル本来の色調は保つ(design memo「コマンド入力方式」)。 */
+.mode-toggle--fused {
+  position: relative;
+  gap: 0;
+}
+
+.mode-toggle--fused .mode-toggle__btn:disabled {
+  opacity: 1;
+  cursor: default;
+  border-color: #d9b34a;
+  box-shadow: 0 0 10px rgba(217, 179, 74, 0.35);
+}
+
+.mode-toggle--fused .mode-toggle__btn:first-child {
+  border-radius: 6px 0 0 6px;
+  border-right: none;
+}
+
+.mode-toggle--fused .mode-toggle__btn:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.mode-toggle--fused::after {
+  content: "融合済み";
+  position: absolute;
+  top: -18px;
+  right: 0;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #d9b34a;
+}
+
 .command-builder-container {
   flex: 1 1 auto;
   min-height: 0;

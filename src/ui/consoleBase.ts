@@ -2,7 +2,10 @@ import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, CommandBuilder } from "./commandBuilder";
 import { typewriteInto, TypewriterHandle } from "./typewriter";
 
-export type InputMode = "typed" | "parts";
+/** "fused"はtrueエンド専用の第三の状態(design memo「コマンド入力方式」参照、2026-07-28新設)。
+ *  ビルダー(ロキの記憶=学習データ)と手打ち(自分自身の経験)を同時に生かせる状態——
+ *  ビルダーで組んだ下書きをそのまま手で書き換えて実行できる、両者の統合を表す。 */
+export type InputMode = "typed" | "parts" | "fused";
 
 /** Terminal/TrainingConsole/DefenseConsoleの3コンソールに共通する画面要素。 */
 export interface ConsoleBaseElements {
@@ -170,21 +173,37 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     if (partsBtn) partsBtn.disabled = false;
   }
 
+  /** trueエンド専用: パーツ選択と手打ちが融合した第三の状態に切り替える(2026-07-28新設)。
+   *  design memo「コマンド入力方式」——ロキの記憶(学習データ)と、自分自身が積んだ経験が
+   *  一つに統合されたことの表現。ビルダーと入力欄を同時に生かし、モード切替ボタン自体は
+   *  役目を終えたものとして両方無効化する(以後typed/partsへ後戻りする意味がないため)。 */
+  enableFusedMode(): void {
+    this.el.modeToggleEl.querySelectorAll<HTMLButtonElement>(".mode-toggle__btn").forEach((btn) => {
+      btn.disabled = true;
+    });
+    this.el.modeToggleEl.classList.add("mode-toggle--fused");
+    this.applyMode("fused", { silent: true });
+  }
+
   protected applyMode(mode: InputMode, opts?: { silent?: boolean }): void {
     this.mode = mode;
     this.el.modeToggleEl
       .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
-    this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
+    this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts" || mode === "fused");
     // 手打ちモードの入力欄はキーボード表示中に固定される対象になる(実際に固定するかは
     // <html class="keyboard-open">が付いているか=ソフトキーボードが開いているかで決まる。CSS側参照)。
-    this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
-    // 上画面はパーツ選択モードでも隠さず、組み立て中のコマンドをライブ表示する。
+    // fusedも入力欄が常に生きている状態のため、typedと同じ扱いにする。
+    this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed" || mode === "fused");
+    // 上画面はパーツ選択モードでのみ隠す(fusedは組み立て中のコマンドを見せつつ、直接編集もできる)。
     this.el.inputEl.disabled = mode === "parts";
     setInputValue(this.el.inputEl, "");
-    if (mode === "parts") {
+    // fusedはビルダー表示(parts側)と入力欄の生きた状態(typed側)を両立させるため、
+    // 「ビルダーを描画する」と「フォーカスする」のどちらも切り捨てない。
+    if (mode === "parts" || mode === "fused") {
       this.builder.render();
-    } else if (!opts?.silent) {
+    }
+    if (mode !== "parts" && !opts?.silent) {
       this.focus();
     }
     this.onModeApplied(mode);
@@ -195,7 +214,7 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
 
   /** コマンドビルダーで組み立て中の内容を、入力欄にそのまま映す。 */
   protected reflectDraft(draft: string): void {
-    if (this.mode !== "parts") return;
+    if (this.mode !== "parts" && this.mode !== "fused") return;
     setInputValue(this.el.inputEl, draft);
   }
 

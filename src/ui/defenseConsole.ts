@@ -115,8 +115,8 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     if (!this.engine || !this.ctx || this.engine.currentOutcome !== "ongoing") return;
     this.print(`${PROMPT}${value}`);
     runDefenseLine(value, this.ctx);
-    if (this.mode === "parts") this.builder.render();
-    if (this.mode === "typed") this.focus();
+    if (this.mode === "parts" || this.mode === "fused") this.builder.render();
+    if (this.mode !== "parts") this.focus();
   }
 
   private finish(won: boolean): void {

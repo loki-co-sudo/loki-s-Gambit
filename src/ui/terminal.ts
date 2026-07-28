@@ -366,7 +366,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   protected onModeApplied(mode: InputMode): void {
-    this.el.shortcutsEl.classList.toggle("hidden", mode !== "typed");
+    // ショートカット行は入力欄が生きている(=手で打てる)モードでのみ表示する(typed/fused)。
+    this.el.shortcutsEl.classList.toggle("hidden", mode === "parts");
   }
 
   protected printError(line = ""): void {
@@ -467,12 +468,13 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     try {
       await runLine(value, this.ctx);
     } finally {
-      // パーツ選択モードでは実行中も含め常に無効化しておく(手打ちモードでのみ再度有効化)。
+      // パーツ選択モードでは実行中も含め常に無効化しておく(手打ち/fusedモードでのみ再度有効化)。
       this.el.inputEl.disabled = this.mode === "parts";
       this.updatePromptLabel();
-      if (this.mode === "parts") {
+      if (this.mode === "parts" || this.mode === "fused") {
         this.builder.render();
-      } else {
+      }
+      if (this.mode !== "parts") {
         this.focus();
       }
     }
@@ -645,9 +647,10 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     // 入力欄の再有効化・フォーカス処理をここで自前で行う必要がある。
     this.updatePromptLabel();
     this.el.inputEl.disabled = this.mode === "parts";
-    if (this.mode === "parts") {
+    if (this.mode === "parts" || this.mode === "fused") {
       this.builder.render();
-    } else {
+    }
+    if (this.mode !== "parts") {
       this.focus();
     }
   }
