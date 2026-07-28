@@ -190,6 +190,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
      *  ボス2導入の独白はTERMINAL本体ではなくこちらに表示される。未指定時は演出自体をスキップせず、
      *  従来通りTERMINAL本体に出す(フォールバック)。 */
     thoughts?: ThoughtWindow,
+    /** ボス3(幾重の永続化)の導入モノローグが終わった直後に呼ばれる(2026-07-28新設、フェーズ5)。
+     *  main.ts側がこれを受けて防御コンソール(ボス3)を起動する想定。 */
+    onBoss3SequenceComplete?: () => void,
   ) {
     super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
@@ -214,6 +217,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
         : undefined,
       triggerBoss2: onBoss2SequenceComplete
         ? () => void this.playBoss2Sequence(onBoss2SequenceComplete)
+        : undefined,
+      triggerBoss3: onBoss3SequenceComplete
+        ? () => void this.playBoss3Sequence(onBoss3SequenceComplete)
         : undefined,
     };
 
@@ -268,6 +274,35 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     await line("あれ……この端末、さっき自分が打った覚えのないログが残ってる……？");
     await sleep(1500);
     await line("……気のせいじゃない。何かが、こっちの中に入り込んでいる。", true);
+    await sleep(1300);
+    this.thoughts?.hide();
+    onComplete();
+  }
+
+  /**
+   * ボス3(幾重の永続化)の導入。裏バイト④(outpost-relay内部の制限区画への到達)の直後に発生する。
+   * design memo「二面性の示唆タイミング・強度」Tier2(第3幕、「事故によるショック」という表の
+   * 説明が明示的に揺らぐ。ただし「自分=ロキ」とはまだ断定させない)を実装する。ボス1の
+   * 「頭が痛い」というショック自体は表向きの説明として維持したまま、**その説明では
+   * 辻褄が合わない具体的な事実(発作中のはずの数分間、端末の操作ログだけは途切れず
+   * 続いていた)**を突きつける。Tier0・Tier1と違い「気づいた人だけのボーナス」ではなく、
+   * 全プレイヤーが必ず目にする(design memo「見つけた人だけのボーナス」からTier2で外れる、
+   * という強度カーブの明文化通り)。
+   */
+  private async playBoss3Sequence(onComplete: () => void): Promise<void> {
+    this.thoughts?.clear();
+    const line = (text: string, error = false) =>
+      this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
+    await sleep(900);
+    await line("……この区画、思っていたより深い。踏み込むんじゃなかったか——いや、今更だ。");
+    await sleep(1300);
+    await line("……そういえば、あの『発作』の夜のログを見返したことがなかった。");
+    await sleep(1500);
+    await line("確認してみると——おかしい。頭が痛くて何も考えられなかったはずの数分間、端末の操作ログだけは、途切れず続いている。");
+    await sleep(1600);
+    await line("……あれは、本当に自分だったのか？", true);
+    await sleep(1200);
+    await line("……今は考えている場合じゃない。来る。", true);
     await sleep(1300);
     this.thoughts?.hide();
     onComplete();

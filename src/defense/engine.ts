@@ -158,6 +158,84 @@ export function createBoss2StoryScenario(): DefenseScenario {
   return { ...createBoss2Scenario(), title: "反撃 — なりすましの罠" };
 }
 
+/**
+ * ボス3「幾重の永続化」(2026-07-28新設、design memo「3つのボス戦への割り当て」参照)。
+ * 「永続化(根)が幾重にも仕込まれた戦い。倒したと思っても蘇る=『根は内側にある』を体感させ、
+ * true endへの布石にする」というテーマを、**新規のエンジン機構を追加せず既存の静的シナリオ
+ * だけで表現する**(advisor指摘: Boss1/Boss2と同じ「エンジンは共通、シナリオの中身だけで
+ * 語る」パターンを踏襲、エンジン変更はリスクに見合わない)。
+ *
+ * - **同名・別PIDの悪性プロセスを2つ配置**: `rsync-daemon`という名前のプロセスが最初から
+ *   PID 4410とPID 4892の2つ存在する。`ps`は毎回全件を返すため厳密には「後から湧く」動的な
+ *   復活ではないが、片方を`kill`しても`checkWinCondition`が満たされず、再度`ps`を打つと
+ *   「まだいる」ことに気づく——プレイヤー体験としては「倒したと思ったのに蘇った」という
+ *   Boss3のテーマそのものになる。
+ * - **永続化を3層に分散(いずれも`crontab -l`で発見できる、現実のcron行として無理のない範囲)**:
+ *   (1) `rsync-daemon`を直接再起動するcron行、(2) `@reboot`で`authorized_keys`にSSH公開鍵を
+ *   追加し直す行(再起動のたびに裏口アカウントを再設置する、実際に使われる手口)、
+ *   (3) systemdサービスとしての再起動を試みた上でcronから直接再起動にフォールバックする行、
+ *   の3種類。discoverコマンドは`crontab -l`一本のまま(`src/defense/commands.ts`参照)だが、
+ *   各行の中身(cron直接/SSH鍵/systemd)を変えることで「根が幾重にも」を表現している。
+ * - **C2接続はポート53(DNSに偽装)**: ボス1の4444(いかにも怪しい)→ボス2の443(HTTPSに偽装)
+ *   に続く、隠蔽レベルのエスカレーション。DNSトンネリングは実在の高度なC2手法。接続元IP
+ *   `45.77.12.40`はボス2の`45.77.12.30`と同じ/24帯——「同一の攻撃者が範囲を広げている」ことの
+ *   さりげない裏付け。
+ * - **囮**: `[jbd2/sda1-8]`はLinuxのext4ジャーナリングスレッドの実在の命名規則(ボス2の
+ *   `[kworker/1:3]`と同種の「見慣れないが無害」パターン)。
+ */
+export function createBoss3Scenario(): DefenseScenario {
+  return {
+    title: "インシデント対応訓練: 幾重の永続化",
+    stageDurationMs: 100_000,
+    processes: [
+      { pid: 118, name: "sshd", malicious: false, killed: false, discovered: false },
+      { pid: 2510, name: "cron", malicious: false, killed: false, discovered: false },
+      { pid: 3102, name: "[jbd2/sda1-8]", malicious: false, killed: false, discovered: false },
+      { pid: 4410, name: "rsync-daemon", malicious: true, killed: false, discovered: false },
+      { pid: 4892, name: "rsync-daemon", malicious: true, killed: false, discovered: false },
+    ],
+    connections: [
+      { id: "conn-1", remoteIp: "172.16.0.9", port: 993, malicious: false, blocked: false, discovered: false },
+      { id: "conn-2", remoteIp: "45.77.12.40", port: 53, malicious: true, blocked: false, discovered: false },
+    ],
+    persistence: [
+      {
+        id: "pers-1",
+        description: "0 3 * * * /usr/sbin/logrotate",
+        malicious: false,
+        removed: false,
+        discovered: false,
+      },
+      {
+        id: "pers-2",
+        description: "*/5 * * * * /usr/local/bin/rsync-daemon --resume",
+        malicious: true,
+        removed: false,
+        discovered: false,
+      },
+      {
+        id: "pers-3",
+        description: "@reboot echo 'ssh-rsa AAAAB3loki...' >> /root/.ssh/authorized_keys",
+        malicious: true,
+        removed: false,
+        discovered: false,
+      },
+      {
+        id: "pers-4",
+        description: "*/15 * * * * systemctl restart rsync-daemon.service 2>/dev/null || /usr/local/bin/rsync-daemon --resume",
+        malicious: true,
+        removed: false,
+        discovered: false,
+      },
+    ],
+  };
+}
+
+/** ボス3のストーリー版。中身は`createBoss3Scenario`(訓練)と同一、タイトルのみ差し替える。 */
+export function createBoss3StoryScenario(): DefenseScenario {
+  return { ...createBoss3Scenario(), title: "反撃 — 幾重の根" };
+}
+
 export type DefenseOutcome = "ongoing" | "won" | "lost";
 
 export interface DefenseEngineSnapshot {

@@ -35,6 +35,9 @@ export interface MissionSubmitConfig {
   /** 正解と同時に、ボス2(なりすまし)のストーリー版を起動する(2026-07-28新設、フェーズ4)。
    *  design memo「3つのボス戦への割り当て」参照。triggersShockと同じ配線パターン。 */
   triggersBoss2?: boolean;
+  /** 正解と同時に、ボス3(幾重の永続化)のストーリー版を起動する(2026-07-28新設、フェーズ5)。
+   *  design memo「3つのボス戦への割り当て」参照。triggersShock/triggersBoss2と同じ配線パターン。 */
+  triggersBoss3?: boolean;
   /** 正解時にGameStateへ副作用を適用する汎用フック(2026-07-28新設)。triggersShockのような
    *  個別の単発フラグでは表現しきれない副作用(バイト連鎖の進行度更新など)をミッションごとに
    *  任意で指定できる。CommandContext全体ではなくGameStateだけを渡すのは、missionManager.tsが
@@ -686,6 +689,9 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? routes.txt に出てくる制限区画とは違うようです。もう一度見てもらえますか。`,
         }),
+        // 制限区画への到達を境に、標的側(=ロキ)がより深く根を張った反撃で応じる形でボス3へ
+        // つなぐ(design memo「3つのボス戦への割り当て」参照、triggersBoss2と同じ配線パターン)。
+        triggersBoss3: true,
         onCorrect: (gameState) => {
           if (!gameState) return;
           gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 4);
@@ -725,6 +731,40 @@ export class MissionManager {
       completed: false,
       read: false,
       timelineOrder: 4.3,
+      requiresMissionId: "repeat-offender",
+    },
+    {
+      id: "defense-drill-3",
+      title: "訓練: 幾重の永続化への対応",
+      kind: "defense",
+      briefing: [
+        "ps / ss / crontab -l で調査せよ。同じ名前のプロセスが複数いないか、1つ倒しただけで",
+        "満足せず必ず確認すること。永続化は1箇所とは限らない。",
+      ],
+      mail: {
+        fromName: "社内セキュリティチーム",
+        from: "root@corpsec.co.uk",
+        subject: "追加の訓練: 多重永続化対策",
+        preview: "根絶したはずの侵入者が居座り続ける事例への対応訓練を追加した。",
+        timestamp: "07/19 09:30",
+        displayOrder: 13,
+        body: [
+          "お疲れ様です。",
+          "",
+          "最近、根絶したはずのプロセスが何度も復活するという報告が増えています。",
+          "調べると、永続化の仕込みが1箇所ではなく、cron・SSHの鍵・systemdなど",
+          "複数の経路に分散しているケースがほとんどでした。",
+          "",
+          "今回の訓練環境でも、倒したと思っても油断しないでください。1つ処理して",
+          "満足せず、必ず調査コマンドで確認し直す癖をつけてください。",
+          "",
+          "- 社内セキュリティチーム",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 4.7,
       requiresMissionId: "repeat-offender",
     },
   ];

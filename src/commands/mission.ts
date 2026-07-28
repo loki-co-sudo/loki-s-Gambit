@@ -49,6 +49,9 @@ export const submit: Command = {
     if (config.triggersBoss2) {
       ctx.triggerBoss2?.();
     }
+    if (config.triggersBoss3) {
+      ctx.triggerBoss3?.();
+    }
     config.onCorrect?.(ctx.gameState);
   },
 };

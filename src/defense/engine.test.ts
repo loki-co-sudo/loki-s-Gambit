@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DefenseEngine, KILL_CHAIN_STAGES, createBoss1Scenario, createBoss2Scenario } from "./engine";
+import { DefenseEngine, KILL_CHAIN_STAGES, createBoss1Scenario, createBoss2Scenario, createBoss3Scenario } from "./engine";
 
 describe("DefenseEngine", () => {
   beforeEach(() => {
@@ -97,6 +97,50 @@ describe("DefenseEngine", () => {
       engine.investigateProcesses();
       expect(engine.snapshot().stageIndex).toBe(0);
       const result = engine.killProcess(2871); // [kworker/1:3], 見た目は怪しいが無害
+      expect(result).toMatchObject({ ok: true, malicious: false });
+      expect(engine.snapshot().stageIndex).toBe(1);
+    });
+  });
+
+  describe("boss3 (幾重の永続化)", () => {
+    it("does not win after killing only one of the two same-named malicious processes", () => {
+      const onWin = vi.fn();
+      const engine = new DefenseEngine(createBoss3Scenario, { onWin });
+      engine.investigateProcesses();
+      engine.investigateConnections();
+      engine.investigatePersistence();
+
+      // rsync-daemonは最初からPID違いで2つ存在する。片方を倒しただけでは「まだいる」。
+      expect(engine.killProcess(4410)).toMatchObject({ ok: true, malicious: true });
+      expect(onWin).not.toHaveBeenCalled();
+      expect(engine.currentOutcome).toBe("ongoing");
+    });
+
+    it("wins only after clearing both malicious processes, the DNS-tunneling connection, and all three persistence layers", () => {
+      const onWin = vi.fn();
+      const engine = new DefenseEngine(createBoss3Scenario, { onWin });
+      engine.investigateProcesses();
+      engine.investigateConnections();
+      engine.investigatePersistence();
+
+      expect(engine.killProcess(4410)).toMatchObject({ ok: true, malicious: true });
+      expect(engine.killProcess(4892)).toMatchObject({ ok: true, malicious: true });
+      expect(engine.blockConnection("conn-2")).toMatchObject({ ok: true, malicious: true }); // 45.77.12.40:53
+      expect(engine.removePersistence("pers-2")).toMatchObject({ ok: true, malicious: true });
+      expect(onWin).not.toHaveBeenCalled();
+      expect(engine.removePersistence("pers-3")).toMatchObject({ ok: true, malicious: true }); // authorized_keys経由
+      expect(onWin).not.toHaveBeenCalled();
+      expect(engine.removePersistence("pers-4")).toMatchObject({ ok: true, malicious: true }); // systemd経由
+
+      expect(onWin).toHaveBeenCalledTimes(1);
+      expect(engine.currentOutcome).toBe("won");
+    });
+
+    it("penalizes killing the decoy journaling thread", () => {
+      const engine = new DefenseEngine(createBoss3Scenario);
+      engine.investigateProcesses();
+      expect(engine.snapshot().stageIndex).toBe(0);
+      const result = engine.killProcess(3102); // [jbd2/sda1-8]、見慣れないが無害
       expect(result).toMatchObject({ ok: true, malicious: false });
       expect(engine.snapshot().stageIndex).toBe(1);
     });

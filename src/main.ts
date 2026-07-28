@@ -1,6 +1,6 @@
 import { BgmEngine } from "./audio/bgm";
 import { COMMANDS } from "./commands";
-import { createBoss2Scenario, createBoss2StoryScenario, createShockBossScenario, DefenseScenario } from "./defense/engine";
+import { createBoss2Scenario, createBoss2StoryScenario, createBoss3Scenario, createBoss3StoryScenario, createShockBossScenario, DefenseScenario } from "./defense/engine";
 import { createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
@@ -627,7 +627,17 @@ function main(): void {
         showView("mail");
       }
     }, createBoss2StoryScenario);
-  }, thoughts);
+  }, thoughts, () => {
+    // ボス3(幾重の永続化)導入モノローグの直後: ストーリー版を起動する(2026-07-28新設、フェーズ5)。
+    // 裏バイト④(gig-vpn-foothold)の正解がトリガー。
+    showView("defense");
+    defenseConsole.start((won) => {
+      if (won) {
+        gameState.data.defenseScenarioProgress.bossesCleared.push("boss3");
+        showView("mail");
+      }
+    }, createBoss3StoryScenario);
+  });
 
   const trainingConsole = new TrainingConsole({
     screenEl: trainingScreen,
@@ -746,7 +756,7 @@ function main(): void {
       // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化)。
       // 未定義のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、DefenseConsole.start既定値)のまま。
       const scenarioFactory: (() => DefenseScenario) | undefined =
-        mission.id === "defense-drill-2" ? createBoss2Scenario : undefined;
+        mission.id === "defense-drill-2" ? createBoss2Scenario : mission.id === "defense-drill-3" ? createBoss3Scenario : undefined;
       defenseConsole.start((won) => {
         if (won) missions.markCompleted(mission.id);
         showView("mail");
