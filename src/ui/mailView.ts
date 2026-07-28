@@ -81,7 +81,9 @@ export class MailView {
     item.type = "button";
     // flavor mail(kind: "info")は控えめな見た目にする(2026-07-28新設)。開始時の既読
     // バックログが数十通並んでも、対応が必要なメールが埋もれて見えなくならないようにする狙い。
-    item.className = `mail-row${unread ? " mail-row--unread" : ""}${mission.isGig ? " mail-row--gig" : ""}${mission.kind === "info" ? " mail-row--info" : ""}`;
+    // 裏バイト(isGig)は他の依頼と見分けがつかないようあえて視覚的な区別をしない
+    // (2026-07-29、ユーザー要望: 「わからないよう紛れ込んでるのがいい」)。
+    item.className = `mail-row${unread ? " mail-row--unread" : ""}${mission.kind === "info" ? " mail-row--info" : ""}`;
 
     const avatar = document.createElement("span");
     avatar.className = "mail-avatar";
@@ -104,12 +106,6 @@ export class MailView {
     const subject = document.createElement("span");
     subject.className = "mail-row__subject";
     subject.textContent = mission.mail.subject;
-    if (mission.isGig) {
-      const badge = document.createElement("span");
-      badge.className = "mail-row__gig-badge";
-      badge.textContent = "裏バイト";
-      subject.prepend(badge, " ");
-    }
 
     const preview = document.createElement("span");
     preview.className = "mail-row__preview";
@@ -161,14 +157,7 @@ export class MailView {
     wrapper.appendChild(toolbar);
 
     const detail = document.createElement("div");
-    detail.className = `mail-detail${mission.isGig ? " mail-detail--gig" : ""}`;
-
-    if (mission.isGig) {
-      const gigBanner = document.createElement("div");
-      gigBanner.className = "mail-detail__gig-banner";
-      gigBanner.textContent = "裏バイト — メインの依頼とは別口の単発仕事(受けなくても本編は進む)";
-      detail.appendChild(gigBanner);
-    }
+    detail.className = "mail-detail";
 
     const subject = document.createElement("h1");
     subject.className = "mail-detail__subject";

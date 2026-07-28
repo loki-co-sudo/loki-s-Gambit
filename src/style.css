@@ -1513,27 +1513,9 @@ button {
   opacity: 0.85;
 }
 
-/* バイト連鎖ミッション(裏バイト)を、メインの依頼(社内セキュリティ/shadow-net)と見た目・
-   文脈で区別するための装飾(2026-07-28新設、design memo「バイト連鎖ミッションの段階設計」参照)。 */
-.mail-row--gig {
-  border-left: 3px solid #d9a441;
-}
-
-.mail-row__gig-badge {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(217, 164, 65, 0.18);
-  color: #d9a441;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  vertical-align: middle;
-}
-
 /* flavor mail(kind: "info")を、対応が必要なミッションメールと視覚的に区別するための
    控えめな装飾(2026-07-28新設)。開始時の既読バックログが数十通並んでも、対応可能な
-   メールが埋もれて見えなくならないようにする狙い(`mail-row--gig`と同じ考え方)。 */
+   メールが埋もれて見えなくならないようにする狙い。 */
 .mail-row--info .mail-row__sender,
 .mail-row--info .mail-row__subject {
   opacity: 0.6;
@@ -1541,16 +1523,6 @@ button {
 
 .mail-row--info .mail-row__preview {
   opacity: 0.5;
-}
-
-.mail-detail__gig-banner {
-  align-self: flex-start;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(217, 164, 65, 0.15);
-  border: 1px solid rgba(217, 164, 65, 0.4);
-  color: #d9a441;
-  font-size: 12px;
 }
 
 .mail-detail {
@@ -2779,10 +2751,14 @@ button {
   padding: 8px 0;
 }
 
-/* --- 内心モノローグ専用の小窓(2026-07-28新設、ユーザー要望) --- */
+/* --- 「もう一つのターミナル」窓(2026-07-28新設、2026-07-29再設計) --- */
 /* ショック演出・ボス2導入の独白を、コマンド出力主体のTERMINALから分離するための
-   別ウィンドウ。独白が流れている間だけ画面隅に浮かび、それ以外は非表示。
-   緑(TERMINAL)/赤(DEFENSE)と混同しないよう、地の文らしい紫系の配色にしてある。 */
+   別ウィンドウ。当初は「内心の独白」として紫系イタリック体で表現していたが、
+   主人公が実はAGIであるという裏設定を踏まえ、人間的な「心の声」の吹き出しではなく
+   本人にしか見えていない**もう一枚の端末画面**として描写するよう変更した(ユーザー指摘)。
+   TERMINAL本体と同じモノスペース・黒背景・緑発光を基調にしつつ、タイトルを
+   `root@gambit: ~`(TERMINAL側の`loki@gambit: ~`より深い権限のシェル、という含み)に変え、
+   独白が流れている間だけ画面隅に浮かぶ小窓として、位置とサイズだけでTERMINAL本体と区別する。 */
 
 .thought-overlay {
   position: absolute;
@@ -2804,12 +2780,12 @@ button {
   max-height: 45vh;
   display: flex;
   flex-direction: column;
-  background: #15121e;
-  border: 1px solid #6a5acd;
+  background: var(--bg);
+  border: 1px solid var(--fg-dim);
   border-radius: 10px;
   box-shadow:
     0 20px 50px rgba(0, 0, 0, 0.6),
-    0 0 24px rgba(106, 90, 205, 0.35);
+    0 0 24px rgba(57, 255, 106, 0.25);
   overflow: hidden;
   pointer-events: auto;
 }
@@ -2820,19 +2796,21 @@ button {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background: #201c30;
-  border-bottom: 1px solid #453c66;
+  background: #2b2b2b;
+  border-bottom: 1px solid var(--fg-dim);
 }
 
 .thought-titlebar__icon {
   flex: 0 0 auto;
   font-size: 12px;
+  color: var(--fg);
+  font-weight: bold;
 }
 
 .thought-titlebar__title {
   flex: 1 1 auto;
   text-align: left;
-  color: #c9c1ea;
+  color: var(--fg-dim);
   font-size: 11px;
   letter-spacing: 0.06em;
 }
@@ -2846,18 +2824,18 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  text-shadow: var(--glow);
 }
 
 .thought-line {
-  color: #d9d2f5;
+  color: var(--fg);
   font-size: 13px;
   line-height: 1.5;
   white-space: pre-wrap;
-  font-style: italic;
 }
 
 .thought-line--error {
-  color: #ff9eb3;
+  color: #ff5c5c;
   font-weight: 600;
 }
 
@@ -2867,9 +2845,26 @@ button {
   }
 }
 
+/* --- ショック演出用の画面全体の砂嵐(TVノイズ、2026-07-29新設、ユーザー要望) --- */
+/* 「頭が痛い」の瞬間、学習フェーズの強制終了=信号の乱れを表現する一瞬のフラッシュ。
+   #app全体ではなく常にビューポート全体を覆うようfixedにし、どの画面の上からでも被さる。 */
+.static-noise-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.static-noise-overlay.hidden {
+  display: none;
+}
+
 /* --- 各モードの初回ミッション向けナビゲーション小窓(2026-07-28新設、ユーザー要望) --- */
-/* ThoughtWindow(内心の独白、演出終了で自動的に消える)とは違い、プレイヤーが閉じるまで
-   常時表示され続ける手順ガイド。混同しないよう、紫(内心)/緑(TERMINAL)/赤(DEFENSE)とは
+/* ThoughtWindow(独白、演出終了で自動的に消える)とは違い、プレイヤーが閉じるまで
+   常時表示され続ける手順ガイド。混同しないよう、緑(TERMINAL/ThoughtWindow)/赤(DEFENSE)とは
    別の琥珀色系にしてあり、画面の反対側(左下)に浮かべることで両方出ても重ならない。 */
 
 .mission-nav-overlay {

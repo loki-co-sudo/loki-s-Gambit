@@ -32,6 +32,7 @@ import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
 import { ThoughtWindow } from "./ui/thoughtWindow";
+import { StaticNoiseOverlay } from "./ui/staticNoise";
 import { MissionClearOverlay } from "./ui/missionClearOverlay";
 import { MissionNav } from "./ui/missionNav";
 import { TrainingConsole } from "./ui/trainingConsole";
@@ -146,6 +147,7 @@ interface AppLayout {
   helpCloseBtn: HTMLButtonElement;
   thoughtOverlay: HTMLElement;
   thoughtScreen: HTMLElement;
+  staticNoiseCanvas: HTMLCanvasElement;
   missionNavOverlay: HTMLElement;
   missionNavWindow: HTMLElement;
   missionNavTitle: HTMLElement;
@@ -316,12 +318,13 @@ function buildLayout(root: HTMLElement): AppLayout {
       <div id="thought-overlay" class="thought-overlay hidden">
         <div class="thought-window">
           <div class="thought-titlebar">
-            <span class="thought-titlebar__icon">&#128173;</span>
-            <span class="thought-titlebar__title">内心</span>
+            <span class="thought-titlebar__icon">&gt;_</span>
+            <span class="thought-titlebar__title">root@gambit: ~</span>
           </div>
           <div id="thought-screen" class="thought-screen"></div>
         </div>
       </div>
+      <canvas id="static-noise-overlay" class="static-noise-overlay hidden"></canvas>
       <div id="mission-nav-overlay" class="mission-nav-overlay hidden">
         <div id="mission-nav-window" class="mission-nav-window">
           <div class="mission-nav-titlebar">
@@ -421,6 +424,7 @@ function buildLayout(root: HTMLElement): AppLayout {
     helpCloseBtn: root.querySelector("#help-close-btn") as HTMLButtonElement,
     thoughtOverlay: root.querySelector("#thought-overlay") as HTMLElement,
     thoughtScreen: root.querySelector("#thought-screen") as HTMLElement,
+    staticNoiseCanvas: root.querySelector("#static-noise-overlay") as HTMLCanvasElement,
     missionNavOverlay: root.querySelector("#mission-nav-overlay") as HTMLElement,
     missionNavWindow: root.querySelector("#mission-nav-window") as HTMLElement,
     missionNavTitle: root.querySelector("#mission-nav-title") as HTMLElement,
@@ -698,6 +702,7 @@ function main(): void {
     helpCloseBtn,
     thoughtOverlay,
     thoughtScreen,
+    staticNoiseCanvas,
     missionNavOverlay,
     missionNavWindow,
     missionNavTitle,
@@ -720,6 +725,7 @@ function main(): void {
   const gameState = new GameState();
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
   const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
+  const staticNoise = new StaticNoiseOverlay(staticNoiseCanvas);
   const missionClearFx = new MissionClearOverlay({ overlayEl: missionClearOverlay, titleEl: missionClearTitle });
   const mailToastView = new MailToastView({ toastEl: mailToast, bodyEl: mailToastBody });
   // ミッション完了時のMission Clear演出→次ミッション受信ポップ(2026-07-28新設、
@@ -823,7 +829,7 @@ function main(): void {
         void playMemoryHintSequence(thoughts);
       }
     }, createBoss3StoryScenario);
-  });
+  }, staticNoise);
 
   const trainingConsole = new TrainingConsole({
     screenEl: trainingScreen,

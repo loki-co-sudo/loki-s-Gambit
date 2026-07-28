@@ -9,6 +9,7 @@ import { GameState } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
+import { StaticNoiseOverlay } from "./staticNoise";
 import { ThoughtWindow } from "./thoughtWindow";
 import { sleep } from "./typewriter";
 
@@ -150,6 +151,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private readonly bank: BankManager;
   private readonly ctx: CommandContext;
   private readonly thoughts?: ThoughtWindow;
+  private readonly staticNoise?: StaticNoiseOverlay;
 
   private readonly history: string[] = [];
   private historyIndex = 0;
@@ -198,6 +200,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     /** ボス3(幾重の永続化)の導入モノローグが終わった直後に呼ばれる(2026-07-28新設、フェーズ5)。
      *  main.ts側がこれを受けて防御コンソール(ボス3)を起動する想定。 */
     onBoss3SequenceComplete?: () => void,
+    /** ショック演出で画面全体に一瞬走らせる砂嵐(TVノイズ)演出(2026-07-29新設、ユーザー要望)。
+     *  未指定時は演出をスキップする(フォールバック)。 */
+    staticNoise?: StaticNoiseOverlay,
   ) {
     super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
@@ -205,6 +210,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.chat = chat;
     this.bank = bank;
     this.thoughts = thoughts;
+    this.staticNoise = staticNoise;
 
     this.ctx = {
       session: this.session,
@@ -244,8 +250,11 @@ export class Terminal extends ConsoleBase<TerminalElements> {
    * (ボス1)がトリガーされる(design memo「記憶喪失(ショック)の演出案」)。主人公はまだ
    * 自分を人間だと思い込んでいる段階なので、「頭痛」という身体感覚の申告は表向きの体験として
    * 自然に見える(裏では学習フェーズの強制終了、という二重底になっている)。
-   * **独白は`ThoughtWindow`(内心の別窓)へ流す**(2026-07-28、ユーザー要望によりTERMINAL本体から分離)。
+   * **独白は`ThoughtWindow`(もう一枚の端末画面)へ流す**(2026-07-28、ユーザー要望によりTERMINAL本体から分離)。
    * `thoughts`未指定時(呼び出し元が別窓を渡さなかった場合)はTERMINAL本体へフォールバックする。
+   * 「頭が痛い」の直後、①画面のちらつき→②画面全体の砂嵐(TVノイズ)→③暗転、と3段階で
+   * 信号が乱れていく様子を見せてからボス1(防御コンソール)へ引き継ぐ(2026-07-29新設・強化、
+   * ユーザー要望)。学習フェーズが強制終了する=信号が乱れる、という比喩を画面全体の演出で表現する。
    */
   private async playShockSequence(onComplete: () => void): Promise<void> {
     this.thoughts?.clear();
@@ -259,9 +268,13 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     await line("……っ！！頭が痛い！！", true);
     await sleep(700);
     await line("な、なんだ……視界が、揺れる……", true);
-    await sleep(1300);
+    await sleep(500);
     this.thoughts?.hide();
+    // 暗転しきった状態でonComplete(防御コンソールの起動)を呼び、その裏で切り替わった
+    // 画面をrevealで滑らかに明かす(「暗転してからボス戦に突入する」という体感のため)。
+    await this.staticNoise?.playShockTransition();
     onComplete();
+    await this.staticNoise?.reveal();
   }
 
   /**
