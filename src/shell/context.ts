@@ -45,6 +45,10 @@ export interface CommandContext extends TerminalIO {
   /** ミッションのsubmit成功でtriggersBoss3が立った際に呼ばれる(2026-07-28新設、フェーズ5)。
    *  triggerShock/triggerBoss2と同じ配線パターンで、ボス3(幾重の永続化)のストーリー版を起動する。 */
   triggerBoss3?: () => void;
+  /** ミッション2(privilege-escalation)でroot奪取した直後に呼ばれる(2026-07-28新設、時系列シャッフルT6)。
+   *  他のtrigger*と異なり外部コンソールを起動するものではなく、TERMINAL内で完結する短い
+   *  「入力方式が一時的にぎこちなくなる」演出(design memo「真の時系列と提示順序」T6)。 */
+  triggerMemoryGlitch?: () => void;
 }
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;

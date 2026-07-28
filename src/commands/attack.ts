@@ -121,6 +121,7 @@ export const sudo: Command = {
         ctx.session.becomeRoot();
         ctx.print("# ");
         ctx.missions.completeRootEscalation(ctx.print.bind(ctx));
+        ctx.triggerMemoryGlitch?.();
         return;
       }
       if (commandLine.startsWith("find")) {

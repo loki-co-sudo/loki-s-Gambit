@@ -157,6 +157,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private pendingResolve: ((value: string) => void) | null = null;
 
   private modeBeforePrompt: InputMode | null = null;
+  /** T6(記憶グリッチ)演出中、次の1コマンドのdispatch完了を待っている間だけ非null。 */
+  private memoryGlitchResume: (() => void) | null = null;
   /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
   private tutorialStepIndex: number | null = null;
   /** 直近のdispatch中にprintErrorが呼ばれたか(チュートリアルの既定の成否判定に使う)。 */
@@ -221,6 +223,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       triggerBoss3: onBoss3SequenceComplete
         ? () => void this.playBoss3Sequence(onBoss3SequenceComplete)
         : undefined,
+      triggerMemoryGlitch: () => void this.playMemoryGlitchSequence(),
     };
 
     this.applyMode("typed", { silent: true });
@@ -306,6 +309,41 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     await sleep(1300);
     this.thoughts?.hide();
     onComplete();
+  }
+
+  /**
+   * T6(時系列シャッフル)。ミッション2でroot奪取した直後、1コマンド分だけ操作感が
+   * 唐突にぎこちなくなる短い演出(design memo「真の時系列と提示順序」)。
+   * 正体は「ショック(T5)より後の、手打ちモードで自律稼働している時期」のアーカイブ断片が
+   * 誤って早く再生されたもの——だが、この時点ではプレイヤーキャラ自身もその意味を知らない。
+   * 「なぜ未来だとわかるのか」を説明する独白は書かない(本人にわかるはずがないため)。
+   * ThoughtWindowではなくTERMINAL本体に出す: 内面の動揺ではなく「パーツ選択という
+   * インターフェースそのものが利かない」という操作感の異常が主題のため。
+   * `lockPartsMode()`(ショック後の恒久ロック)とは別経路: ここではmodeToggleEl自体を一時的に
+   * 無効化するだけで、GameState.shockOccurredには触れず、演出終了後に完全に元へ戻す。
+   */
+  private async playMemoryGlitchSequence(): Promise<void> {
+    const restoreMode = this.mode;
+    const partsBtn = this.el.modeToggleEl.querySelector<HTMLButtonElement>('[data-mode="parts"]');
+    const partsWasDisabled = partsBtn?.disabled ?? false;
+    if (partsBtn) partsBtn.disabled = true;
+    this.applyMode("typed", { silent: true });
+    this.print("");
+    this.print("……あれ？");
+    await sleep(800);
+    this.print("パーツ選択が反応しない。仕方なく、直接打ち込む。");
+    await sleep(600);
+    this.focus();
+    await new Promise<void>((resolve) => {
+      this.memoryGlitchResume = resolve;
+    });
+    this.print("");
+    this.print("……直った、のか。");
+    await sleep(500);
+    this.print("……なぜか、この感覚に覚えがある。");
+    await sleep(800);
+    if (partsBtn) partsBtn.disabled = partsWasDisabled;
+    this.applyMode(restoreMode, { silent: true });
   }
 
   protected buildCommandSpecs(): BuilderCommand[] {
@@ -437,6 +475,11 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       } else {
         this.focus();
       }
+    }
+    if (this.memoryGlitchResume) {
+      const resume = this.memoryGlitchResume;
+      this.memoryGlitchResume = null;
+      resume();
     }
     this.advanceOnboardingTutorial(value, modeAtDispatch);
   }
