@@ -75,6 +75,12 @@ export interface Mission {
   /** このIDのミッションが完了するまで、受信トレイにメールを表示しない(2026-07-27新設のゲーティング)。
    *  未指定なら常時表示(ミッション0等、前提を持たないもの)。 */
   requiresMissionId?: string;
+  /** 完了時にMission Clear演出・次ミッション受信ポップを出さない(2026-07-28新設、ユーザー要望4/6対応)。
+   *  ショック演出やボス戦突入・エンディング分岐など、完了直後に別の専属演出が控えているミッション
+   *  (triggersShock/triggersBoss2/triggersBoss3を持つもの、privilege-escalation、final-showdown)
+   *  に付与する。専属演出と3秒オーバーレイが重なって画面が混雑するのを避けるため
+   *  (advisor指摘: 3秒オーバーレイはこれらの演出と共存できない)。 */
+  skipCompletionFx?: boolean;
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -86,7 +92,23 @@ export interface SubmitResult {
   mission?: Mission;
 }
 
+/** ミッション完了時のリスナー(2026-07-28新設、ユーザー要望4/6対応)。
+ *  submit()/completeRootEscalation()/markCompleted()の3経路すべてから呼ばれる、
+ *  Mission Clear演出・次ミッション受信ポップ用の共通フック。 */
+export type MissionCompletionListener = (mission: Mission) => void;
+
 export class MissionManager {
+  private readonly completionListeners: MissionCompletionListener[] = [];
+
+  /** ミッション完了時に呼ばれるリスナーを登録する。 */
+  onMissionCompleted(listener: MissionCompletionListener): void {
+    this.completionListeners.push(listener);
+  }
+
+  private notifyCompleted(mission: Mission): void {
+    for (const listener of this.completionListeners) listener(mission);
+  }
+
   readonly missions: Mission[] = [
     {
       id: "onboarding",
@@ -291,6 +313,9 @@ export class MissionManager {
       read: false,
       timelineOrder: 3,
       requiresMissionId: "log-analysis",
+      // 完了直後にmain.ts側でtriggerMemoryGlitch(記憶グリッチ演出)が発生するため、
+      // Mission Clear演出とは共存させない(design memo参照)。
+      skipCompletionFx: true,
     },
     {
       id: "persistence-check",
@@ -422,6 +447,7 @@ export class MissionManager {
         "時間制限はない。まずは調査コマンド ps / ss / crontab -l をそれぞれ実行し、",
         "表示される解説を読んで「何を調べるコマンドか」を確認せよ。",
         "怪しいプロセス・通信・永続化設定を見つけたら、kill / block / remove でそれぞれ対応せよ。",
+        "対応関係: ps(プロセス調査)→kill(強制終了) / ss(通信調査)→block(通信遮断) / crontab -l(永続化調査)→remove(設定除去)",
         "正規のものを誤って対応しても、このミッションでは対応失敗にはならない。",
       ],
       mail: {
@@ -429,8 +455,14 @@ export class MissionManager {
         from: "root@corpsec.co.uk",
         subject: "インシデント対応 入門編のご案内",
         preview: "実戦訓練の前に、まずは操作に慣れるための入門編を用意した。",
-        timestamp: "07/12 12:00",
-        displayOrder: 5.5,
+        timestamp: "07/12 07:00",
+        // 受信トレイの並び順(displayOrder)は実際の受信時刻の降順と一致させる必要がある
+        // (2026-07-28修正、ユーザー指摘「チュートリアル完了後のメール受信時間が時系列的に
+        // おかしい」への対応)。以前は timestamp が log-analysis(07/12 08:41)より後の
+        // 12:00になっており矛盾していた。oliver-archive-hunt(1.5)の直後・log-analysis(2)
+        // の直前に来るよう displayOrder も 1.7 に修正する(advisor指摘: displayOrderは
+        // timestampと独立管理のため、片方だけ直しても一覧の見た目は直らない)。
+        displayOrder: 1.7,
         body: [
           "お疲れ様です。",
           "",
@@ -465,7 +497,10 @@ export class MissionManager {
         subject: "インシデント対応訓練のお願い",
         preview: "侵入対応(インシデントレスポンス)の訓練環境を用意した。",
         timestamp: "07/13 10:00",
-        displayOrder: 6,
+        // shadow-contact(07/13 22:40, displayOrder 5)より前に届くメールのため、
+        // displayOrderもそれより小さい値にする(2026-07-28修正、上記defense-tutorialと
+        // 同じ「timestampとdisplayOrderの整合」対応)。
+        displayOrder: 4.5,
         body: [
           "お疲れ様です。",
           "",
@@ -525,6 +560,9 @@ export class MissionManager {
       read: false,
       timelineOrder: 3.5,
       requiresMissionId: "shadow-contact",
+      // 完了直後にsubmit.triggersShockでショック演出→ボス1が起動するため、
+      // Mission Clear演出とは共存させない(design memo参照)。
+      skipCompletionFx: true,
       submit: {
         answer: "198.51.100.77",
         successMessage: "正解！ 前回と同じ手口のIP 198.51.100.77 を特定した。ミッション4クリア。",
@@ -652,6 +690,9 @@ export class MissionManager {
       read: false,
       timelineOrder: 4.2,
       requiresMissionId: "gig-osint-intake",
+      // 完了直後にsubmit.triggersBoss2でボス2(なりすまし)が起動するため、
+      // Mission Clear演出とは共存させない(design memo参照)。
+      skipCompletionFx: true,
       submit: {
         answer: "/vpn-portal",
         successMessage: "正解！ 怪しいパス /vpn-portal を発見した。裏バイト②クリア。",
@@ -781,6 +822,9 @@ export class MissionManager {
       read: false,
       timelineOrder: 4.6,
       requiresMissionId: "gig-directory-pull",
+      // 完了直後にsubmit.triggersBoss3でボス3(幾重の永続化)が起動するため、
+      // Mission Clear演出とは共存させない(design memo参照)。
+      skipCompletionFx: true,
       submit: {
         answer: "10.0.9.0/24",
         successMessage: "正解！ 制限区画のサブネット 10.0.9.0/24 を確認した。裏バイト④クリア。",
@@ -1100,6 +1144,9 @@ export class MissionManager {
       read: false,
       timelineOrder: 6,
       requiresMissionId: "repeat-offender",
+      // 完了直後にmain.tsのplayEndingSequenceでエンディング分岐演出が起動するため、
+      // Mission Clear演出とは共存させない(design memo参照)。
+      skipCompletionFx: true,
     },
     // ゲーム開始前からのメールのやり取りがあった、という生活感を出すための読み物メール
     // (flavor mail、2026-07-28新設)。前提なし・既読で登録し、displayOrderが負のため
@@ -1133,6 +1180,7 @@ export class MissionManager {
     if (match) {
       match.completed = true;
       print(match.submit!.successMessage);
+      this.notifyCompleted(match);
       return { status: "correct", mission: match };
     }
     // 複数の未完了submitミッションが同時に進行中の場合、不正解メッセージはmissions配列の
@@ -1147,11 +1195,14 @@ export class MissionManager {
     if (!mission || mission.completed) return;
     mission.completed = true;
     print("root権限を奪取した！ ミッション2クリア。");
+    this.notifyCompleted(mission);
   }
 
   /** 防御コンソール等、TERMINAL以外のUIから完了フラグを立てるための汎用メソッド。 */
   markCompleted(missionId: string): void {
     const mission = this.missions.find((m) => m.id === missionId);
-    if (mission) mission.completed = true;
+    if (!mission || mission.completed) return;
+    mission.completed = true;
+    this.notifyCompleted(mission);
   }
 }

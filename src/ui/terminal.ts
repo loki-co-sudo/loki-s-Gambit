@@ -517,8 +517,6 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.print("");
     const nextStep = ONBOARDING_STEPS[this.tutorialStepIndex];
     if (!nextStep) {
-      this.print("チュートリアルはここまでです。あとはこの調子で進めてみてください。");
-      this.print("");
       this.tutorialStepIndex = null;
       return;
     }

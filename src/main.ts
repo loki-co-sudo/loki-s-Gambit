@@ -26,11 +26,13 @@ import { DefenseConsole } from "./ui/defenseConsole";
 import { DesktopView } from "./ui/desktopView";
 import { HelpView } from "./ui/helpView";
 import { MailView } from "./ui/mailView";
+import { MailToastView } from "./ui/mailToast";
 import { MatrixRain } from "./ui/matrixRain";
 import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
 import { ThoughtWindow } from "./ui/thoughtWindow";
+import { MissionClearOverlay } from "./ui/missionClearOverlay";
 import { MissionNav } from "./ui/missionNav";
 import { TrainingConsole } from "./ui/trainingConsole";
 import { TrainingView } from "./ui/trainingView";
@@ -101,6 +103,10 @@ interface AppLayout {
   tabTraining: HTMLButtonElement;
   terminalOverlay: HTMLElement;
   terminalCloseBtn: HTMLButtonElement;
+  terminalWindow: HTMLElement;
+  terminalTitlebar: HTMLElement;
+  terminalMinimizeBtn: HTMLButtonElement;
+  terminalMaximizeBtn: HTMLButtonElement;
   windowStack: HTMLElement;
   screen: HTMLElement;
   prompt: HTMLElement;
@@ -146,6 +152,10 @@ interface AppLayout {
   missionNavScreen: HTMLElement;
   missionNavCloseBtn: HTMLButtonElement;
   missionNavCollapseBtn: HTMLButtonElement;
+  missionClearOverlay: HTMLElement;
+  missionClearTitle: HTMLElement;
+  mailToast: HTMLElement;
+  mailToastBody: HTMLElement;
 }
 
 function buildLayout(root: HTMLElement): AppLayout {
@@ -216,13 +226,13 @@ function buildLayout(root: HTMLElement): AppLayout {
       </div>
       <div id="terminal-overlay" class="terminal-overlay hidden">
         <div id="window-stack" class="window-stack">
-          <div class="terminal-window">
-            <div class="terminal-titlebar">
+          <div id="terminal-window" class="terminal-window">
+            <div id="terminal-titlebar" class="terminal-titlebar">
               <span class="terminal-titlebar__icon">&gt;_</span>
               <span class="terminal-titlebar__title">loki@gambit: ~</span>
               <span class="terminal-titlebar__controls">
-                <button type="button" class="terminal-ctrl-btn" aria-label="minimize">&#8722;</button>
-                <button type="button" class="terminal-ctrl-btn" aria-label="maximize">&#9633;</button>
+                <button type="button" id="terminal-minimize-btn" class="terminal-ctrl-btn" aria-label="minimize">&#8722;</button>
+                <button type="button" id="terminal-maximize-btn" class="terminal-ctrl-btn" aria-label="maximize">&#9633;</button>
                 <button type="button" id="terminal-close-btn" class="terminal-ctrl-btn terminal-ctrl-btn--close" aria-label="close">&#10005;</button>
               </span>
             </div>
@@ -323,6 +333,19 @@ function buildLayout(root: HTMLElement): AppLayout {
           <div id="mission-nav-screen" class="mission-nav-screen"></div>
         </div>
       </div>
+      <div id="mission-clear-overlay" class="mission-clear-overlay hidden">
+        <div class="mission-clear-card">
+          <div class="mission-clear-card__label">MISSION CLEAR</div>
+          <div id="mission-clear-title" class="mission-clear-card__title"></div>
+        </div>
+      </div>
+      <div id="mail-toast" class="mail-toast hidden">
+        <div class="mail-toast__header">
+          <span>&#9993;</span>
+          <span>新着メール</span>
+        </div>
+        <div id="mail-toast-body"></div>
+      </div>
     </div>
   `;
   const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
@@ -355,6 +378,10 @@ function buildLayout(root: HTMLElement): AppLayout {
     tabTraining: root.querySelector('[data-tab="training"]') as HTMLButtonElement,
     terminalOverlay: root.querySelector("#terminal-overlay") as HTMLElement,
     terminalCloseBtn: root.querySelector("#terminal-close-btn") as HTMLButtonElement,
+    terminalWindow: root.querySelector("#terminal-window") as HTMLElement,
+    terminalTitlebar: root.querySelector("#terminal-titlebar") as HTMLElement,
+    terminalMinimizeBtn: root.querySelector("#terminal-minimize-btn") as HTMLButtonElement,
+    terminalMaximizeBtn: root.querySelector("#terminal-maximize-btn") as HTMLButtonElement,
     windowStack: root.querySelector("#window-stack") as HTMLElement,
     screen: root.querySelector("#screen") as HTMLElement,
     prompt: root.querySelector("#prompt") as HTMLElement,
@@ -400,6 +427,10 @@ function buildLayout(root: HTMLElement): AppLayout {
     missionNavScreen: root.querySelector("#mission-nav-screen") as HTMLElement,
     missionNavCloseBtn: root.querySelector("#mission-nav-close-btn") as HTMLButtonElement,
     missionNavCollapseBtn: root.querySelector("#mission-nav-collapse-btn") as HTMLButtonElement,
+    missionClearOverlay: root.querySelector("#mission-clear-overlay") as HTMLElement,
+    missionClearTitle: root.querySelector("#mission-clear-title") as HTMLElement,
+    mailToast: root.querySelector("#mail-toast") as HTMLElement,
+    mailToastBody: root.querySelector("#mail-toast-body") as HTMLElement,
   };
 }
 
@@ -624,6 +655,10 @@ function main(): void {
     tabTraining,
     terminalOverlay,
     terminalCloseBtn,
+    terminalWindow,
+    terminalTitlebar,
+    terminalMinimizeBtn,
+    terminalMaximizeBtn,
     windowStack,
     screen,
     prompt,
@@ -669,6 +704,10 @@ function main(): void {
     missionNavScreen,
     missionNavCloseBtn,
     missionNavCollapseBtn,
+    missionClearOverlay,
+    missionClearTitle,
+    mailToast,
+    mailToastBody,
   } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
@@ -681,6 +720,26 @@ function main(): void {
   const gameState = new GameState();
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
   const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
+  const missionClearFx = new MissionClearOverlay({ overlayEl: missionClearOverlay, titleEl: missionClearTitle });
+  const mailToastView = new MailToastView({ toastEl: mailToast, bodyEl: mailToastBody });
+  // ミッション完了時のMission Clear演出→次ミッション受信ポップ(2026-07-28新設、
+  // ユーザー要望4/6対応)。submit()/completeRootEscalation()/markCompleted()の
+  // 3経路すべてがこの1箇所に集約される(design memo参照)。ショック演出・ボス戦突入・
+  // エンディング分岐など専属の演出が控えているミッション(skipCompletionFx)ではスキップする。
+  missions.onMissionCompleted((mission) => {
+    if (mission.skipCompletionFx) return;
+    void (async () => {
+      await missionClearFx.show(mission.title);
+      const unlocked = missions.missions.filter((m) => m.requiresMissionId === mission.id);
+      mailToastView.show(
+        unlocked.map((m) => ({
+          fromName: m.mail.fromName,
+          subject: m.mail.subject,
+          preview: m.mail.preview,
+        })),
+      );
+    })();
+  });
   const missionNav = new MissionNav({
     overlayEl: missionNavOverlay,
     windowEl: missionNavWindow,
@@ -827,6 +886,13 @@ function main(): void {
   // ターミナルは背景のメール画面を暗くしない浮き窓として振る舞う。
   // ウィンドウの外側(見えているメール画面部分)をタップするとMAILに切り替える。
   terminalOverlay.addEventListener("click", (e) => {
+    // タイトルバーをドラッグしてリリースした直後のclickイベント(mousedown/mouseupが
+    // 同一要素上で発生するため発火する)がterminalOverlayまでバブリングしてMAILへ
+    // 遷移してしまうのを防ぐ(2026-07-28新設、ユーザー要望2対応、advisor指摘)。
+    if (terminalDragJustEnded) {
+      terminalDragJustEnded = false;
+      return;
+    }
     if (e.target === terminalOverlay) {
       showView("mail");
     } else {
@@ -842,6 +908,63 @@ function main(): void {
   terminalCloseBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     showView("mail");
+  });
+  // TERMINALウィンドウのドラッグ移動・最小化・最大化(2026-07-28新設、ユーザー要望2)。
+  // ウィンドウの位置はtransform: translate(x, y)で管理する(position: absoluteにすると
+  // window-stackのflexレイアウト——パーツ選択モードでのbuilder-windowとの上下50/50分割——の
+  // 基準点が崩れてしまうため、advisor指摘)。デスクトップ幅(700pxより広い)限定の機能とし、
+  // モバイルではドラッグで画面外に迷い込むと復帰しづらいため無効化する。
+  let terminalDragX = 0;
+  let terminalDragY = 0;
+  let terminalDragStartX = 0;
+  let terminalDragStartY = 0;
+  let terminalIsDragging = false;
+  let terminalDragMoved = false;
+  let terminalDragJustEnded = false;
+  terminalTitlebar.addEventListener("mousedown", (e) => {
+    if (window.innerWidth <= 700) return;
+    if ((e.target as HTMLElement).closest(".terminal-ctrl-btn")) return;
+    terminalIsDragging = true;
+    terminalDragMoved = false;
+    terminalDragStartX = e.clientX - terminalDragX;
+    terminalDragStartY = e.clientY - terminalDragY;
+    e.preventDefault();
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!terminalIsDragging) return;
+    terminalDragMoved = true;
+    terminalDragX = e.clientX - terminalDragStartX;
+    terminalDragY = e.clientY - terminalDragStartY;
+    windowStack.style.transform = `translate(${terminalDragX}px, ${terminalDragY}px)`;
+  });
+  window.addEventListener("mouseup", () => {
+    if (!terminalIsDragging) return;
+    terminalIsDragging = false;
+    if (!terminalDragMoved) return;
+    // クリックイベント発行のタイミングはブラウザ・入力デバイスによってずれることがあるため、
+    // setTimeout(0)ではなく余裕を持たせた時間で自動解除する(実機確認で、遅延0だと
+    // 自動操作環境でタイミングがずれてMAILへ誤遷移する事例を確認したための対応)。
+    terminalDragJustEnded = true;
+    setTimeout(() => {
+      terminalDragJustEnded = false;
+    }, 300);
+  });
+  // デスクトップ幅でドラッグした後にモバイル幅までウィンドウが縮められると、
+  // transformが残ったままTERMINALウィンドウが画面外にはみ出してしまう(実機確認で発見)。
+  // モバイル幅に入った時点で位置をリセットする。
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 700) return;
+    terminalDragX = 0;
+    terminalDragY = 0;
+    windowStack.style.transform = "";
+  });
+  terminalMinimizeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    terminalWindow.classList.toggle("terminal-window--collapsed");
+  });
+  terminalMaximizeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    windowStack.classList.toggle("window-stack--maximized");
   });
   // 対応中の誤操作防止のため、防御パートはウィンドウの外側タップでは離脱しない(リタイアボタンのみ)。
   // ウィンドウ内側のタップはterminalOverlay同様、操作に戻るためのフォーカスとして扱う。

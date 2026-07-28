@@ -652,6 +652,34 @@ button {
   color: #fff;
 }
 
+/* TERMINALウィンドウのドラッグ・最小化・最大化(2026-07-28新設、ユーザー要望2)。 */
+/* デスクトップ幅限定でタイトルバーをドラッグ可能にする(モバイルでは無効化、main.ts側の判定)。 */
+@media (min-width: 701px) {
+  #terminal-titlebar {
+    cursor: grab;
+  }
+
+  #terminal-titlebar:active {
+    cursor: grabbing;
+  }
+}
+
+/* 最小化: タイトルバーだけを残し、本体(画面+入力欄)を隠す。flexアイテムとしての */
+/* サイズも0 0 autoに変えないと、中身が空でもflex:1 1 autoの伸長でウィンドウの高さが */
+/* 残ったままになってしまう(MissionNavの折りたたみと同じ考え方)。 */
+.terminal-window--collapsed {
+  flex: 0 0 auto;
+}
+
+.terminal-window--collapsed .terminal-body {
+  display: none;
+}
+
+/* 最大化: window-stackの幅上限(760px)を外し、画面幅いっぱいに広げる。 */
+.window-stack--maximized {
+  width: 100%;
+}
+
 .terminal-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -1035,7 +1063,7 @@ button {
 }
 
 .cb-chip--command {
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .cb-chip--selected,
@@ -2944,5 +2972,201 @@ button {
 @media (max-width: 700px) {
   .mission-nav-window {
     width: 100%;
+  }
+}
+
+/* --- Mission Clear演出(2026-07-28新設、ユーザー要望4): ミッション完了時に画面中央へ --- */
+/* 3秒ほど表示し、弾けるように縮んで消えるオーバーレイ。#app全体(position:fixed)を基準に */
+/* 中央固定表示するため、MAIL/TERMINAL/防御コンソールいずれの画面でも同じ見た目で出せる。 */
+.mission-clear-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mission-clear-overlay.hidden {
+  display: none;
+}
+
+.mission-clear-card {
+  background: rgba(6, 20, 10, 0.94);
+  border: 2px solid var(--fg-dim);
+  border-radius: 10px;
+  padding: 26px 46px;
+  text-align: center;
+  box-shadow: 0 0 40px rgba(57, 255, 106, 0.5);
+  transform: scale(0.6);
+  opacity: 0;
+}
+
+.mission-clear-overlay--in .mission-clear-card {
+  animation: mission-clear-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.mission-clear-overlay--out .mission-clear-card {
+  /* 「ぷちゅん」というユーザー要望の擬音に合わせ、膨らんだ状態からすぐに潰れて消える */
+  animation: mission-clear-out 200ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+@keyframes mission-clear-in {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes mission-clear-out {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.05);
+    opacity: 0;
+  }
+}
+
+.mission-clear-card__label {
+  font-size: 13px;
+  letter-spacing: 0.35em;
+  color: var(--fg-dim);
+  text-shadow: 0 0 6px rgba(57, 255, 106, 0.6);
+}
+
+.mission-clear-card__title {
+  margin-top: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--fg-bright);
+  text-shadow: var(--glow);
+  max-width: min(70vw, 420px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-clear-overlay--in .mission-clear-card,
+  .mission-clear-overlay--out .mission-clear-card {
+    animation: none;
+  }
+  .mission-clear-overlay--in .mission-clear-card {
+    transform: scale(1);
+    opacity: 1;
+  }
+  .mission-clear-overlay--out .mission-clear-card {
+    opacity: 0;
+  }
+}
+
+/* --- 次ミッション受信ポップ(2026-07-28新設、ユーザー要望6): Mission Clear演出が --- */
+/* 消えたタイミングで、右下に新着メールのプレビューを表示する軽量トースト。 */
+.mail-toast {
+  position: fixed;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: 85;
+  width: min(320px, calc(100vw - 32px));
+  background: rgba(6, 20, 10, 0.95);
+  border: 1px solid var(--fg-dim);
+  border-radius: 6px;
+  padding: 10px 14px;
+  box-shadow: 0 0 24px rgba(57, 255, 106, 0.35);
+  pointer-events: none;
+}
+
+.mail-toast.hidden {
+  display: none;
+}
+
+.mail-toast--in {
+  animation: mail-toast-in 280ms ease-out forwards;
+}
+
+.mail-toast--out {
+  animation: mail-toast-out 280ms ease-in forwards;
+}
+
+@keyframes mail-toast-in {
+  0% {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes mail-toast-out {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+.mail-toast__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
+}
+
+.mail-toast__row + .mail-toast__row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(57, 255, 106, 0.2);
+}
+
+.mail-toast__subject {
+  font-size: 13px;
+  color: var(--fg-bright);
+}
+
+.mail-toast__preview {
+  font-size: 12px;
+  color: var(--fg);
+  opacity: 0.85;
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mail-toast--in,
+  .mail-toast--out {
+    animation: none;
+  }
+  .mail-toast--in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .mail-toast--out {
+    opacity: 0;
+  }
+}
+
+/* モバイル幅では下部に mode-toggle・固定入力欄があるため、トーストが被らないよう */
+/* 少し上へ逃がす(2026-07-28新設)。 */
+@media (max-width: 700px) {
+  .mail-toast {
+    right: 10px;
+    left: 10px;
+    width: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
   }
 }

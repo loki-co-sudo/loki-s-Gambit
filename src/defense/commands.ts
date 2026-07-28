@@ -40,6 +40,7 @@ export const ps: DefenseCommand = {
   tutorialNote: [
     "[解説] ps は「今このマシンで動いているプログラム(プロセス)」を一覧表示する調査コマンド。",
     "名前に見覚えがない・妙な場所から起動されている(例: /tmp配下)プロセスは侵入者の可能性がある。",
+    "→ 不審なプロセスを見つけたら kill で対応する。",
   ],
   run(_args, ctx) {
     const procs = ctx.engine.investigateProcesses();
@@ -58,6 +59,7 @@ export const ss: DefenseCommand = {
   tutorialNote: [
     "[解説] ss は「外部との通信(ネットワーク接続)」を一覧表示する調査コマンド。",
     "見慣れないIPアドレスや妙なポート番号への接続は、外部からの遠隔操作や情報の持ち出し(C2通信)の疑いがある。",
+    "→ 不審な通信を見つけたら block で対応する。",
   ],
   run(_args, ctx) {
     const conns = ctx.engine.investigateConnections();
@@ -76,6 +78,7 @@ export const crontab: DefenseCommand = {
   tutorialNote: [
     "[解説] crontab -l は「定期的に自動実行される設定(cron)」を一覧表示する調査コマンド。",
     "侵入者は再起動後も居座るため、悪意あるプログラムを定期実行させる設定をこっそり仕込むことがある(永続化)。",
+    "→ 不審な永続化設定を見つけたら remove で対応する。",
   ],
   parts: [{ label: "オプション", getChoices: () => ["-l"] }],
   run(args, ctx) {
