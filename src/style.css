@@ -1479,6 +1479,18 @@ button {
   vertical-align: middle;
 }
 
+/* flavor mail(kind: "info")を、対応が必要なミッションメールと視覚的に区別するための
+   控えめな装飾(2026-07-28新設)。開始時の既読バックログが数十通並んでも、対応可能な
+   メールが埋もれて見えなくならないようにする狙い(`mail-row--gig`と同じ考え方)。 */
+.mail-row--info .mail-row__sender,
+.mail-row--info .mail-row__subject {
+  opacity: 0.6;
+}
+
+.mail-row--info .mail-row__preview {
+  opacity: 0.5;
+}
+
 .mail-detail__gig-banner {
   align-self: flex-start;
   padding: 3px 10px;

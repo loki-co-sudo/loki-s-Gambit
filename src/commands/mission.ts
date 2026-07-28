@@ -60,7 +60,9 @@ export const missionsCmd: Command = {
   name: "missions",
   summary: "ミッション一覧と進捗を表示する",
   run(_args, ctx) {
-    for (const mission of ctx.missions.missions) {
+    // flavor mail(kind: "info")は受注・完了の概念を持たない読み物メールのため、
+    // ミッション一覧には出さない(2026-07-28新設)。
+    for (const mission of ctx.missions.missions.filter((m) => m.kind !== "info")) {
       ctx.print(`${mission.completed ? "[x]" : "[ ]"} ${mission.title}`);
       for (const line of mission.briefing) ctx.print(`      ${line}`);
     }

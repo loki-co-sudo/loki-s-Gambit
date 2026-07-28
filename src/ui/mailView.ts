@@ -15,11 +15,14 @@ export class MailView {
 
   render(): void {
     this.container.replaceChildren();
-    // ミッション完了後は詳細に留まらせず受信トレイへ自動的に戻す(2026-07-28新設)。
+    // 対応中(受注済み・未完了)のミッションのみ詳細に留まらせる(2026-07-28修正)。
     // ミッション中は元メール本文を表示し続けたいが(受注元メールにパスワード等が
     // 書かれているため)、完了後まで居座ると次の新着メールに気づけなくなる。
+    // flavor mail(kind: "info")は受注の概念がなく常にaccepted:falseのままなので、
+    // 「!completed」だけの判定だと開いたきり受信トレイへ戻れなくなってしまう
+    // (advisor指摘)。「accepted && !completed」という対応中判定に絞ることで両対応する。
     const selected = this.selectedId ? this.missions.missions.find((m) => m.id === this.selectedId) : undefined;
-    if (selected?.completed) {
+    if (selected && !(selected.accepted && !selected.completed)) {
       this.selectedId = null;
     }
     // ゲーティングで隠れたミッションが選択済みのまま(URLの様な永続状態はないが念のため)残ることは
@@ -76,7 +79,9 @@ export class MailView {
 
     const item = document.createElement("button");
     item.type = "button";
-    item.className = `mail-row${unread ? " mail-row--unread" : ""}${mission.isGig ? " mail-row--gig" : ""}`;
+    // flavor mail(kind: "info")は控えめな見た目にする(2026-07-28新設)。開始時の既読
+    // バックログが数十通並んでも、対応が必要なメールが埋もれて見えなくならないようにする狙い。
+    item.className = `mail-row${unread ? " mail-row--unread" : ""}${mission.isGig ? " mail-row--gig" : ""}${mission.kind === "info" ? " mail-row--info" : ""}`;
 
     const avatar = document.createElement("span");
     avatar.className = "mail-avatar";
@@ -120,7 +125,13 @@ export class MailView {
     item.addEventListener("click", () => {
       this.selectedId = mission.id;
       this.missions.markRead(mission.id);
-      this.render();
+      // render()経由ではなく直接詳細を組み立てる(2026-07-28新設)。render()冒頭の
+      // 「対応中でなければ一覧へ戻す」判定(スティッキネス制御)は、タブ切替等でMAILへ
+      // 戻ってきた際にのみ働かせたい。クリック直後にrender()を呼ぶと、まだ未受注の
+      // 通常メールやflavor mail(常にaccepted:false)がその判定で即座に弾かれ、
+      // 開いた瞬間に一覧へ戻されてしまう。
+      this.container.replaceChildren();
+      this.container.appendChild(this.buildDetail(mission.id));
     });
 
     return item;
@@ -193,22 +204,26 @@ export class MailView {
     }
     detail.appendChild(body);
 
-    const ctaParagraph = document.createElement("p");
-    ctaParagraph.className = "mail-detail__cta-line";
-    const link = document.createElement("a");
-    link.href = "#";
-    link.className = "mail-link";
-    link.textContent = mission.accepted ? "▶ ミッションを再開する" : "▶ ミッション開始";
-    link.addEventListener("click", (e) => {
-      e.preventDefault();
-      // ミッション中は受注元メールの本文を表示し続けたい(パスワード等がメール本文に
-      // 書かれているため、ミッション中に一覧へ戻されると読めなくなる、というユーザー指摘)。
-      // selectedIdをnullに戻さないことで、TERMINALを閉じてMAILへ戻った際も
-      // このメールの詳細がそのまま出る(design memo「ミッションの区切り」参照)。
-      this.onStartMission(mission.id);
-    });
-    ctaParagraph.appendChild(link);
-    detail.appendChild(ctaParagraph);
+    // flavor mail(kind: "info")は受注・完了の概念を持たない読み物メールのため、
+    // 「▶ ミッション開始」のCTA自体を出さない(2026-07-28新設)。
+    if (mission.kind !== "info") {
+      const ctaParagraph = document.createElement("p");
+      ctaParagraph.className = "mail-detail__cta-line";
+      const link = document.createElement("a");
+      link.href = "#";
+      link.className = "mail-link";
+      link.textContent = mission.accepted ? "▶ ミッションを再開する" : "▶ ミッション開始";
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        // ミッション中は受注元メールの本文を表示し続けたい(パスワード等がメール本文に
+        // 書かれているため、ミッション中に一覧へ戻されると読めなくなる、というユーザー指摘)。
+        // selectedIdをnullに戻さないことで、TERMINALを閉じてMAILへ戻った際も
+        // このメールの詳細がそのまま出る(design memo「ミッションの区切り」参照)。
+        this.onStartMission(mission.id);
+      });
+      ctaParagraph.appendChild(link);
+      detail.appendChild(ctaParagraph);
+    }
 
     wrapper.appendChild(detail);
     return wrapper;

@@ -1,3 +1,4 @@
+import { FLAVOR_MAILS } from "./flavorMails";
 import { GameState } from "../state/gameState";
 
 export interface MissionMail {
@@ -54,8 +55,10 @@ export interface Mission {
   completed: boolean;
   /** メール詳細を開いたかどうか(既読)。ミッション受注(accepted)とは別の契機。 */
   read: boolean;
-  /** 省略時は既存の攻撃/ログ解析ミッション(TERMINAL)。"defense"は防御コンソールを起動する。 */
-  kind?: "attack" | "defense";
+  /** 省略時は既存の攻撃/ログ解析ミッション(TERMINAL)。"defense"は防御コンソールを起動する。
+   *  "info"は受注・完了の概念を持たない読み物メール(2026-07-28新設、flavor mail)。
+   *  MAIL上では「▶ ミッション開始」を出さず、既読/未読の切り替えのみで完結する。 */
+  kind?: "attack" | "defense" | "info";
   /** true の場合、バイト連鎖ミッション(裏バイト)としてMAIL上で見た目・文脈を区別する
    *  (2026-07-28新設、design memo「バイト連鎖ミッションの段階設計」参照)。メインの社内
    *  セキュリティ/shadow-netの依頼とは独立したチェーンで、受注しなければ降りられる
@@ -227,7 +230,12 @@ export class MissionManager {
       completed: false,
       read: false,
       timelineOrder: 2,
-      requiresMissionId: "oliver-archive-hunt",
+      // チュートリアル系ミッション(onboarding→oliver-archive-hunt→defense-tutorial)を
+      // 1つずつ順番に見せた後に本編を始めさせるため、直接の前提をdefense-tutorialにした
+      // (2026-07-28変更、ユーザー指摘「ゲーム開始時に複数のメールが同時に見えて紛らわしい」
+      // への対応)。defense-drill-1(時間制限あり・負けうる)はこのチェーンには含めない
+      // (advisor指摘: 負けうるミッションを本編の前提にすると詰む経路ができる)。
+      requiresMissionId: "defense-tutorial",
       submit: {
         answer: "192.168.1.100",
         successMessage: "正解！ 不正アクセス元IP 192.168.1.100 を特定した。ミッション1クリア。",
@@ -439,6 +447,9 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
+      // 攻撃系チュートリアル(onboarding→oliver-archive-hunt)の直後に置き、
+      // チュートリアル系ミッションを1つずつ順番に見せる(2026-07-28新設)。
+      requiresMissionId: "oliver-archive-hunt",
     },
     {
       id: "defense-drill-1",
@@ -472,6 +483,11 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
+      // 2026-07-28変更: 以前は前提なしで常時挑戦可能だったが、チュートリアル系ミッションを
+      // 1つずつ順番に見せる導線に合わせ、入門編(defense-tutorial)完了後に表示するよう変更。
+      // log-analysisの前提には含めない(時間制限あり・負けうるミッションを本編の前提に
+      // すると詰む経路ができるため、advisor指摘)。あくまでオプションの訓練のまま。
+      requiresMissionId: "defense-tutorial",
     },
     {
       id: "repeat-offender",
@@ -1085,6 +1101,10 @@ export class MissionManager {
       timelineOrder: 6,
       requiresMissionId: "repeat-offender",
     },
+    // ゲーム開始前からのメールのやり取りがあった、という生活感を出すための読み物メール
+    // (flavor mail、2026-07-28新設)。前提なし・既読で登録し、displayOrderが負のため
+    // 受信トレイの一番下にまとまって表示される。詳細は`flavorMails.ts`参照。
+    ...FLAVOR_MAILS,
   ];
 
   accept(missionId: string): Mission | undefined {
