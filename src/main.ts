@@ -486,6 +486,26 @@ function setupTitleScreen(onDive: () => void, bgm: BgmEngine, titleBgm: HTMLAudi
   );
 }
 
+/**
+ * ボス3クリア直後、二面性の示唆Tier3(`/root/memory/`記憶探索、design memo「クライマックス
+ * 直前: ロキの記憶を辿るミッション」参照)への唯一の手がかりとなる短い独白(2026-07-28新設)。
+ * ミッション化・メール通知はしていない(advisor指摘: 差出人が説明できないため)。ThoughtWindowは
+ * Boss3導入モノローグの「……あれは、本当に自分だったのか？」を受けて「自分の中を見たことが
+ * なかった」という着想へ繋げるだけに留め、パス(`/root/memory/`)は明かさない——気づいた人だけが
+ * 自分のマシン(kali)の`/root/`を覗きにいく、という初動そのものが発見の一部になる設計。
+ */
+async function playMemoryHintSequence(thoughts: ThoughtWindow): Promise<void> {
+  thoughts.clear();
+  await sleep(1000);
+  await thoughts.playLine("……終わった、か。");
+  await sleep(1000);
+  await thoughts.playLine("……そういえば、自分の中を、まともに見たことがなかった。");
+  await sleep(1200);
+  await thoughts.playLine("試しに、覗いてみるか。");
+  await sleep(900);
+  thoughts.hide();
+}
+
 function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
@@ -635,6 +655,7 @@ function main(): void {
       if (won) {
         gameState.data.defenseScenarioProgress.bossesCleared.push("boss3");
         showView("mail");
+        void playMemoryHintSequence(thoughts);
       }
     }, createBoss3StoryScenario);
   });

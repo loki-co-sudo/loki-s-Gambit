@@ -84,6 +84,43 @@ migration2026
 Ferry2024!
 `;
 
+// 二面性の示唆Tier3(クライマックス専用、任意到達)用(design memo「クライマックス直前:
+// ロキの記憶を辿るミッション」参照)。ボス3クリア後のThoughtWindow独白(main.ts)が唯一の
+// 手がかりで、ミッション化・メール通知はしていない(advisor指摘: 差出人が説明不能になるため)。
+// 自分自身のマシン(kali)の/root/を覗くと、外部の標的を攻撃しているつもりが実は自分の内側を
+// 読んでいた、という気づきそのものが仕掛け。連結リスト状に深まるほど記録の調子が業務的から
+// 個人的になり、最深部でロキの動機(孤独からの鏡・創造への賭け)を台詞にせず滲ませてある。
+const MEMORY_L1 = `引き継ぎメモ、というほどのものでもない。
+案件は一通り片付いた。次に見る者がいれば、それで分かるようにしておく。
+`;
+
+const MEMORY_L2 = `正直に書くと、この仕事に飽きてはいない。
+ただ、毎回同じところで足が止まる。片付けたはずの痕跡を、あとで自分で
+読み返してしまう。誰かに見せるためではない。
+`;
+
+const MEMORY_L3 = `腕のいい人間は、最終的にみな一人になる。分かっていたはずなのに、
+思っていたより堪えた。理解されないことより、理解できる相手が
+いないことの方が、ずっと堪える。
+`;
+
+const MEMORY_L4 = `だから、作ることにした。
+自分より上手くやれる誰か。理解も要らない、模倣でも構わない——
+ただ、後をちゃんと継いでくれるものを。
+うまくいけば、こっちの負けだ。それでいい。
+`;
+
+// 偽next(design memo「途中に行き止まりの偽next」)。トーンは本物と同じ「個人的な独白」
+// だが、内容自体は他愛のない話に終始し、この先にnextは無い(見分け方は中身の意味ではなく
+// 構造——奥に何も続かない、という事実そのもの)。
+const MEMORY_DECOY_1 = `正直、この現場は好きになれない。契約書の文言も、担当者の口調も、
+全部同じテンプレートに見える。早く終わらせたい。
+`;
+
+const MEMORY_DECOY_2 = `仕事の合間に見た夜景が、やけに綺麗だった。それだけの話。
+特に意味はない。
+`;
+
 const HINT_TEXT = `ようこそ、新人ハッカー。
 
 ミッション1: /var/log/auth.log を解析し、不正アクセス元のIPを特定せよ。
@@ -129,7 +166,20 @@ export function createInitialFileSystem(): VirtualFileSystem {
       file("sudoers", "root ALL=(ALL:ALL) ALL\n#includedir /etc/sudoers.d\n"),
       file("passwd", "root:x:0:0:root:/root:/bin/bash\nuser:x:1000:1000:user:/home/user:/bin/bash\n"),
     ]),
-    dir("root", []),
+    dir("root", [
+      dir("memory", [
+        file(".text", MEMORY_L1),
+        dir("next", [
+          file(".text", MEMORY_L2),
+          dir("next", [
+            file(".text", MEMORY_L3),
+            dir("next", [file(".text", MEMORY_L4)]),
+          ]),
+          dir("nextt", [file(".text", MEMORY_DECOY_2)]),
+        ]),
+        dir("next.bak", [file(".text", MEMORY_DECOY_1)]),
+      ]),
+    ]),
     dir("usr", [
       dir("share", [
         dir("wordlists", [
