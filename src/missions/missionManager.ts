@@ -951,6 +951,44 @@ export class MissionManager {
         },
       },
     },
+    {
+      // ラスボス戦(design memo「第4幕・クライマックス」)。裏バイトの進行度(0〜7段階)や
+      // ボス2・3の勝敗に関わらず、ミッション4(repeat-offender、ショック)さえ完了していれば
+      // 到達できるようにしてある(advisor指摘: どのボスを取りこぼしても最終局面には辿り着ける
+      // 必要がある)。相手がロキか政府側の戦力かはmain.ts側でendingFlags.badEndTriggeredを見て
+      // 出し分ける想定のため、この依頼文自体はどちらの結末にも矛盾しない中立的な書き方に留めた。
+      id: "final-showdown",
+      title: "最終局面",
+      kind: "defense",
+      briefing: [
+        "ここまでの調査・対応がすべて総動員される最終局面。",
+        "偽装・重複・多重の永続化——これまで見てきた手口が、まとめて仕掛けられている。",
+      ],
+      mail: {
+        fromName: "社内セキュリティチーム",
+        from: "root@corpsec.co.uk",
+        subject: "決着をつける",
+        preview: "十分に材料が集まった。ここで決着をつけよう。",
+        timestamp: "07/22 09:00",
+        displayOrder: 20,
+        body: [
+          "お疲れ様です。",
+          "",
+          "これまで積み上げてきた調査結果を、こちらで統合しました。",
+          "相手の実像がどうであれ、これ以上長引かせる理由はありません。",
+          "",
+          "準備が整い次第、決着をつけに行きましょう。",
+          "このメールを開けば、そのまま最終局面に入ります。",
+          "",
+          "- 社内セキュリティチーム",
+        ],
+      },
+      accepted: false,
+      completed: false,
+      read: false,
+      timelineOrder: 6,
+      requiresMissionId: "repeat-offender",
+    },
   ];
 
   accept(missionId: string): Mission | undefined {

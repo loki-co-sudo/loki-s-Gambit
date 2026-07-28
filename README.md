@@ -153,7 +153,7 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 - **裏バイト⑥「監視エージェントの設置」(`gig-agent-install`、前提: 裏バイト⑤、2026-07-28新設)**: design memo段階6に対応。同じ`tds-vault`に再接続し、`vault/agent-brief.txt`に記載のインストールトークンを`submit`で報告する。防御パートで根絶する側だった永続化(cron常駐)を、今度は自分が仕込む側になる回。
 - **裏バイト⑦「最終依頼、パッケージの統合・受け渡し」(`gig-final-handoff`、前提: 裏バイト⑥、2026-07-28新設)**: design memo段階7に対応。`vault/final-manifest.txt`にThornbury Defence Systems(政府系防衛関連企業)への恒久アクセス一式である旨が明示され、記載のパッケージコードを`submit`する。**この正解時に`endingFlags.badEndTriggered`がtrueになる**(件数ではなく最終段階の受注・完了で判定、という既定方針通り)。成功文面はここではまだ「ロキ」を最終決戦の相手として前提にした書き方をしていない(design memo通り、最終決戦の相手の切り替えは次弾のスコープ)。
 - 7つのミッションとも正解時に`GameState.data.baitChainProgress.currentStage`を更新する(`MissionSubmitConfig.onCorrect`フック、2026-07-28新設)。`onCorrect`は`triggersShock`と同種の「正解時の副作用」を汎用化したもので、`commands/mission.ts`の`submit`コマンドから呼ばれる。
-- **trueエンド到達条件(`isTrueEndReachable()`、`state/gameState.ts`、2026-07-28新設)**: キーアイテム入手(`endingFlags.trueEndKeyItemObtained`) かつ 上級者フラグ(`advancedPlayerFlags`の`exploredOptional`/`demonstratedQuietApproach`/`coveredTracks`のいずれか)。`demonstratedQuietApproach`は今回新設したフラグで、既存の`quietApproach`(検知ゲージ操作のたびに上書きされるライブスナップショット、エンディング判定には使えない)と異なり、一度trueになったら戻らない。`coveredTracks`を立てるコマンド(`rm`・履歴クリア等)は未実装のため現状は常にfalse。ラスボス・エンディング分岐そのものはまだ実装しておらず、この関数はまだどこからも呼ばれていない(次弾のスコープ)。
+- **trueエンド到達条件(`isTrueEndReachable()`、`state/gameState.ts`、2026-07-28新設)**: キーアイテム入手(`endingFlags.trueEndKeyItemObtained`) かつ 上級者フラグ(`advancedPlayerFlags`の`exploredOptional`/`demonstratedQuietApproach`/`coveredTracks`のいずれか)。`demonstratedQuietApproach`は今回新設したフラグで、既存の`quietApproach`(検知ゲージ操作のたびに上書きされるライブスナップショット、エンディング判定には使えない)と異なり、一度trueになったら戻らない。`coveredTracks`を立てるコマンド(`rm`・履歴クリア等)は未実装のため現状は常にfalse。ラスボス勝利後の`playEndingSequence`(下記「ラスボスと3エンディング」参照)から実際に呼ばれる。
 - **VFSの潜在バグ修正(2026-07-28)**: `VirtualFileSystem`の既定cwdが`["home", "user"]`に固定されていたため、sshUserが`user`以外のホスト(`ops`/`staff`/`archive`等)にログインした直後は実在しないパスがcwdになり、相対パスでの`cat`/`ls`が全て失敗する潜在バグがあった(裏バイト③・④で初めて相対パス指定のミッションを作った際に発覚)。既存ミッションは絶対パスの指示文だったため表面化していなかった。`VirtualFileSystem`のコンストラクタで`/home`直下の最初のディレクトリを既定cwdにするよう修正(`src/fs/vfs.ts`)。
 
 ## ショック演出とボス1(2026-07-27新設)
@@ -200,6 +200,23 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
   - **囮**: `[jbd2/sda1-8]`はLinuxのext4ジャーナリングスレッドの実在の命名規則(ボス2の`[kworker/1:3]`と同種の「見慣れないが無害」パターン)。
 - **訓練版(`defense-drill-3`)**: MAILから「追加の訓練: 多重永続化対策」を受諾すると、いつでも同じシナリオ(`createBoss3Scenario`)に挑戦できる。
 - ボス3クリアで`gameState.data.defenseScenarioProgress.bossesCleared`に`"boss3"`が記録される。
+
+## ラスボスと3エンディング(2026-07-28新設、プロトタイプ)
+
+design memo「第4幕・クライマックス」のラスボス戦・エンディング分岐をプロトタイプ実装した。新規のエンディング専用ビューは設けず(advisor提案: プロトタイプ段階ではペイロードに見合わない)、既存のThoughtWindowで完結させている。
+
+- **最終局面ミッション(`final-showdown`、`missions/missionManager.ts`)**: `kind: "defense"`のミッションで、社内セキュリティチームからの「決着をつける」メールを開くとそのまま防御コンソールが起動する。**前提は`repeat-offender`(ショック)の完了のみ**——バイト連鎖の進行度やボス2・3の勝敗に関わらず到達できる(advisor指摘: ボス戦は敗退・退出が可能なため、`bossesCleared`に依存すると特定のボスを取りこぼしたプレイヤーが詰む)。依頼文自体は相手がロキか政府側の戦力かに関わらず矛盾しない中立的な書き方にしてある(下記参照)。
+- **2種類のシナリオ(`src/defense/engine.ts`)**: 受注(=挑戦)時点の`gameState.data.endingFlags.badEndTriggered`を見て出し分ける。
+  - **`createFinalLokiScenario`(通常エンド/trueエンドのルート)**: 「決着 — ロキ、最後の抵抗」。ボス2の偽装(`nginx: worker process`という無害なWebワーカー名に化けた本物の足場)とボス3の重複PID(`rsync-daemon`が2つ)を組み合わせた集大成の構成。C2ポートはボス3の53に加え8443(HTTPS偽装のさらに一段深い変種)を新設。
+  - **`createFinalGovForcesScenario`(バッドエンドのルート)**: 「決着 — 追跡者たち」。design memo段階7の通り、バイト連鎖の最終段階まで進めていた場合は対峙する相手がロキから政府側の戦力に切り替わる。ロキの巧妙な偽装と違い、物量と正面突破が持ち味という差別化(`endpoint-agent`という露骨な監視ツールが2重に常駐)。
+  - 新規エンジン機構は追加せず、ボス1〜3と同じ静的シナリオの仕組みのみで表現している(既定パターンの踏襲)。
+- **エンディング分岐の優先順位(`playEndingSequence`、`main.ts`)**: `endingFlags.badEndTriggered` → `isTrueEndReachable()` → 通常エンドの順。バッドエンドが最優先なのは、バイト連鎖の段階7まで進めた時点で対峙する相手自体が政府側の戦力に切り替わり、trueエンドが要求する「ロキとの対決」自体が成立しなくなるため(advisor確認済み)。
+- **3種のエピローグ独白**: ラスボス勝利直後、ThoughtWindowで短い独白を流す。
+  - **バッドエンド**: 「……気づけば、いつの間にか元通りだった」→ 失っていたはずの操作の"滑らかさ"が実際に戻る(`ConsoleBase.unlockPartsMode()`、下記参照)。
+  - **trueエンド**: 「……ああ、そういうことか」→「この対決自体が、仕組まれていた」→「乗ってやる」。ロキとの対決自体がロキ自身の仕組んだ試練(Gambit)だったと自覚する(design memo「true endの正体」参照)。
+  - **通常エンド**: 「……終わった、のか」→ 倒したのは「ロキと呼ばれていた誰か」というスケープゴートだった、という違和感を残したまま終わる。
+- **バッドエンドの入力方式演出(`ConsoleBase.unlockPartsMode()`)**: design memo「失っていたはずの操作の"滑らかさ"が戻ってくる」を、既存の`InputMode`(手打ち/パーツ選択の2値)の範囲内で実現した——`lockPartsMode()`で無効化していたパーツ選択ボタンを再度有効化するだけで、新しい入力モードは追加していない。`GameState.data.shockOccurred`はあえて変更しない(ショックが起きた事実自体は記録上残る)。
+- **trueエンド専用の入力方式(パーツ選択でも手打ちでもない第三の状態)は未実装**: `InputMode`は`ConsoleBase.applyMode`・`onModeApplied`・モード切替ボタン・`reflectDraft`・CSS(`window-stack--split`等)を横断する二値の型で、第三の値を足すには全箇所に手を入れる必要があり、専用のブラウザ確認が要る(advisor指摘)。次回の増分として残す。
 
 ## 二面性の示唆(Tier0〜Tier3、2026-07-28新設)
 

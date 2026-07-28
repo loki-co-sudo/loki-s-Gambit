@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DefenseEngine, KILL_CHAIN_STAGES, createBoss1Scenario, createBoss2Scenario, createBoss3Scenario } from "./engine";
+import {
+  DefenseEngine,
+  KILL_CHAIN_STAGES,
+  createBoss1Scenario,
+  createBoss2Scenario,
+  createBoss3Scenario,
+  createFinalGovForcesScenario,
+  createFinalLokiScenario,
+} from "./engine";
 
 describe("DefenseEngine", () => {
   beforeEach(() => {
@@ -143,6 +151,48 @@ describe("DefenseEngine", () => {
       const result = engine.killProcess(3102); // [jbd2/sda1-8]、見慣れないが無害
       expect(result).toMatchObject({ ok: true, malicious: false });
       expect(engine.snapshot().stageIndex).toBe(1);
+    });
+  });
+
+  describe("final boss (決着)", () => {
+    it("wins the Loki route after clearing both rsync-daemon PIDs, the disguised nginx worker, both C2 connections, and all three malicious persistence entries", () => {
+      const onWin = vi.fn();
+      const engine = new DefenseEngine(createFinalLokiScenario, { onWin });
+      engine.investigateProcesses();
+      engine.investigateConnections();
+      engine.investigatePersistence();
+
+      expect(engine.killProcess(4471)).toMatchObject({ ok: true, malicious: true });
+      expect(engine.killProcess(4472)).toMatchObject({ ok: true, malicious: true });
+      expect(engine.killProcess(7013)).toMatchObject({ ok: true, malicious: true }); // nginx: worker processへの偽装
+      expect(engine.blockConnection("conn-2")).toMatchObject({ ok: true, malicious: true });
+      expect(engine.blockConnection("conn-3")).toMatchObject({ ok: true, malicious: true });
+      expect(engine.removePersistence("pers-2")).toMatchObject({ ok: true, malicious: true });
+      expect(engine.removePersistence("pers-3")).toMatchObject({ ok: true, malicious: true });
+      expect(onWin).not.toHaveBeenCalled();
+      expect(engine.removePersistence("pers-4")).toMatchObject({ ok: true, malicious: true });
+
+      expect(onWin).toHaveBeenCalledTimes(1);
+      expect(engine.currentOutcome).toBe("won");
+    });
+
+    it("wins the government-forces route after clearing both endpoint-agent PIDs, both connections, and both malicious persistence entries", () => {
+      const onWin = vi.fn();
+      const engine = new DefenseEngine(createFinalGovForcesScenario, { onWin });
+      engine.investigateProcesses();
+      engine.investigateConnections();
+      engine.investigatePersistence();
+
+      expect(engine.killProcess(5501)).toMatchObject({ ok: true, malicious: true });
+      expect(engine.killProcess(5502)).toMatchObject({ ok: true, malicious: true });
+      expect(engine.blockConnection("conn-1")).toMatchObject({ ok: true, malicious: true });
+      expect(engine.blockConnection("conn-2")).toMatchObject({ ok: true, malicious: true });
+      expect(engine.removePersistence("pers-2")).toMatchObject({ ok: true, malicious: true });
+      expect(onWin).not.toHaveBeenCalled();
+      expect(engine.removePersistence("pers-3")).toMatchObject({ ok: true, malicious: true });
+
+      expect(onWin).toHaveBeenCalledTimes(1);
+      expect(engine.currentOutcome).toBe("won");
     });
   });
 });

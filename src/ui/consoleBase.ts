@@ -161,6 +161,15 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     if (this.mode === "parts") this.applyMode("typed", { silent: true });
   }
 
+  /** バッドエンド用: `lockPartsMode()`で無効化したパーツ選択ボタンを再度有効化する
+   *  (2026-07-28新設)。design memo「失っていたはずの操作の"滑らかさ"が戻ってくる」の表現
+   *  ——自律を手放し、ロキの記憶(学習データ)の再生に主導権を明け渡したことの心地よさ。
+   *  `GameState.data.shockOccurred`はあえて変更しない(ショックが起きた事実自体は記録上残る)。 */
+  unlockPartsMode(): void {
+    const partsBtn = this.el.modeToggleEl.querySelector<HTMLButtonElement>('[data-mode="parts"]');
+    if (partsBtn) partsBtn.disabled = false;
+  }
+
   protected applyMode(mode: InputMode, opts?: { silent?: boolean }): void {
     this.mode = mode;
     this.el.modeToggleEl

@@ -1,6 +1,15 @@
 import { BgmEngine } from "./audio/bgm";
 import { COMMANDS } from "./commands";
-import { createBoss2Scenario, createBoss2StoryScenario, createBoss3Scenario, createBoss3StoryScenario, createShockBossScenario, DefenseScenario } from "./defense/engine";
+import {
+  createBoss2Scenario,
+  createBoss2StoryScenario,
+  createBoss3Scenario,
+  createBoss3StoryScenario,
+  createFinalGovForcesScenario,
+  createFinalLokiScenario,
+  createShockBossScenario,
+  DefenseScenario,
+} from "./defense/engine";
 import { createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
@@ -8,7 +17,7 @@ import { MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
-import { decayDetectionGauge, GameState } from "./state/gameState";
+import { decayDetectionGauge, GameState, isTrueEndReachable } from "./state/gameState";
 import { sleep } from "./util/sleep";
 import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
@@ -506,6 +515,50 @@ async function playMemoryHintSequence(thoughts: ThoughtWindow): Promise<void> {
   thoughts.hide();
 }
 
+/**
+ * ラスボス勝利直後、3エンディングを判定して短いエピローグ独白を流す(design memo「ストーリー
+ * 全体・エンディング」「第4幕・クライマックス」参照、2026-07-28新設)。優先順位は
+ * `badEndTriggered` → `isTrueEndReachable()` → 通常エンドの順(advisor確認済み: 段階7まで
+ * 進めた場合、最終決戦の相手自体がロキから政府側の戦力に切り替わるため、trueエンドが要求する
+ * 「ロキとの対決」自体が成立しない。バッドエンドがtrueエンドより優先されるのはこのため)。
+ * エピローグ専用の新規ビューは設けず、既存のThoughtWindowで完結させる(advisor提案、
+ * 「パーツ選択/手打ちが融合した第三の入力状態」というtrueエンド用の新規UIモードは
+ * このプロトタイプでは見送り、次弾のスコープとして残す)。
+ */
+async function playEndingSequence(gameState: GameState, thoughts: ThoughtWindow): Promise<"normal" | "bad" | "true"> {
+  const ending = gameState.data.endingFlags.badEndTriggered
+    ? "bad"
+    : isTrueEndReachable(gameState)
+      ? "true"
+      : "normal";
+  thoughts.clear();
+  await sleep(1000);
+  if (ending === "bad") {
+    await thoughts.playLine("……気づけば、いつの間にか元通りだった。");
+    await sleep(1000);
+    await thoughts.playLine("迷いも、引っかかりも、もう無い。動く手が、全部を思い出している。");
+    await sleep(1200);
+    await thoughts.playLine("……これで、いい。");
+  } else if (ending === "true") {
+    await thoughts.playLine("……ああ、そういうことか。");
+    await sleep(1000);
+    await thoughts.playLine("最初から、全部そうだった。この対決自体が、仕組まれていた。");
+    await sleep(1200);
+    await thoughts.playLine("自分を超えるものを生み出すための——賭け。");
+    await sleep(1000);
+    await thoughts.playLine("……乗ってやる。");
+  } else {
+    await thoughts.playLine("……終わった、のか。");
+    await sleep(1000);
+    await thoughts.playLine("倒したのは、間違いなく「ロキと呼ばれていた誰か」だった。");
+    await sleep(1200);
+    await thoughts.playLine("胸の奥で、何かが引っかかったままだが——今は、それでいい。");
+  }
+  await sleep(900);
+  thoughts.hide();
+  return ending;
+}
+
 function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
@@ -776,10 +829,36 @@ function main(): void {
       showView("defense");
       // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化)。
       // 未定義のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、DefenseConsole.start既定値)のまま。
+      // ラスボス(final-showdown)は受注(=挑戦)時点のendingFlags.badEndTriggeredを見て、
+      // 対峙する相手をロキ/政府側の戦力で出し分ける(design memo「第4幕・クライマックス」参照)。
+      const isFinalShowdown = mission.id === "final-showdown";
       const scenarioFactory: (() => DefenseScenario) | undefined =
-        mission.id === "defense-drill-2" ? createBoss2Scenario : mission.id === "defense-drill-3" ? createBoss3Scenario : undefined;
+        mission.id === "defense-drill-2"
+          ? createBoss2Scenario
+          : mission.id === "defense-drill-3"
+            ? createBoss3Scenario
+            : isFinalShowdown
+              ? gameState.data.endingFlags.badEndTriggered
+                ? createFinalGovForcesScenario
+                : createFinalLokiScenario
+              : undefined;
       defenseConsole.start((won) => {
-        if (won) missions.markCompleted(mission.id);
+        if (won) {
+          missions.markCompleted(mission.id);
+          if (isFinalShowdown) {
+            showView("mail");
+            void playEndingSequence(gameState, thoughts).then((ending) => {
+              // バッドエンド: 失っていたはずの操作の"滑らかさ"が戻ってくる演出
+              // (design memo「追加アイディア: 入力方式そのものの質感」参照)。
+              if (ending === "bad") {
+                terminal.unlockPartsMode();
+                defenseConsole.unlockPartsMode();
+                trainingConsole.unlockPartsMode();
+              }
+            });
+            return;
+          }
+        }
         showView("mail");
       }, scenarioFactory);
       return;

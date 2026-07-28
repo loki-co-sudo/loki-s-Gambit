@@ -42,7 +42,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       onTick: () => this.renderStageBar(),
       onStageAdvance: () => {
         this.renderStageBar();
-        this.printError("--- ロキの侵攻が一段階進行した ---");
+        this.printError("--- 侵攻が一段階進行した ---");
       },
       onWin: () => this.finish(true),
       onLose: () => this.finish(false),
@@ -124,7 +124,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     if (won) {
       this.print(">>> 対応完了。侵入を排除した。");
     } else {
-      this.printError(">>> 対応失敗。ロキに目標を奪われた。");
+      this.printError(">>> 対応失敗。目標を奪われた。");
     }
     this.el.resultOverlayEl.classList.remove("hidden");
     this.el.resultOverlayEl.replaceChildren(this.buildResultPanel(won));
