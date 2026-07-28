@@ -57,10 +57,16 @@ function normalizeSegments(path: string, cwd: string[]): string[] {
 
 export class VirtualFileSystem {
   private root: VDir;
-  cwd: string[] = ["home", "user"];
+  cwd: string[];
 
   constructor(root: VDir) {
     this.root = root;
+    // 既定のcwdは/home直下の最初のディレクトリ(そのホストのログインユーザーのホーム)にする。
+    // 以前は["home", "user"]に固定していたため、sshUserが"user"以外のホスト(ops/staff/archive等)
+    // では実在しないパスがcwdになり、相対パスでのcat/ls等が全て失敗する潜在バグだった。
+    const home = root.children.get("home");
+    const firstHomeDir = home?.type === "dir" ? [...home.children.values()].find((c) => c.type === "dir") : undefined;
+    this.cwd = firstHomeDir ? ["home", firstHomeDir.name] : ["home", "user"];
   }
 
   private resolveNode(segments: string[]): VNode | null {

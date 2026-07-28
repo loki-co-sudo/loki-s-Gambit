@@ -72,6 +72,18 @@ debug: rate-limit backoff 220ms avg
 # note to self: keep client-facing export clean, this file stays local
 `;
 
+// バイト連鎖ミッション段階3用のパスワードリスト。仲介者(メリディアン・リサーチ)が
+// 「効率のため」と称して最初から用意している辞書で、target(meridian-hr)の実際のパスワードが
+// 数件目で確実に当たる。下請けの外部業者が持っているにしては手際が良すぎる、という違和感が
+// (勘のいいプレイヤー向けの)伏線になる(design memo「二面性の示唆タイミング・強度」Tier1相当)。
+const GIG_WORDLIST_LEGACY = `Passw0rd2025
+LegacyAccess1
+Northgate99
+Relay#2026
+migration2026
+Ferry2024!
+`;
+
 const HINT_TEXT = `ようこそ、新人ハッカー。
 
 ミッション1: /var/log/auth.log を解析し、不正アクセス元のIPを特定せよ。
@@ -92,6 +104,7 @@ export function createInitialFileSystem(): VirtualFileSystem {
             file("brief.txt", GIG_BRIEF_TEXT),
             file("export_raw.log", GIG_RAW_EXPORT),
             file(".internal_note.log", GIG_INTERNAL_NOTE),
+            file("wordlist-legacy.txt", GIG_WORDLIST_LEGACY),
           ]),
         ]),
       ]),

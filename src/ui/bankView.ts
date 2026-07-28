@@ -34,6 +34,25 @@ export class BankView {
     balanceCard.append(balanceLabel, balanceValue);
     wrapper.appendChild(balanceCard);
 
+    const target = this.bank.livingCostTarget;
+    const ratio = Math.min(1, this.bank.balance / target);
+    const goalCard = document.createElement("div");
+    goalCard.className = "bank-goal-card";
+    const goalLabel = document.createElement("span");
+    goalLabel.className = "bank-goal-card__label";
+    goalLabel.textContent = "生活費ゲート(1ヶ月分)";
+    const goalValue = document.createElement("span");
+    goalValue.className = "bank-goal-card__value";
+    goalValue.textContent = `£${this.bank.balance.toLocaleString("en-GB")} / £${target.toLocaleString("en-GB")}`;
+    const goalTrack = document.createElement("div");
+    goalTrack.className = "bank-goal-card__track";
+    const goalFill = document.createElement("div");
+    goalFill.className = `bank-goal-card__fill${ratio >= 1 ? " bank-goal-card__fill--met" : ""}`;
+    goalFill.style.width = `${Math.round(ratio * 100)}%`;
+    goalTrack.appendChild(goalFill);
+    goalCard.append(goalLabel, goalValue, goalTrack);
+    wrapper.appendChild(goalCard);
+
     const listHeader = document.createElement("div");
     listHeader.className = "bank-list-header";
     listHeader.textContent = "入出金履歴";

@@ -1,5 +1,6 @@
 import { VirtualFileSystem } from "./vfs";
 import { createDropzoneFileSystem } from "./dropzone";
+import { createMeridianHrFileSystem } from "./meridianHr";
 import { createOutpostRelayFileSystem } from "./outpostRelay";
 import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
@@ -92,6 +93,16 @@ const HOSTS: HostDef[] = [
         "</body></html>",
       ],
     },
+  },
+  {
+    ip: "10.0.5.30",
+    hostname: "meridian-hr",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "archive",
+    // バイト連鎖ミッション段階4用。outpost-relay(段階2の標的)とパスワードが使い回されている
+    // (「組織のパスワード使い回し」という現実の脆弱性そのもの)。段階3でhydraを使って割り出す想定。
+    sshPassword: "Relay#2026",
+    buildFs: createMeridianHrFileSystem,
   },
 ];
 

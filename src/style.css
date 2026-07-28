@@ -2079,6 +2079,47 @@ button {
   font-weight: 700;
 }
 
+.bank-goal-card {
+  margin: 0 16px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--mail-border);
+  border-radius: 8px;
+  background: var(--mail-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bank-goal-card__label {
+  color: var(--mail-text-dim);
+  font-size: 12px;
+}
+
+.bank-goal-card__value {
+  color: var(--mail-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bank-goal-card__track {
+  margin-top: 4px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--mail-border);
+  overflow: hidden;
+}
+
+.bank-goal-card__fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--mail-link);
+  transition: width 0.3s ease;
+}
+
+.bank-goal-card__fill--met {
+  background: #d9a441;
+}
+
 .bank-list-header {
   padding: 0 16px 6px;
   color: var(--mail-text-dim);
