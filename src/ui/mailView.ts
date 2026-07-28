@@ -11,6 +11,10 @@ export class MailView {
     private readonly container: HTMLElement,
     private readonly missions: MissionManager,
     private readonly onStartMission: (missionId: string) => void,
+    /** テストモード(隠しコマンド`teston`)が有効かどうかを都度確認する関数(2026-07-29新設、
+     *  ユーザー要望)。trueの間は`isVisible`のゲーティングを素通りし、全ミッションのメールを
+     *  受信トレイに表示する(プレイテストのたびに序盤からミッションを積み直す手間を省くため)。 */
+    private readonly isTestModeUnlockAll?: () => boolean,
   ) {}
 
   render(): void {
@@ -41,6 +45,7 @@ export class MailView {
   private isVisible(missionId: string): boolean {
     const mission = this.missions.missions.find((m) => m.id === missionId);
     if (!mission) return false;
+    if (this.isTestModeUnlockAll?.()) return true;
     if (!mission.requiresMissionId) return true;
     const prerequisite = this.missions.missions.find((m) => m.id === mission.requiresMissionId);
     return prerequisite?.completed ?? false;

@@ -471,15 +471,44 @@ function fadeOutAudio(el: HTMLAudioElement, durationMs: number): Promise<void> {
  * 参照)の初期化を両方行う。潜り込み演出が終わってゲームプレイへ入る瞬間に、mp3をフェードアウト
  * させながらBgmEngineをフェードイン(`reveal`)し、クロスフェードする。
  */
-function setupTitleScreen(onDive: () => void, bgm: BgmEngine, titleBgm: HTMLAudioElement | null): void {
+function setupTitleScreen(
+  onDive: () => void,
+  bgm: BgmEngine,
+  titleBgm: HTMLAudioElement | null,
+  /** 隠しコマンド`teston`が入力された瞬間に呼ばれる(2026-07-29新設、ユーザー要望)。
+   *  プレイテストのたびに序盤ミッションから積み直す手間を省くための、画面上には一切
+   *  表示されないテストモードの起動トリガー。 */
+  onTestModeActivated: () => void,
+): void {
   const titleView = document.getElementById("title-view");
   const canvas = document.getElementById("matrix-bg");
   const startButton = document.getElementById("start-button");
   const diveFade = document.getElementById("dive-fade");
+  const titleHeading = document.querySelector(".title-heading");
   if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton || !diveFade) return;
 
   const rain = new MatrixRain(canvas);
   rain.start();
+
+  // 隠しコマンド`teston`(2026-07-29新設): タイトル画面表示中にキーボードで
+  // 「teston」と打つと(入力欄は表示しない)、全ミッションの受信トレイゲーティングを
+  // 解除するテストモードが起動する。ゲーム画面には一切表示されない、開発者向けの
+  // 隠しコマンドという位置づけ(画面上のヒント・入力欄は意図的に設けない)。
+  const TEST_MODE_CODE = "teston";
+  let testModeKeyBuffer = "";
+  const handleTestModeKeydown = (e: KeyboardEvent) => {
+    if (e.key.length !== 1) return;
+    testModeKeyBuffer = (testModeKeyBuffer + e.key.toLowerCase()).slice(-TEST_MODE_CODE.length);
+    if (testModeKeyBuffer === TEST_MODE_CODE) {
+      testModeKeyBuffer = "";
+      onTestModeActivated();
+      // 隠しコマンドが成功したか分かりづらい、というユーザー指摘への対応。文言は増やさず、
+      // タイトル文字を赤く染めるだけの控えめな確認手段にする(隠しコマンドという性質を保つ)。
+      titleHeading?.classList.add("title-heading--test-mode");
+      console.info("[test mode] all missions unlocked");
+    }
+  };
+  document.addEventListener("keydown", handleTestModeKeydown);
 
   // ページを開いた瞬間からタイトルBGMを音ありで鳴らし始めたい。ただしブラウザの自動再生
   // 制限により、ユーザー操作なしの音量ありplay()が許可されるとは限らない。そこで:
@@ -519,6 +548,7 @@ function setupTitleScreen(onDive: () => void, bgm: BgmEngine, titleBgm: HTMLAudi
   startButton.addEventListener(
     "click",
     () => {
+      document.removeEventListener("keydown", handleTestModeKeydown);
       bgm.start();
       if (titleBgm) {
         titleBgm.muted = false;
@@ -631,6 +661,12 @@ async function playEndingSequence(gameState: GameState, thoughts: ThoughtWindow)
 function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
+
+  // テストモード(隠しコマンド`teston`、2026-07-29新設、ユーザー要望)。タイトル画面で
+  // 「teston」と打つとtrueになり、MailViewの受信トレイゲーティングを解除する
+  // (プレイテストのたびに序盤ミッションから積み直す手間を省くため)。画面上には
+  // 一切表示せず、`MailView`が都度この値を参照できるようクロージャで渡す。
+  let testModeAllMissionsUnlocked = false;
 
   const {
     appMenuBtn,
@@ -1074,7 +1110,7 @@ function main(): void {
       mission.tutorialOffered = true;
       void terminal.runOnboardingTutorial();
     }
-  });
+  }, () => testModeAllMissionsUnlocked);
 
   // ハンバーガーメニュー: 開閉トグル、メニュー内の項目タップ・メニュー外タップで閉じる。
   function closeAppMenu(): void {
@@ -1186,11 +1222,18 @@ function main(): void {
     });
   }
 
-  setupTitleScreen(() => {
-    void desktop.bootAndShow();
-    // BGMの再生開始(ENTERクリック時)と同時に、以後いつでもミュート切替できるようボタンを見せる。
-    bgmToggle?.classList.remove("hidden");
-  }, bgm, titleBgm);
+  setupTitleScreen(
+    () => {
+      void desktop.bootAndShow();
+      // BGMの再生開始(ENTERクリック時)と同時に、以後いつでもミュート切替できるようボタンを見せる。
+      bgmToggle?.classList.remove("hidden");
+    },
+    bgm,
+    titleBgm,
+    () => {
+      testModeAllMissionsUnlocked = true;
+    },
+  );
 }
 
 main();

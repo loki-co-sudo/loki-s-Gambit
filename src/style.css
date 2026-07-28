@@ -133,6 +133,13 @@ button {
   letter-spacing: 0.1em;
 }
 
+/* 隠しコマンド`teston`成功時の控えめな確認手段(2026-07-29新設、ユーザー要望)。
+   文言は増やさず、タイトル文字を赤く染めるだけにして「隠しコマンド」の性質を保つ。 */
+.title-heading--test-mode {
+  color: #ff5c5c;
+  text-shadow: 0 0 4px rgba(255, 92, 92, 0.8), 0 0 12px rgba(255, 92, 92, 0.35);
+}
+
 .title-tagline {
   margin: 0;
   color: var(--fg-dim);
