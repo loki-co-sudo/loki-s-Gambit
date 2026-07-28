@@ -803,6 +803,30 @@ button {
   html.keyboard-open .defense-main:has(.input-row--pinned) {
     padding-bottom: 50px;
   }
+
+  /* ソフトキーボード表示中は、TERMINALの出力画面(#screen)がキーボードに大部分を */
+  /* 覆われ、数行しか読めなくなってしまう。手打ちで直接入力している最中はショートカット行 */
+  /* (TAB/CTRL+C/ls/cd等)の出番がほぼないため、キーボードが開いている間だけ隠して */
+  /* 画面表示領域を確保する(キーボードを閉じれば元通り)。 */
+  html.keyboard-open #shortcuts {
+    display: none;
+  }
+
+  /* 手打ち/パーツ選択の切り替えボタンも同様に隠すが、パーツ選択(または融合)モード中は */
+  /* 隠さない: このボタンが唯一の「手打ちへ戻る」導線であり、COMMAND BUILDERの自由入力欄 */
+  /* フォーカスでもキーボードは開きうるため、無条件に隠すと戻る手段ごと失われてしまう。 */
+  /* パーツ選択/融合モードでは`.window-stack--split`が付くため、それが付いていない */
+  /* (=手打ちモード)時だけ隠す(2026-07-28修正、advisor指摘)。 */
+  html.keyboard-open .window-stack:not(.window-stack--split) + .mode-toggle {
+    display: none;
+  }
+
+  /* 上記でmode-toggleが消える分、画面まわりの余白も切り詰めてさらに表示行数を稼ぐ。 */
+  /* (TERMINAL/TRAININGは共に`.terminal-overlay`クラスを共有している。) */
+  html.keyboard-open .terminal-overlay {
+    padding: 6px;
+    gap: 4px;
+  }
 }
 
 .prompt {

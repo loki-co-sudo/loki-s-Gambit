@@ -565,6 +565,22 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       this.completeTab();
       return;
     }
+    // モバイルのソフトキーボードには物理Tabキーが無いため、代わりに「スペースキーを
+    // 連続で2回押す」とTab補完扱いにする(iOSの「スペース2回→句点」変換と同じ操作感)。
+    // 直前の1文字がすでに末尾スペースの状態で、もう一度スペースが押されたことを
+    // 「連続2回押し」とみなす(2026-07-28新設、ユーザー要望)。物理キーボードでTabが
+    // 使えるデスクトップ幅では対象外にする(意図しない誤爆を避けるため)。
+    if (
+      e.key === " " &&
+      this.isMobileViewport() &&
+      this.el.inputEl.value.trim().length > 0 &&
+      this.el.inputEl.value.endsWith(" ")
+    ) {
+      e.preventDefault();
+      setInputValue(this.el.inputEl, this.el.inputEl.value.replace(/ +$/, ""));
+      this.completeTab();
+      return;
+    }
     if (e.key === "ArrowUp") {
       e.preventDefault();
       this.navigateHistory(-1);
@@ -575,6 +591,11 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       this.navigateHistory(1);
       return;
     }
+  }
+
+  /** ショートカットバー(TAB等)がCSS上隠れる幅と揃える(`@media (max-width: 700px)`)。 */
+  private isMobileViewport(): boolean {
+    return window.matchMedia("(max-width: 700px)").matches;
   }
 
   private navigateHistory(direction: number): void {
