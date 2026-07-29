@@ -518,6 +518,15 @@ function setupTitleScreen(
   // どちらの経路でも先に読み込み・デコードを済ませておけるため、「初回再生特有の遅延で
   // ENTER後に手続き的BGMと二重に鳴ってしまう」問題は起きない(ENTERクリック時に初めてplay()
   // するとデコードが間に合わず、潜り込み演出の終わりにタイトル曲がやっと聞こえ始めて重なる)。
+  // pointerdown/keydownどちらか一方が発火したら、もう一方の待ち受けも確実に解除する
+  // (2026-07-29修正: 実機スマホで発見した不具合の原因)。以前は`{once: true}`を
+  // pointerdown/keydownそれぞれに個別に付けていたため、例えばENTERをタップして
+  // pointerdown側だけが自己解除された場合、keydown側のリスナーが`document`に
+  // 残り続けてしまっていた。TERMINALはコマンド入力のたびにkeydownが発生するゲームのため、
+  // ゲームプレイ中の最初のキー入力でこの残留リスナーが誤発火し、`fadeOutAudio`で
+  // 一時停止済みのはずのtitleBgmを`play()`し直してしまい、「タイトルBGMがプレイ中も
+  // 流れっぱなしになる(PWAをバックグラウンドに回しても止まらない)」不具合を起こしていた。
+  let removeUnmuteListeners: (() => void) | null = null;
   if (titleBgm) {
     titleBgm.loop = true;
     titleBgm.volume = 0.6;
@@ -533,6 +542,8 @@ function setupTitleScreen(
       // その場合、muted解除だけでは音は出ないため、ユーザー操作(ここではpointerdown/keydown)の
       // 中でplay()を明示的に再試行する。これによりENTERタップ以外の最初の操作でも鳴り始める。
       const unmute = () => {
+        document.removeEventListener("pointerdown", unmute);
+        document.removeEventListener("keydown", unmute);
         titleBgm.muted = false;
         if (titleBgm.paused) {
           void titleBgm.play().catch(() => {
@@ -540,8 +551,12 @@ function setupTitleScreen(
           });
         }
       };
-      document.addEventListener("pointerdown", unmute, { once: true });
-      document.addEventListener("keydown", unmute, { once: true });
+      document.addEventListener("pointerdown", unmute);
+      document.addEventListener("keydown", unmute);
+      removeUnmuteListeners = () => {
+        document.removeEventListener("pointerdown", unmute);
+        document.removeEventListener("keydown", unmute);
+      };
     });
   }
 
@@ -549,6 +564,9 @@ function setupTitleScreen(
     "click",
     () => {
       document.removeEventListener("keydown", handleTestModeKeydown);
+      // ENTERを押した時点でタイトル画面の役目は終わるため、上記フォールバックが
+      // ゲームプレイ中に誤発火しないよう念のためここでも確実に外す。
+      removeUnmuteListeners?.();
       bgm.start();
       if (titleBgm) {
         titleBgm.muted = false;

@@ -834,6 +834,15 @@ button {
     padding: 6px;
     gap: 4px;
   }
+
+  /* ナビゲーション窓(MissionNav)もソフトキーボード表示中は隠す(2026-07-29、実機スマホでの
+     フィードバック「画面がごちゃっとしている」への対応)。モバイル幅では`.mission-nav-window`が
+     画面幅いっぱいに広がる(下記参照)ため、ただでさえ手狭なキーボード表示中の画面で
+     TERMINALの出力・入力欄と重なり合って見づらくなっていた。#shortcuts/.mode-toggleと同じ
+     考え方で、キーボードを閉じれば元通り表示される。 */
+  html.keyboard-open .mission-nav-overlay {
+    display: none;
+  }
 }
 
 .prompt {
