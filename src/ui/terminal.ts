@@ -401,11 +401,20 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     };
   }
 
-  /** 現在受注中・未完了のミッションが持つ、submitの正解・おとり候補を1つの配列にまとめる
-   *  (2026-07-31新設)。画面出力のたびにこの候補群に対してスキャンする(`recordDiscoveredAnswers`)。 */
+  /**
+   * submit設定を持つ全ミッションの正解・おとり候補を1つの配列にまとめる(2026-07-31新設)。
+   * 画面出力のたびにこの候補群に対してスキャンする(`recordDiscoveredAnswers`)。
+   * **受注中(accepted)に絞らない**: 各ミッションのホスト・ディレクトリは他のミッションと
+   * 共有されていることが多く(例: tds-vaultの`vault/`配下にmanifest.txt/agent-brief.txt/
+   * final-manifest.txtが並んでいる)、先のミッションを進めている最中に後のミッションの
+   * 答えを`ls`/`cat`でたまたま目にすることがある。ここを受注中限定にすると、その後
+   * 実際に該当ミッションを受けた時にはすでに画面で見ていたはずの値が候補に出ない
+   * (advisor指摘、2026-07-31)。表示側(`submit`コマンドの`getChoices`)は引き続き
+   * 受注中・未完了のミッションのみに絞っているため、この記録側を広げても未受注の
+   * ミッションのチップが先に出てしまうことはない。 */
   private activeAnswerCandidates(): string[] {
     return this.missions.missions
-      .filter((m) => m.accepted && !m.completed && m.submit)
+      .filter((m) => m.submit)
       .flatMap((m) => [m.submit!.answer, ...(m.submit!.decoys ?? [])]);
   }
 
