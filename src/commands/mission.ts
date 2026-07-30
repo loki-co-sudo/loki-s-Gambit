@@ -4,12 +4,18 @@ export const submit: Command = {
   name: "submit",
   summary: "ミッションの解答を提出する",
   usage: "submit <answer>",
+  // パーツ選択モードでは自由入力を許さず、画面に一度でも表示された値だけを選ばせる
+  // (2026-07-31新設、ユーザー要望: コマンド欄への手打ちに頼らない設計にする)。
+  // 手打ちモード(typed)はこの制約を受けない(runLineは直接引数をパースするだけのため)。
   parts: [
     {
       label: "解答",
-      getChoices: () => [],
-      allowFreeText: true,
-      freeTextPlaceholder: "調査で判明した答えを入力",
+      getChoices: (ctx) => {
+        const candidates = ctx.missions.missions.filter((m) => m.accepted && !m.completed && m.submit);
+        const pool = new Set(candidates.flatMap((m) => [m.submit!.answer, ...(m.submit!.decoys ?? [])]));
+        const discovered = ctx.gameState?.data.discoveredAnswers ?? [];
+        return discovered.filter((value) => pool.has(value));
+      },
     },
   ],
   run(args, ctx) {

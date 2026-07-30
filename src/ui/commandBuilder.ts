@@ -290,6 +290,14 @@ export class CommandBuilder {
       });
       chipsRow.appendChild(chip);
     }
+    // 自由入力を許さないスロットで候補がまだ1つもない場合(2026-07-31新設、submit用)、
+    // 何も表示されず手詰まりに見えてしまうため、ターゲットタブの空状態と同じ見た目でヒントを出す。
+    if (slot.choices.length === 0 && !slot.allowFreeText) {
+      const empty = document.createElement("span");
+      empty.className = "command-builder__target-empty";
+      empty.textContent = "まだ提出できる情報が揃っていない";
+      chipsRow.appendChild(empty);
+    }
     group.appendChild(chipsRow);
 
     if (slot.allowFreeText) {

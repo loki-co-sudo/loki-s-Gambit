@@ -17,6 +17,11 @@ export interface MissionMail {
 export interface MissionSubmitConfig {
   /** 正解として扱う値(完全一致)。 */
   answer: string;
+  /** パーツ選択モードのsubmitスロットに、正解と一緒に並べる「誤答の選択肢」(2026-07-31新設、
+   *  ユーザー要望: submitを自由入力ではなく選択式にする)。既存のVFS・メール本文・コマンド出力の
+   *  中に実在する値から選ぶ(新規に捏造しない)。answerと同じく、画面に一度でも表示されるまでは
+   *  選択肢として出ない(`discoveredAnswers`、大小文字区別なし)。 */
+  decoys?: string[];
   /** 正解時にミッション管理側が表示する短い確認メッセージ。 */
   successMessage: string;
   /** 正解時に追加で表示する装飾的な完了ログ。空配列なら表示しない。 */
@@ -152,6 +157,7 @@ export class MissionManager {
       timelineOrder: 1,
       submit: {
         answer: "letmein123",
+        decoys: ["MindTheGap1", "admin", "olivers-corner-shop"],
         successMessage: "正解！ 初期設定のままの管理者パスワードを発見した。ミッション0クリア。",
         successBanner: [
           "[CHECK COMPLETE] -----------------------------------",
@@ -210,6 +216,7 @@ export class MissionManager {
       requiresMissionId: "onboarding",
       submit: {
         answer: "legacy-admin-2021",
+        decoys: ["OldBoxes2021"],
         successMessage: "正解！ 引き継ぎメモに書かれていた設定値を特定した。ミッション0.5クリア。",
         successBanner: [
           "[SEARCH COMPLETE] ----------------------------------",
@@ -260,6 +267,7 @@ export class MissionManager {
       requiresMissionId: "defense-tutorial",
       submit: {
         answer: "192.168.1.100",
+        decoys: ["203.0.113.55"],
         successMessage: "正解！ 不正アクセス元IP 192.168.1.100 を特定した。ミッション1クリア。",
         successBanner: [
           "[ANALYSIS COMPLETE] -------------------------------",
@@ -355,6 +363,7 @@ export class MissionManager {
       requiresMissionId: "privilege-escalation",
       submit: {
         answer: "/tmp/.cache/.update.sh",
+        decoys: ["/usr/local/bin/backup.sh", "/usr/bin/logrotate"],
         successMessage: "正解！ 不審な定期実行(/tmp/.cache/.update.sh)を発見した。追加調査クリア。",
         successBanner: [
           "[ANALYSIS COMPLETE] -------------------------------",
@@ -414,6 +423,7 @@ export class MissionManager {
       requiresMissionId: "persistence-check",
       submit: {
         answer: "l0ki_ghost",
+        decoys: ["support", "shadowfax"],
         successMessage: "正解！ 不審なユーザー名 l0ki_ghost を特定した。依頼クリア。",
         successBanner: [
           "[ANALYSIS COMPLETE] -------------------------------",
@@ -565,6 +575,7 @@ export class MissionManager {
       skipCompletionFx: true,
       submit: {
         answer: "198.51.100.77",
+        decoys: ["203.0.113.55", "45.33.12.9"],
         successMessage: "正解！ 前回と同じ手口のIP 198.51.100.77 を特定した。ミッション4クリア。",
         successBanner: [
           "[ANALYSIS COMPLETE] -------------------------------",
@@ -633,6 +644,7 @@ export class MissionManager {
       requiresMissionId: "repeat-offender",
       submit: {
         answer: "RELAY-4471",
+        decoys: ["RC-2291"],
         successMessage: "正解！ 納品確認コード RELAY-4471 を報告した。裏バイト①クリア。",
         successBanner: [],
         incorrectMessage: (flag) => `不正解: ${flag} は納品確認コードと一致しない。brief.txt をもう一度確認せよ。`,
@@ -695,6 +707,7 @@ export class MissionManager {
       skipCompletionFx: true,
       submit: {
         answer: "/vpn-portal",
+        decoys: ["/status", "/backup"],
         successMessage: "正解！ 怪しいパス /vpn-portal を発見した。裏バイト②クリア。",
         successBanner: [
           "[SCAN COMPLETE] -------------------------------",
@@ -762,6 +775,7 @@ export class MissionManager {
       requiresMissionId: "gig-recon-sweep",
       submit: {
         answer: "t.abara",
+        decoys: ["m.okoye", "l.whitfield", "s.ng"],
         successMessage: "正解！ 管理者権限を持つユーザー名 t.abara を特定した。裏バイト③クリア。",
         successBanner: [
           "[ACCESS COMPLETE] -------------------------------",
@@ -827,6 +841,7 @@ export class MissionManager {
       skipCompletionFx: true,
       submit: {
         answer: "10.0.9.0/24",
+        decoys: ["10.0.4.0/24"],
         successMessage: "正解！ 制限区画のサブネット 10.0.9.0/24 を確認した。裏バイト④クリア。",
         successBanner: [
           "[LINK COMPLETE] -------------------------------",
@@ -962,6 +977,7 @@ export class MissionManager {
       requiresMissionId: "gig-vpn-foothold",
       submit: {
         answer: "TDS-VAULT-0417",
+        decoys: ["Archive2019"],
         successMessage: "正解！ asset tag TDS-VAULT-0417 を確認、一式を回収した。裏バイト⑤クリア。",
         successBanner: [
           "[COLLECT COMPLETE] -------------------------------",
@@ -1022,6 +1038,7 @@ export class MissionManager {
       requiresMissionId: "gig-config-exfil",
       submit: {
         answer: "AGENT-88F1-SYNC",
+        decoys: ["TDS-VAULT-0417"],
         successMessage: "正解！ インストールトークン AGENT-88F1-SYNC でエージェントを常駐化した。裏バイト⑥クリア。",
         successBanner: [
           "[INSTALL COMPLETE] ---------------------------------------",
@@ -1082,6 +1099,7 @@ export class MissionManager {
       requiresMissionId: "gig-agent-install",
       submit: {
         answer: "PKG-7734-COMPLETE",
+        decoys: ["AGENT-88F1-SYNC", "TDS-VAULT-0417"],
         successMessage: "正解！ 一式を送信した。裏バイト⑦クリア。",
         successBanner: [
           "[HANDOFF COMPLETE] ---------------------------------------",

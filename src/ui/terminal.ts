@@ -6,7 +6,7 @@ import { Mission, MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
-import { GameState, recordDiscoveredIps } from "../state/gameState";
+import { GameState, recordDiscoveredAnswers, recordDiscoveredIps } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand, BuilderTargets } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
@@ -221,11 +221,17 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       gameState,
       print: (line = "") => {
         this.print(line);
-        if (gameState) recordDiscoveredIps(gameState, line);
+        if (gameState) {
+          recordDiscoveredIps(gameState, line);
+          recordDiscoveredAnswers(gameState, line, this.activeAnswerCandidates());
+        }
       },
       printError: (line: string) => {
         this.printError(line);
-        if (gameState) recordDiscoveredIps(gameState, line);
+        if (gameState) {
+          recordDiscoveredIps(gameState, line);
+          recordDiscoveredAnswers(gameState, line, this.activeAnswerCandidates());
+        }
       },
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
@@ -393,6 +399,14 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       ips: this.ctx.gameState?.data.discoveredIps ?? [],
       dirs: dirNames(this.ctx),
     };
+  }
+
+  /** 現在受注中・未完了のミッションが持つ、submitの正解・おとり候補を1つの配列にまとめる
+   *  (2026-07-31新設)。画面出力のたびにこの候補群に対してスキャンする(`recordDiscoveredAnswers`)。 */
+  private activeAnswerCandidates(): string[] {
+    return this.missions.missions
+      .filter((m) => m.accepted && !m.completed && m.submit)
+      .flatMap((m) => [m.submit!.answer, ...(m.submit!.decoys ?? [])]);
   }
 
   protected onModeApplied(mode: InputMode): void {

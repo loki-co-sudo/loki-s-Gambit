@@ -128,6 +128,12 @@ export interface GameStateData {
    *  「ターゲット」タブ用)。KNOWN_HOST_IPSは元々全ホスト常時表示だったが、これにより
    *  「実際にゲーム内で見せた分だけ」を段階的に候補として出せるようになる。 */
   discoveredIps: string[];
+  /** submitの正解・おとり候補のうち、画面に一度でも表示されたもの(2026-07-31新設、
+   *  ユーザー要望: パーツ選択モードでのsubmitを自由入力ではなく選択式にする)。
+   *  discoveredIpsと同じ考え方だが、候補の母集団がホスト一覧のような固定リストではなく
+   *  ミッションごとに異なる(`MissionSubmitConfig.answer`/`decoys`)ため、terminal.ts側で
+   *  「現在受注中・未完了のミッションの候補」を都度計算してこちらへ渡す形になる。 */
+  discoveredAnswers: string[];
 }
 
 const CURRENT_VERSION = 1;
@@ -148,6 +154,7 @@ export function createInitialGameStateData(): GameStateData {
     helpSeen: false,
     shockOccurred: false,
     discoveredIps: [],
+    discoveredAnswers: [],
   };
 }
 
@@ -160,6 +167,23 @@ export function recordDiscoveredIps(gameState: GameState, text: string): void {
   for (const ip of KNOWN_HOST_IPS) {
     if (text.includes(ip) && !gameState.data.discoveredIps.includes(ip)) {
       gameState.data.discoveredIps.push(ip);
+    }
+  }
+}
+
+/**
+ * 画面に出力された1行のテキストを見て、渡された候補群(現在受注中・未完了のミッションの
+ * `submit.answer`/`submit.decoys`)のいずれかが含まれていれば「発見済み」として記録する
+ * (2026-07-31新設)。大文字小文字は区別しない(例: 台帳データ上は"T.Abara"と表示されるが
+ * 提出値は"t.abara"のように、表示形と正解の完全一致文字列とで大小文字だけが異なるケースが
+ * あるため。正解判定自体の大小文字区別は`MissionManager.submit`側の`===`比較のまま変えない
+ * ——「見た情報」の判定と「提出として合っているか」の判定は別物として扱う)。
+ */
+export function recordDiscoveredAnswers(gameState: GameState, text: string, candidates: string[]): void {
+  const lowerText = text.toLowerCase();
+  for (const candidate of candidates) {
+    if (lowerText.includes(candidate.toLowerCase()) && !gameState.data.discoveredAnswers.includes(candidate)) {
+      gameState.data.discoveredAnswers.push(candidate);
     }
   }
 }
