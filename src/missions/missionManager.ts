@@ -175,8 +175,8 @@ export class MissionManager {
       briefing: [
         "オリヴァーの古いバックアップサーバー(10.0.2.60)にSSH接続せよ。",
         "ssh user@10.0.2.60 (パスワードは `mail` コマンドで依頼メールの本文を確認せよ)。",
-        "archive/ 以下を pwd / ls / cd で探索し、引き継ぎメモ(handover-notes.txt)を cat で読め。",
-        "メモの手がかりをもとに `grep -r <キーワード> <フォルダ>` で /srv/backups 以下から本物の設定ファイルを見つけ、cat で中身を確認せよ。",
+        "archive/ 以下を pwd / ls / cd で探索し、引き継ぎメモを cat で読め。",
+        "メモの手がかりをもとに `grep -r <キーワード> <フォルダ>` で本物の設定ファイルを見つけ、cat で中身を確認せよ。",
         "見つけた値を `submit <値>` で報告せよ。",
       ],
       mail: {
@@ -727,8 +727,8 @@ export class MissionManager {
       title: "裏バイト③: 従業員台帳の移行作業",
       isGig: true,
       briefing: [
-        "hydra -l archive -P gigs/meridian/wordlist-legacy.txt ssh://10.0.5.30 でmeridian-hrのパスワードを割り出せ。",
-        "sshでログインし、export/staff_directory.csv を確認せよ。",
+        "hydra -l <ユーザー名> -P <辞書ファイル> ssh://<IP> でmeridian-hrのパスワードを割り出せ(辞書ファイルはgigs/meridian/に用意済み)。",
+        "sshでログインし、台帳データを確認せよ。",
         "outpost-relayの管理者権限を持つ人物のユーザー名(小文字)を `submit <ユーザー名>` で報告せよ。",
       ],
       mail: {
@@ -792,7 +792,7 @@ export class MissionManager {
       isGig: true,
       briefing: [
         "ssh staff@10.0.4.12 でoutpost-relayに接続せよ(パスワードは前回割り出したものを使い回せ)。",
-        "network/routes.txt を確認し、制限区画のサブネットを `submit <サブネット>` で報告せよ。",
+        "接続後、内部のネットワーク構成を確認し、制限区画のサブネットを `submit <サブネット>` で報告せよ。",
       ],
       mail: {
         fromName: "メリディアン・リサーチ",
@@ -928,9 +928,9 @@ export class MissionManager {
       title: "裏バイト⑤: 設定バックアップの持ち出し",
       isGig: true,
       briefing: [
-        "outpost-relay (10.0.4.12) の home/staff/vault/access-note.txt を確認し、制限区画のアカウントを割り出せ。",
-        "ssh custodian@10.0.9.5 で接続し、vault/ 以下の一式(configs/certs/backups)を確認せよ。",
-        "firewall.conf に記載の asset tag を `submit <値>` で報告せよ。",
+        "outpost-relay (10.0.4.12) のホームディレクトリ内を探索し、制限区画のアカウント情報を割り出せ。",
+        "ssh custodian@10.0.9.5 で接続し、設定・証明書・バックアップ一式を確認せよ。",
+        "見つけた asset tag を `submit <値>` で報告せよ。",
       ],
       mail: {
         fromName: "メリディアン・リサーチ",
@@ -991,7 +991,7 @@ export class MissionManager {
       title: "裏バイト⑥: 監視エージェントの設置",
       isGig: true,
       briefing: [
-        "ssh custodian@10.0.9.5 に再接続し、vault/agent-brief.txt の指示に従ってエージェントを常駐化せよ。",
+        "ssh custodian@10.0.9.5 に再接続し、指示に従ってエージェントを常駐化せよ。",
         "発行済みのインストールトークンを `submit <トークン>` で報告せよ。",
       ],
       mail: {
@@ -1051,8 +1051,8 @@ export class MissionManager {
       title: "裏バイト⑦: 最終依頼、パッケージの統合・受け渡し",
       isGig: true,
       briefing: [
-        "ssh custodian@10.0.9.5 に再接続し、vault/final-manifest.txt を確認せよ。",
-        "記載のパッケージコードを `submit <コード>` で報告せよ。",
+        "ssh custodian@10.0.9.5 に再接続し、案内された記録を確認せよ。",
+        "見つけたパッケージコードを `submit <コード>` で報告せよ。",
       ],
       mail: {
         fromName: "メリディアン・リサーチ",

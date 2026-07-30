@@ -24,15 +24,12 @@ const HANDOVER_KEYWORD = "legacy-admin-2021";
 
 const HANDOVER_NOTES = `引き継ぎメモ(2021年、最後の職場にて)
 
-このPCの中身じゃなく、サーバー本体(このマシン)の /srv/backups に、
-歴代の設定ファイルをまとめて置いてきた。年度別のフォルダが山ほどあって、
-1つずつ cat で確認するのは正直つらい量だ。
+このPCの中身じゃなく、サーバー本体の /srv/backups に、
+歴代の設定ファイルをまとめて置いた。年度別のフォルダが山ほどあって、
+自分でもそのうち忘れるだろうから書いておく。
 
-こういう時は、フォルダ配下を丸ごとキーワードで検索できるコマンドがある:
-  grep -r <キーワード> <フォルダ>
-
-"HANDOVER"を含むファイルを探してみてくれ。見つけたファイルの
-中身を cat で確認し、書いてある値をそのまま submit すればいい。
+重要なものには "HANDOVER" というタグを付ける癖にしている。
+2021年分の設定にも、同じやり方でタグを付けておいた。
 `;
 
 function dummyBackupYear(year: number, content: string): ReturnType<typeof dir> {
