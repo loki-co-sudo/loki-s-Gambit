@@ -1,3 +1,5 @@
+import { KNOWN_HOST_IPS } from "../fs/hosts";
+
 /**
  * true endの「上級者フラグ」。個別行動に対する離散的なフラグとして管理する
  * (design memo「バイトモード」参照、常時稼働の警戒度メーターは既定方針として不採用)。
@@ -122,6 +124,10 @@ export interface GameStateData {
   /** ショック(記憶混濁)イベントが発生したか。trueになると全コンソールでパーツ選択への
    *  復帰を封じる(フェーズ2、design memo「記憶喪失(ショック)の演出案」参照)。 */
   shockOccurred: boolean;
+  /** ミッションメールの本文やcat結果など、画面に一度でも表示されたホストIP(2026-07-31新設、
+   *  「ターゲット」タブ用)。KNOWN_HOST_IPSは元々全ホスト常時表示だったが、これにより
+   *  「実際にゲーム内で見せた分だけ」を段階的に候補として出せるようになる。 */
+  discoveredIps: string[];
 }
 
 const CURRENT_VERSION = 1;
@@ -141,7 +147,21 @@ export function createInitialGameStateData(): GameStateData {
     endingFlags: { trueEndKeyItemObtained: false, badEndTriggered: false },
     helpSeen: false,
     shockOccurred: false,
+    discoveredIps: [],
   };
+}
+
+/**
+ * 画面に出力された1行のテキストを見て、その中にKNOWN_HOST_IPSのIPが含まれていれば
+ * 「発見済み」として記録する(2026-07-31新設)。ミッションメールの本文・catで開いたファイル・
+ * nmap/curl等のコマンド出力など、印字経路を問わず呼び出し元(terminal.ts)で一括して使う想定。
+ */
+export function recordDiscoveredIps(gameState: GameState, text: string): void {
+  for (const ip of KNOWN_HOST_IPS) {
+    if (text.includes(ip) && !gameState.data.discoveredIps.includes(ip)) {
+      gameState.data.discoveredIps.push(ip);
+    }
+  }
 }
 
 /**

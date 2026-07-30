@@ -1,5 +1,5 @@
 import { setInputValue, setupAutoGrow } from "./autoGrow";
-import { BuilderCommand, CommandBuilder } from "./commandBuilder";
+import { BuilderCommand, BuilderTargets, CommandBuilder } from "./commandBuilder";
 import { typewriteInto, TypewriterHandle } from "./typewriter";
 
 /** "fused"はtrueエンド専用の第三の状態(design memo「コマンド入力方式」参照、2026-07-28新設)。
@@ -46,6 +46,7 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
       onChange: (draft) => this.reflectDraft(draft),
       executeBtn: this.el.builderExecuteBtn,
       cancelBtn: this.el.builderCancelBtn,
+      getTargets: () => this.buildTargets(),
     });
     setupAutoGrow(this.el.inputEl);
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
@@ -59,6 +60,12 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
 
   protected abstract buildCommandSpecs(): BuilderCommand[];
   protected abstract submitLine(value: string): void;
+
+  /** 「ターゲット」タブの中身。未実装(既定null)のコンソール(TRAINING/防御コンソール等)では
+   *  タブ自体が出ない(2026-07-31新設)。Terminalのみオーバーライドする。 */
+  protected buildTargets(): BuilderTargets | null {
+    return null;
+  }
 
   /** 現在アニメーション中のタイプライター演出(スキップ対象は常にこれだけ)。 */
   private activeTypewriters: TypewriterHandle[] = [];

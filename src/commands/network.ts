@@ -1,4 +1,4 @@
-import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
+import { discoveredHostIps, findHostByIp } from "../fs/hosts";
 import { Command } from "../shell/context";
 import { registerDetectionEvent } from "../state/gameState";
 import { sleep } from "../util/sleep";
@@ -30,7 +30,7 @@ export const nmap: Command = {
   parts: [
     {
       label: "対象IP",
-      getChoices: (ctx) => (ctx.training ? trainingChoices(ctx, "nmap") : KNOWN_HOST_IPS),
+      getChoices: (ctx) => (ctx.training ? trainingChoices(ctx, "nmap") : discoveredHostIps(ctx)),
       allowFreeText: true,
     },
   ],

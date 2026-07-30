@@ -1,13 +1,14 @@
 import { COMMANDS } from "../commands";
+import { dirNames } from "../commands/basic";
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { Mission, MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
-import { GameState } from "../state/gameState";
+import { GameState, recordDiscoveredIps } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
-import { BuilderCommand } from "./commandBuilder";
+import { BuilderCommand, BuilderTargets } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
 import { StaticNoiseOverlay } from "./staticNoise";
 import { ThoughtWindow } from "./thoughtWindow";
@@ -218,8 +219,14 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       chat: this.chat,
       bank: this.bank,
       gameState,
-      print: (line = "") => this.print(line),
-      printError: (line: string) => this.printError(line),
+      print: (line = "") => {
+        this.print(line);
+        if (gameState) recordDiscoveredIps(gameState, line);
+      },
+      printError: (line: string) => {
+        this.printError(line);
+        if (gameState) recordDiscoveredIps(gameState, line);
+      },
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
       openHelp: onOpenHelp,
@@ -379,6 +386,13 @@ export class Terminal extends ConsoleBase<TerminalElements> {
         raw: slot.raw,
       })),
     }));
+  }
+
+  protected buildTargets(): BuilderTargets {
+    return {
+      ips: this.ctx.gameState?.data.discoveredIps ?? [],
+      dirs: dirNames(this.ctx),
+    };
   }
 
   protected onModeApplied(mode: InputMode): void {

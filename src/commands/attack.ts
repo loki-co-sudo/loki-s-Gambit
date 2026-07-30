@@ -1,4 +1,4 @@
-import { findHostByIp, KNOWN_HOST_IPS } from "../fs/hosts";
+import { discoveredHostIps, findHostByIp } from "../fs/hosts";
 import { Command } from "../shell/context";
 import { registerDetectionEvent } from "../state/gameState";
 import { sleep } from "../util/sleep";
@@ -18,7 +18,7 @@ export const ssh: Command = {
   parts: [
     {
       label: "接続先(user@IP)",
-      getChoices: () => KNOWN_HOST_IPS.map((ip) => `user@${ip}`),
+      getChoices: (ctx) => discoveredHostIps(ctx).map((ip) => `user@${ip}`),
       allowFreeText: true,
     },
   ],
@@ -163,7 +163,7 @@ export const hydra: Command = {
       getChoices: (ctx) =>
         ctx.training
           ? trainingChoices(ctx, "hydra")
-          : KNOWN_HOST_IPS.map((ip) => `-l user -P /usr/share/wordlists/rockyou-mini.txt ssh://${ip}`),
+          : discoveredHostIps(ctx).map((ip) => `-l user -P /usr/share/wordlists/rockyou-mini.txt ssh://${ip}`),
       allowFreeText: true,
       raw: true,
     },

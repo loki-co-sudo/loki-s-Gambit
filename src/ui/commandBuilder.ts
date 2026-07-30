@@ -25,6 +25,14 @@ export interface BuilderCommand {
   slots: BuilderSlot[];
 }
 
+/** 「ターゲット」タブに表示する、ここまでに判明した対象の一覧(2026-07-31新設)。 */
+export interface BuilderTargets {
+  /** ミッションメールの本文やcat結果などで一度でも見せたホストIP。 */
+  ips: string[];
+  /** 現在地の子ディレクトリ名(cd/lsの候補と同じ)。 */
+  dirs: string[];
+}
+
 export interface CommandBuilderOptions {
   container: HTMLElement;
   getCommands: () => BuilderCommand[];
@@ -34,7 +42,12 @@ export interface CommandBuilderOptions {
   /** 「COMMAND BUILDER」の見出し横などに置く、常設の実行/取り消しボタン。 */
   executeBtn: HTMLButtonElement;
   cancelBtn: HTMLButtonElement;
+  /** 「標準コマンド」「ツール」の横に「ターゲット」タブを追加する場合に指定する(2026-07-31新設)。
+   *  nullを返すコンソール(TRAINING/防御コンソール等)ではターゲットタブ自体を出さない。 */
+  getTargets?: () => BuilderTargets | null;
 }
+
+const TARGET_CATEGORY = "ターゲット";
 
 export class CommandBuilder {
   private specs: BuilderCommand[] = [];
@@ -57,7 +70,9 @@ export class CommandBuilder {
   render(): void {
     this.specs = this.opts.getCommands();
     const categories = [...new Set(this.specs.map((s) => s.category))];
-    if (this.selectedCategory === null || !categories.includes(this.selectedCategory)) {
+    const targets = this.opts.getTargets?.() ?? null;
+    const tabs = targets ? [...categories, TARGET_CATEGORY] : categories;
+    if (this.selectedCategory === null || !tabs.includes(this.selectedCategory)) {
       this.selectedCategory = categories[0] ?? null;
     }
 
@@ -66,8 +81,16 @@ export class CommandBuilder {
     const wrapper = document.createElement("div");
     wrapper.className = "command-builder";
 
-    if (categories.length > 1) {
-      wrapper.appendChild(this.renderCategoryTabs(categories));
+    if (tabs.length > 1) {
+      wrapper.appendChild(this.renderCategoryTabs(tabs));
+    }
+
+    if (this.selectedCategory === TARGET_CATEGORY) {
+      this.previewEl = null;
+      wrapper.appendChild(this.renderTargetPanel(targets ?? { ips: [], dirs: [] }));
+      this.opts.container.appendChild(wrapper);
+      this.updatePreview();
+      return;
     }
 
     wrapper.appendChild(this.renderSearchRow());
@@ -93,6 +116,48 @@ export class CommandBuilder {
 
     this.opts.container.appendChild(wrapper);
     this.updatePreview();
+  }
+
+  /** 「ターゲット」タブの中身。コマンドの組み立てとは独立した、発見済み対象の閲覧専用パネル
+   *  (2026-07-31新設)。値をクリックしてもスロットには入らない、あくまで一覧表示。 */
+  private renderTargetPanel(targets: BuilderTargets): HTMLElement {
+    const panel = document.createElement("div");
+    panel.className = "command-builder__target-panel";
+
+    const groups: { label: string; values: string[] }[] = [
+      { label: "IPアドレス", values: targets.ips },
+      { label: "ディレクトリ(現在地)", values: targets.dirs },
+    ];
+
+    for (const group of groups) {
+      const section = document.createElement("div");
+      section.className = "command-builder__target-group";
+
+      const heading = document.createElement("div");
+      heading.className = "command-builder__slot-label";
+      heading.textContent = group.label;
+      section.appendChild(heading);
+
+      const row = document.createElement("div");
+      row.className = "command-builder__chips";
+      if (group.values.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "command-builder__target-empty";
+        empty.textContent = "まだ何もありません";
+        row.appendChild(empty);
+      } else {
+        for (const value of group.values) {
+          const badge = document.createElement("span");
+          badge.className = "cb-chip cb-chip--target";
+          badge.textContent = value;
+          row.appendChild(badge);
+        }
+      }
+      section.appendChild(row);
+      panel.appendChild(section);
+    }
+
+    return panel;
   }
 
   reset(): void {

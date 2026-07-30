@@ -26,7 +26,8 @@ function applyCatDiscovery(absPath: string, gameState: GameState): void {
   }
 }
 
-function dirNames(ctx: CommandContext): string[] {
+/** ターゲットタブ(commandBuilder)からも参照するため、現在地の子ディレクトリ一覧としてexportする。 */
+export function dirNames(ctx: CommandContext): string[] {
   const result = ctx.session.vfs.list(".");
   if (!result.ok) return [];
   return result.entries.filter((n) => n.type === "dir" && !n.name.startsWith(".")).map((n) => n.name);

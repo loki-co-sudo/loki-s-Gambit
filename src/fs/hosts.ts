@@ -1,3 +1,4 @@
+import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createMeridianHrFileSystem } from "./meridianHr";
@@ -138,3 +139,11 @@ export function findHostByIp(ip: string): HostDef | undefined {
 
 /** パーツ選択方式のUIで対象IPの選択肢として提示する既知ホストの一覧。 */
 export const KNOWN_HOST_IPS: string[] = HOSTS.map((h) => h.ip);
+
+/**
+ * nmap/ssh/hydra等の対象IP候補を「発見済みのみ」に絞る(2026-07-31新設、design memo
+ * 「ターゲット」タブ関連)。gameStateが無い(TRAININGモード等)場合は従来通りKNOWN_HOST_IPS全件。
+ */
+export function discoveredHostIps(ctx: CommandContext): string[] {
+  return ctx.gameState ? ctx.gameState.data.discoveredIps : KNOWN_HOST_IPS;
+}
