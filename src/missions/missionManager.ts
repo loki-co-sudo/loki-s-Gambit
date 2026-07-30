@@ -224,7 +224,7 @@ export class MissionManager {
           "  評価: 探索コマンドを使いこなした — ミッション0.5 CLEAR",
           "-----------------------------------------------------",
         ],
-        incorrectMessage: () => "不正解: /srv/backups 以下をもう一度 grep -r で確認せよ。",
+        incorrectMessage: () => "不正解: grep -r でもう一度確認せよ。",
         reward: 30,
         rewardLabel: "ミッション0.5報酬(オリヴァーからのお礼)",
       },
@@ -783,7 +783,7 @@ export class MissionManager {
           "  評価: 認証情報の特定完了 — 裏バイト③ CLEAR",
           "---------------------------------------------------",
         ],
-        incorrectMessage: (flag) => `不正解: ${flag} は管理者権限を持つ人物と一致しない。staff_directory.csv をもう一度確認せよ。`,
+        incorrectMessage: (flag) => `不正解: ${flag} は管理者権限を持つ人物と一致しない。台帳データをもう一度確認せよ。`,
         reward: 700,
         rewardLabel: "裏バイト③報酬(台帳移行作業)",
         successChat: {
@@ -849,7 +849,7 @@ export class MissionManager {
           "  評価: 内部足場の確保 — 裏バイト④ CLEAR",
           "-------------------------------------------------",
         ],
-        incorrectMessage: (flag) => `不正解: ${flag} は制限区画のサブネットと一致しない。routes.txt をもう一度確認せよ。`,
+        incorrectMessage: (flag) => `不正解: ${flag} は制限区画のサブネットと一致しない。ネットワーク構成をもう一度確認せよ。`,
         reward: 900,
         rewardLabel: "裏バイト④報酬(VPN疎通確認)",
         successChat: {
@@ -858,7 +858,7 @@ export class MissionManager {
         },
         incorrectChat: (flag) => ({
           channelId: "gig-broker",
-          text: `${flag}? routes.txt に出てくる制限区画とは違うようです。もう一度見てもらえますか。`,
+          text: `${flag}? ネットワーク構成に出てくる制限区画とは違うようです。もう一度見てもらえますか。`,
         }),
         // 制限区画への到達を境に、標的側(=ロキ)がより深く根を張った反撃で応じる形でボス3へ
         // つなぐ(design memo「3つのボス戦への割り当て」参照、triggersBoss2と同じ配線パターン)。
@@ -985,7 +985,7 @@ export class MissionManager {
           "  評価: 監査用スナップショットの回収完了 — 裏バイト⑤ CLEAR",
           "----------------------------------------------------",
         ],
-        incorrectMessage: (flag) => `不正解: ${flag} は asset tag と一致しない。firewall.conf をもう一度確認せよ。`,
+        incorrectMessage: (flag) => `不正解: ${flag} は asset tag と一致しない。設定一式をもう一度確認せよ。`,
         reward: 1200,
         rewardLabel: "裏バイト⑤報酬(構成スナップショットの回収)",
         successChat: {
@@ -994,7 +994,7 @@ export class MissionManager {
         },
         incorrectChat: (flag) => ({
           channelId: "gig-broker",
-          text: `${flag}? asset tagが違うようです。firewall.confをもう一度見てもらえますか。`,
+          text: `${flag}? asset tagが違うようです。設定一式をもう一度見てもらえますか。`,
         }),
         onCorrect: (gameState) => {
           if (!gameState) return;
@@ -1046,7 +1046,7 @@ export class MissionManager {
           "  評価: 常駐エージェントの設置完了 — 裏バイト⑥ CLEAR",
           "-------------------------------------------------------------",
         ],
-        incorrectMessage: (flag) => `不正解: ${flag} はインストールトークンと一致しない。agent-brief.txt をもう一度確認せよ。`,
+        incorrectMessage: (flag) => `不正解: ${flag} はインストールトークンと一致しない。指示をもう一度確認せよ。`,
         reward: 1500,
         rewardLabel: "裏バイト⑥報酬(監視エージェントの設置)",
         successChat: {
@@ -1055,7 +1055,7 @@ export class MissionManager {
         },
         incorrectChat: (flag) => ({
           channelId: "gig-broker",
-          text: `${flag}? 指定の間隔・パスと違うようです。agent-brief.txtをもう一度確認してもらえますか。`,
+          text: `${flag}? 指定の間隔・パスと違うようです。指示をもう一度確認してもらえますか。`,
         }),
         onCorrect: (gameState) => {
           if (!gameState) return;
@@ -1107,7 +1107,7 @@ export class MissionManager {
           "  評価: 最終納品完了 — 裏バイト⑦ CLEAR",
           "-------------------------------------------------------------",
         ],
-        incorrectMessage: (flag) => `不正解: ${flag} はパッケージコードと一致しない。final-manifest.txt をもう一度確認せよ。`,
+        incorrectMessage: (flag) => `不正解: ${flag} はパッケージコードと一致しない。案内された記録をもう一度確認せよ。`,
         reward: 3000,
         rewardLabel: "裏バイト⑦報酬(最終納品・契約完了ボーナス)",
         successChat: {
@@ -1116,7 +1116,7 @@ export class MissionManager {
         },
         incorrectChat: (flag) => ({
           channelId: "gig-broker",
-          text: `${flag}? パッケージコードが違うようです。final-manifest.txtをもう一度確認してもらえますか。`,
+          text: `${flag}? パッケージコードが違うようです。案内された記録をもう一度確認してもらえますか。`,
         }),
         onCorrect: (gameState) => {
           if (!gameState) return;
