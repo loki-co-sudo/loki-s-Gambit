@@ -61,12 +61,21 @@ export class VirtualFileSystem {
 
   constructor(root: VDir) {
     this.root = root;
-    // 既定のcwdは/home直下の最初のディレクトリ(そのホストのログインユーザーのホーム)にする。
-    // 以前は["home", "user"]に固定していたため、sshUserが"user"以外のホスト(ops/staff/archive等)
-    // では実在しないパスがcwdになり、相対パスでのcat/ls等が全て失敗する潜在バグだった。
-    const home = root.children.get("home");
+    this.cwd = this.homeDir();
+  }
+
+  // 既定のcwdは/home直下の最初のディレクトリ(そのホストのログインユーザーのホーム)にする。
+  // 以前は["home", "user"]に固定していたため、sshUserが"user"以外のホスト(ops/staff/archive等)
+  // では実在しないパスがcwdになり、相対パスでのcat/ls等が全て失敗する潜在バグだった。
+  private homeDir(): string[] {
+    const home = this.root.children.get("home");
     const firstHomeDir = home?.type === "dir" ? [...home.children.values()].find((c) => c.type === "dir") : undefined;
-    this.cwd = firstHomeDir ? ["home", firstHomeDir.name] : ["home", "user"];
+    return firstHomeDir ? ["home", firstHomeDir.name] : ["home", "user"];
+  }
+
+  /** カレントディレクトリをホームへ戻す(2026-07-31新設、ミッション開始時のリセット用)。 */
+  resetCwd(): void {
+    this.cwd = this.homeDir();
   }
 
   private resolveNode(segments: string[]): VNode | null {

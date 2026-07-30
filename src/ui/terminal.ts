@@ -680,6 +680,10 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   startMission(mission: Mission): void {
     if (this.lastMissionId === mission.id) return;
     this.lastMissionId = mission.id;
+    // 前のミッションのssh接続・カレントディレクトリを引き継がないようリセットする
+    // (2026-07-31新設、ユーザー指摘: 新ミッションのTERMINALに前のミッションの接続状態が残っていた)。
+    this.session.resetToBase();
+    this.updatePromptLabel();
     this.clearScreen();
     this.print(`── ${mission.title} ──`);
     this.print("");

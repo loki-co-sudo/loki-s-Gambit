@@ -3058,6 +3058,16 @@ button {
   box-shadow: 0 0 40px rgba(57, 255, 106, 0.5);
   transform: scale(0.6);
   opacity: 0;
+  /* 親.mission-clear-overlayはpointer-events:noneだが、ボタン操作(2026-07-31新設)を
+     受け付けるためカード自体だけ有効化する。 */
+  pointer-events: auto;
+}
+
+.mission-clear-card__actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
 }
 
 .mission-clear-overlay--in .mission-clear-card {

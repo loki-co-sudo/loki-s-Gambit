@@ -156,6 +156,9 @@ interface AppLayout {
   missionNavCollapseBtn: HTMLButtonElement;
   missionClearOverlay: HTMLElement;
   missionClearTitle: HTMLElement;
+  missionClearActions: HTMLElement;
+  missionClearCloseBtn: HTMLButtonElement;
+  missionClearMailBtn: HTMLButtonElement;
   mailToast: HTMLElement;
   mailToastBody: HTMLElement;
 }
@@ -340,6 +343,10 @@ function buildLayout(root: HTMLElement): AppLayout {
         <div class="mission-clear-card">
           <div class="mission-clear-card__label">MISSION CLEAR</div>
           <div id="mission-clear-title" class="mission-clear-card__title"></div>
+          <div id="mission-clear-actions" class="mission-clear-card__actions hidden">
+            <button type="button" id="mission-clear-close-btn" class="cb-btn cb-btn--clear">閉じる</button>
+            <button type="button" id="mission-clear-mail-btn" class="cb-btn cb-btn--execute">メール画面へ</button>
+          </div>
         </div>
       </div>
       <div id="mail-toast" class="mail-toast hidden">
@@ -433,6 +440,9 @@ function buildLayout(root: HTMLElement): AppLayout {
     missionNavCollapseBtn: root.querySelector("#mission-nav-collapse-btn") as HTMLButtonElement,
     missionClearOverlay: root.querySelector("#mission-clear-overlay") as HTMLElement,
     missionClearTitle: root.querySelector("#mission-clear-title") as HTMLElement,
+    missionClearActions: root.querySelector("#mission-clear-actions") as HTMLElement,
+    missionClearCloseBtn: root.querySelector("#mission-clear-close-btn") as HTMLButtonElement,
+    missionClearMailBtn: root.querySelector("#mission-clear-mail-btn") as HTMLButtonElement,
     mailToast: root.querySelector("#mail-toast") as HTMLElement,
     mailToastBody: root.querySelector("#mail-toast-body") as HTMLElement,
   };
@@ -765,6 +775,9 @@ function main(): void {
     missionNavCollapseBtn,
     missionClearOverlay,
     missionClearTitle,
+    missionClearActions,
+    missionClearCloseBtn,
+    missionClearMailBtn,
     mailToast,
     mailToastBody,
   } = buildLayout(root);
@@ -780,7 +793,13 @@ function main(): void {
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
   const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
   const staticNoise = new StaticNoiseOverlay(staticNoiseCanvas);
-  const missionClearFx = new MissionClearOverlay({ overlayEl: missionClearOverlay, titleEl: missionClearTitle });
+  const missionClearFx = new MissionClearOverlay({
+    overlayEl: missionClearOverlay,
+    titleEl: missionClearTitle,
+    actionsEl: missionClearActions,
+    closeBtnEl: missionClearCloseBtn,
+    mailBtnEl: missionClearMailBtn,
+  });
   const mailToastView = new MailToastView({ toastEl: mailToast, bodyEl: mailToastBody });
   // ミッション完了時のMission Clear演出→次ミッション受信ポップ(2026-07-28新設、
   // ユーザー要望4/6対応)。submit()/completeRootEscalation()/markCompleted()の
@@ -789,7 +808,7 @@ function main(): void {
   missions.onMissionCompleted((mission) => {
     if (mission.skipCompletionFx) return;
     void (async () => {
-      await missionClearFx.show(mission.title);
+      const choice = await missionClearFx.show(mission.title);
       const unlocked = missions.missions.filter((m) => m.requiresMissionId === mission.id);
       mailToastView.show(
         unlocked.map((m) => ({
@@ -798,6 +817,10 @@ function main(): void {
           preview: m.mail.preview,
         })),
       );
+      // 「メール画面へ」が選ばれた場合のみMAILへ遷移する。「閉じる」はTERMINALに留まる
+      // (このコールバック自体、TERMINALでsubmitした直後に発火するため何もしなければ
+      // 元のTERMINAL画面のまま、2026-07-31新設、ユーザー要望3)。
+      if (choice === "mail") showView("mail");
     })();
   });
   const missionNav = new MissionNav({

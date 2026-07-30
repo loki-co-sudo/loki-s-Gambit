@@ -36,6 +36,16 @@ export class SessionState {
     return true;
   }
 
+  /** 新しいミッション開始時に呼ぶ(2026-07-31新設)。前のミッションでssh接続したまま・
+   *  深い階層に`cd`したままの状態を引き継がないよう、リモート接続を全て閉じ(base=ローカルの
+   *  kaliホストまでpopし)、ローカルのカレントディレクトリもホームへ戻す。 */
+  resetToBase(): void {
+    while (this.popHost()) {
+      // baseだけになるまでpopし続ける(popHostは1件のみの時false)。
+    }
+    this.stack[0].vfs.resetCwd();
+  }
+
   becomeRoot(): void {
     this.current.isRoot = true;
     this.current.user = "root";
