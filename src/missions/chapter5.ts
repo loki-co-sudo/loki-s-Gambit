@@ -38,6 +38,25 @@ import type { Mission } from "./missionManager";
  *   どちらも submit させない・メール/banner/completionChat では触れない(`docs/12`)。
  * - 報酬 £500。`completionChat` は corpsec が予想標的を仄めかす(「次に狙われるなら、うちが
  *   繋がっている先だ」)が「あなた」「あなたのプロファイル」とは言わない。
+ *
+ * K04 THE GAMBIT(Phase 5 Step 5 unit 13):
+ * - 仮ミッション `k04-the-gambit`(`defensePlaceholder`、`skipCompletionFx: true`)を差し替え。
+ *   M08 / M12 と違い特別扱い: 防御戦クリア直後に `main.ts` の `onFinish` が `isTheGambit` 分岐で
+ *   ショック演出(`Terminal.playShockSequence`)→ `assistanceMode` を independent へ → CONTROL の
+ *   セッションログ出現 → MAIL へ戻す、を流す(`docs/03`「K04 THE GAMBIT: ロキの罠と防御戦。
+ *   終了後、数時間の時間跳躍」)。差し替えるのはナラティブ包装(依頼メール / briefing / タイトル)だけ。
+ * - 依頼者は corpsec(社内セキュリティチーム)。M13 CORRELATION が「次に狙われるとしたら
+ *   組織をまたいで繋がっている先」と結論した、その相互運用基盤への侵入検知。institutional な
+ *   一本線(K01 → M08 → K02 → M10 → M11 → K03 → M12 → M13 → K04)の帰結。
+ * - 防御シナリオは `createShockBossScenario`(= 訓練ボス1と同一機構、タイトルのみ「予告された
+ *   侵入」。`main.ts` の `DEFENSE_SCENARIOS_BY_MISSION_ID["k04-the-gambit"]` に配線済み)。
+ *   単一プロセス・単一接続・単一 cron = 「派手に入ったわりに何も持ち出していない」= 主人公が
+ *   ショック直前の独白で気づく違和感になる(ただし「罠」とは書かない。表層では疲労・過労と解釈)。
+ * - メール本文の「規模」は corpsec の**懸念**として書く(「読めていない」「大きい可能性がある」)。
+ *   コンソールの実際の規模を説明しない。`reward` / `completionChat` は持たない(ショック演出が
+ *   クリア直後に入り、報酬 CHAT を出す間がないため。`skipCompletionFx: true` で Mission Clear 演出も出さない)。
+ * - プレイヤーに見える文言(メール / briefing / タイトル)に「罠」「跳躍」「時間が飛(ぶ)」を出さない(`docs/12`。
+ *   時間跳躍そのものを予告しない。「時間がない」のような通常表現は可)。
  */
 
 const M12_DEFENSE: Mission = {
@@ -160,4 +179,51 @@ const M13_CORRELATION: Mission = {
   },
 };
 
-export const CHAPTER5_MISSIONS: Mission[] = [M12_DEFENSE, M13_CORRELATION];
+const K04_THE_GAMBIT: Mission = {
+  id: "k04-the-gambit",
+  title: "インシデント対応: 来ると言っていたもの",
+  kind: "defense",
+  briefing: [
+    "先の統合評価で「次に狙われるなら、組織をまたいで繋がっている先」と結論した——その相互運用基盤に侵入の痕跡。corpsec が緊急で防御を要請している。",
+    "防御コンソールで対応する。ps / ss / crontab -l で調査し、kill / block / remove で封じ込めよ。",
+    "規模はまだ読めていない。まず入口を止めることを優先する。無関係なものを巻き込まないこと。",
+  ],
+  mail: {
+    fromName: "社内セキュリティチーム",
+    from: "root@corpsec.co.uk",
+    subject: "予告どおり来た — 相互運用基盤で検知、すぐ入ってくれ",
+    preview:
+      "統合評価で「次に狙われる」と当てた先だ。相互運用基盤の監視に反応が出た。規模はまだ読めない。至急、防御コンソールで入口を止めてほしい。",
+    timestamp: "07/28 09:00",
+    displayOrder: 52,
+    body: [
+      "お疲れ様です。緊急だ。",
+      "",
+      "先日の統合評価で「次に狙われるとしたら、組織をまたいで",
+      "繋がっている先」と報告してもらった——あの相互運用基盤の",
+      "監視に、たった今、反応が出た。",
+      "",
+      "規模はまだ読めていない。過去の置き方からすると、大きい",
+      "可能性はある。ただ、今は分析より先に手を動かしたい。",
+      "まず入口を止めてくれ。",
+      "",
+      "防御コンソールを起動する。ps / ss / crontab -l で調査し、",
+      "kill / block / remove で封じ込めてくれ。いつもどおり、",
+      "無関係なものを巻き込むと被害が広がる。慎重に頼む。",
+      "",
+      "- 社内セキュリティチーム",
+    ],
+  },
+  accepted: false,
+  completed: false,
+  read: false,
+  requiresMissionId: "m13-correlation",
+  // 防御戦クリア直後に main.ts がショック演出を流すため、Mission Clear 演出も報酬 CHAT も出さない。
+  skipCompletionFx: true,
+};
+
+export const CHAPTER5_MISSIONS: Mission[] = [
+  M12_DEFENSE,
+  M13_CORRELATION,
+  K04_THE_GAMBIT,
+];

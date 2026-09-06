@@ -73,44 +73,15 @@ function terminalPlaceholder(opts: PlaceholderOpts): Mission {
   };
 }
 
-/** 防御コンソール系の仮ミッション(クリアで完了、`submit` なし)。 */
-function defensePlaceholder(opts: PlaceholderOpts & { skipCompletionFx?: boolean }): Mission {
-  return {
-    id: opts.id,
-    title: `${opts.slot}(仮・防御戦)`,
-    kind: "defense",
-    briefing: [
-      "(このミッションは未実装です。防御コンソールをクリアすると次へ進めます。)",
-    ],
-    mail: {
-      fromName: FROM_NAME,
-      from: FROM_ADDR,
-      subject: `${opts.slot}(仮置き・防御戦)`,
-      preview: "章立て再構成のための仮ミッション。防御コンソールのクリアで通過します。",
-      timestamp: opts.timestamp,
-      displayOrder: opts.displayOrder,
-      body: [
-        "(このメールは仮のプレースホルダーです。)",
-        "",
-        `v2 スロット: ${opts.slot}`,
-        "",
-        "内容は未実装です。メールを開くと防御コンソールが起動します。",
-        "クリアするとこのミッションを完了扱いにして次の章へ進めます。",
-      ],
-    },
-    accepted: false,
-    completed: false,
-    read: false,
-    requiresMissionId: opts.requiresMissionId,
-    skipCompletionFx: opts.skipCompletionFx,
-  };
-}
+// (防御コンソール系の仮ミッション生成 `defensePlaceholder` は、最後の defense 仮ミッション
+//  k04-the-gambit が Phase 5 Step 5 unit 13 で `chapter5.ts` へ本実装されたため撤去。
+//  残る仮ミッション m14 / m15 / m16 / c03 / c04 はいずれも TERMINAL 系。)
 
 /**
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
  * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 / shadow-contact / k02 は
- *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts`、m12 / m13 は `chapter5.ts` で本実装済み):
+ *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts`、m12 / m13 / k04 は `chapter5.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -150,16 +121,10 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // M13 CORRELATION = m13-correlation も Phase 5 Step 5 unit 12 で本実装へ差し替え済み
   // (`chapter5.ts`、依頼者 corpsec、新規ホスト corpsec-fusion 10.0.2.23、submit TA-0019。
   //  3指標の相関 = K04 の餌。successorTrace 非依存)。前提チェーンの1つ前は k03-old-habits / m12-defense のまま。
-  defensePlaceholder({
-    id: "k04-the-gambit",
-    slot: "K04 THE GAMBIT",
-    requiresMissionId: "m13-correlation",
-    displayOrder: 52,
-    timestamp: "07/28 09:00",
-    // 防御戦クリア直後に main.ts がショック演出を流すため、Mission Clear 演出は出さない
-    // (`docs/03`「K04 THE GAMBIT: ロキの罠と防御戦。終了後、数時間の時間跳躍」)。
-    skipCompletionFx: true,
-  }),
+  // K04 THE GAMBIT = k04-the-gambit も Phase 5 Step 5 unit 13 で本実装へ差し替え済み
+  // (`chapter5.ts`、kind: "defense"、依頼者 corpsec、防御シナリオ createShockBossScenario は
+  //  main.ts の DEFENSE_SCENARIOS_BY_MISSION_ID / isTheGambit 分岐に配線済み。skipCompletionFx: true、
+  //  クリア直後にショック演出 → assistanceMode independent)。前提チェーンの1つ前は m13-correlation のまま。
   // --- Chapter 6 INDEPENDENT ---
   terminalPlaceholder({
     id: "m14-web-incident",

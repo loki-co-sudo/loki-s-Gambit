@@ -136,9 +136,16 @@ export function createDefenseTutorialScenario(): DefenseScenario {
  * `createBoss1Scenario`(訓練ミッションで使用)と同一で、タイトルのみストーリー文脈に
  * 差し替える(2026-07-27、フェーズ2)。「上級者へのニヤり」の実例(4444=Metasploitの
  * デフォルトポート、隠しディレクトリ名の/tmp/.x/agent等)は訓練版と共有する。
+ *
+ * Phase 5 Step 5 unit 13: このシナリオは K04 THE GAMBIT の防御戦で使う。K04 は M13 CORRELATION が
+ * 「次に狙われるなら相互運用基盤」と結論した直後 = corpsec にとって4件目の事案なので、
+ * 旧タイトル「何者かによる侵入 — 初撃」(ボス戦が repeat-offender の初接触だった頃の名残)は
+ * 事実と噛み合わない。M13 の結論を受けた「予告どおり来た」という文脈へ寄せる。
+ * シナリオ機構は訓練用ボス1と同一(単一プロセス・単一接続・単一 cron)= 「派手に入った
+ * わりに大したものを持ち出していない」ことが K04 の含みになる(`docs/03` 表層は疲労と解釈)。
  */
 export function createShockBossScenario(): DefenseScenario {
-  return { ...createBoss1Scenario(), title: "何者かによる侵入 — 初撃" };
+  return { ...createBoss1Scenario(), title: "予告された侵入" };
 }
 
 /**

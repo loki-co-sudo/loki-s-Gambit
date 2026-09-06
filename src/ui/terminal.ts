@@ -303,13 +303,15 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     const line = (text: string, error = false) =>
       this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
     await sleep(900);
-    await line("……調査完了、か。");
+    await line("……防いだ。");
     await sleep(1100);
-    await line("さて、次はどう報告したものか——");
+    await line("派手に入ってきた。……なのに、何も持っていかなかった。");
     await sleep(1400);
-    await line("……っ！！頭が痛い！！", true);
+    await line("……っ、頭が——", true);
+    await sleep(600);
+    await line("視界が、揺れる——", true);
     await sleep(700);
-    await line("な、なんだ……視界が、揺れる……", true);
+    await line("……ここ数日、根を詰めすぎたか。");
     await sleep(500);
     this.thoughts?.hide();
     // 暗転しきった状態でonComplete(防御コンソールの起動)を呼び、その裏で切り替わった

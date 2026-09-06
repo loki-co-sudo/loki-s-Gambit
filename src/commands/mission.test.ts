@@ -380,6 +380,40 @@ describe("Chapter 5 M13 CORRELATION (Phase 5 Step 5 unit 12)", () => {
   });
 });
 
+describe("Chapter 5 K04 THE GAMBIT (Phase 5 Step 5 unit 13)", () => {
+  const k04 = () => new MissionManager().missions.find((x) => x.id === "k04-the-gambit");
+
+  it("kind: defense / 前提 m13-correlation / スパインの id・表示順を維持、submit は持たない", () => {
+    const mission = k04();
+    expect(mission?.kind).toBe("defense");
+    expect(mission?.requiresMissionId).toBe("m13-correlation");
+    expect(mission?.mail.displayOrder).toBe(52);
+    expect(mission?.submit).toBeUndefined();
+  });
+
+  it("ショック演出がクリア直後に入るため reward / completionChat を持たず、Mission Clear 演出も抑止する", () => {
+    const mission = k04();
+    expect(mission?.reward).toBeUndefined();
+    expect(mission?.completionChat).toBeUndefined();
+    expect(mission?.skipCompletionFx).toBe(true);
+  });
+
+  it("依頼者は社内セキュリティチーム、仮ミッション一覧から外れ、プレースホルダー文言・スロット符牒・「罠/時間/跳躍」を含まない", () => {
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "k04-the-gambit")).toBe(false);
+    expect(k04()?.mail.from).toBe("root@corpsec.co.uk");
+    const text = [
+      ...(k04()?.briefing ?? []),
+      ...(k04()?.mail.body ?? []),
+      k04()?.mail.subject ?? "",
+      k04()?.mail.preview ?? "",
+      k04()?.title ?? "",
+    ].join("\n");
+    for (const w of ["プレースホルダー", "未実装", "K04", "M13", "罠", "跳躍", "時間が飛"]) {
+      expect(text.includes(w), `K04 の本文に "${w}" が混入`).toBe(false);
+    }
+  });
+});
+
 describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () => {
   const m = (env: ReturnType<typeof createTestContext>, id: string) =>
     env.missions.missions.find((x) => x.id === id);
