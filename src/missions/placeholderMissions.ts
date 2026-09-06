@@ -127,7 +127,8 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // M08 INCIDENT RESPONSE は Phase 5 Step 5 unit 4 で本実装へ差し替え済み
   // (`chapter3.ts` の CHAPTER3_MISSIONS、kind: "defense")。前提チェーンの1つ前は
   // repeat-offender のまま。防御シナリオは main.ts の DEFENSE_SCENARIOS_BY_MISSION_ID。
-  // (C01 NADIA / M09 SHADOW CONTACT = shadow-contact は既存ミッションが兼ねる)
+  // C01 NADIA / M09 SHADOW CONTACT = shadow-contact も Phase 5 Step 5 unit 5 で Nadia Clarke へ
+  // 書き直して `chapter3.ts` へ移設済み(旧「差出人不明 / handler@shadow-net」)。
   terminalPlaceholder({
     id: "k02-loki",
     slot: "K02 LOKI",

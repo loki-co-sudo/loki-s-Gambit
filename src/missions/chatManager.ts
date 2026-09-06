@@ -70,15 +70,20 @@ export class ChatManager {
       hasUnread: false,
     },
     {
-      id: "shadow-net",
-      name: "差出人不明",
-      fromName: "差出人不明",
+      // Nadia Clarke(Shadow Net の information broker / fixer)。
+      // `docs/14_Character_Bible/05_Nadia_Clarke.md`。Chapter 3 の C01 NADIA / M09 SHADOW
+      // CONTACT(`shadow-contact` ミッション)の依頼者。旧「差出人不明 / handler@shadow-net」を
+      // 差し替えた(Phase 5 Step 5 unit 5)。初回接触前からチャンネル一覧に名前が出るのは
+      // 差し替え前(差出人不明)と同じ挙動。
+      id: "nadia",
+      name: "Nadia Clarke",
+      fromName: "Nadia Clarke",
       messages: [],
       hasUnread: false,
     },
     {
       // バイト連鎖ミッション(裏バイト)の依頼者ブローカーとの単発ギグ用チャンネル。
-      // メインの社内セキュリティ/shadow-netとは体裁を分け、「単発の仲介業者」の見た目にする
+      // メインの社内セキュリティ / Nadia とは体裁を分け、「単発の仲介業者」の見た目にする
       // (design memo「バイト連鎖ミッションの段階設計」参照)。
       id: "gig-broker",
       name: "Meridian Research (仲介)",

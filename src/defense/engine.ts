@@ -159,7 +159,7 @@ export function createShockBossScenario(): DefenseScenario {
  *   killしがちな典型例)。
  * - **C2接続はポート443(HTTPSに偽装)**: ボス1の4444(いかにも怪しいポート)と対比させ、
  *   「見慣れたポート番号だから安全とは限らない」という教訓を持たせてある。接続元IP
- *   `45.77.12.30`は、shadow-netの依頼「情報屋のサーバー」(dropzone)で発見した`l0ki_ghost`の
+ *   `45.77.12.30`は、Nadia の依頼 M09 SHADOW CONTACT(dropzone)で発見した`l0ki_ghost`の
  *   ログイン元IPと同一(`src/fs/dropzone.ts`参照)。 気づいたプレイヤーへの「これはロキだ」
  *   という無言の裏付け(上級者への「ニヤり」ポイント)。
  * - **持ち出し用の永続化**: `systemd-resolveu`をcronで再起動する行が、プロセスと

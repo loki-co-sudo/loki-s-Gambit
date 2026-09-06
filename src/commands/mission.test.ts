@@ -6,6 +6,7 @@ import { MissionManager } from "../missions/missionManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "../missions/chapter1";
 import { PLACEHOLDER_MISSIONS } from "../missions/placeholderMissions";
 import { HOSTS } from "../fs/hosts";
+import { createDropzoneFileSystem } from "../fs/dropzone";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -257,6 +258,80 @@ describe("Chapter 3 M08 INCIDENT RESPONSE (Phase 5 Step 5 unit 4)", () => {
     const body = (m08()?.mail.body ?? []).join("\n");
     expect(body).not.toContain("プレースホルダー");
     expect(body).not.toContain("未実装");
+  });
+});
+
+describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const shadowContact = () => new MissionManager().missions.find((x) => x.id === "shadow-contact");
+
+  it("submit l0ki_ghost で完了、decoy(support)は不正解", async () => {
+    const env = createTestContext();
+    env.missions.accept("shadow-contact");
+    await runLine("submit support", env.ctx);
+    expect(m(env, "shadow-contact")?.completed).toBe(false);
+    await runLine("submit l0ki_ghost", env.ctx);
+    expect(m(env, "shadow-contact")?.completed).toBe(true);
+  });
+
+  it("依頼者は Nadia Clarke（旧「差出人不明 / handler@shadow-net」を置き換え）", () => {
+    const mission = shadowContact();
+    expect(mission?.mail.fromName).toBe("Nadia Clarke");
+    expect(mission?.mail.from).not.toContain("shadow-net");
+    expect(mission?.mail.from).not.toContain(".onion");
+    const body = (mission?.mail.body ?? []).join("\n");
+    expect(body).not.toContain("差出人不明");
+  });
+
+  it("成否 CHAT は nadia チャンネルへ流れ、その id が ChatManager に存在する（rename の回帰ガード）", () => {
+    const mission = shadowContact();
+    expect(mission?.submit?.successChat?.channelId).toBe("nadia");
+    expect(mission?.submit?.incorrectChat?.("support").channelId).toBe("nadia");
+    const chat = new ChatManager();
+    expect(chat.channels.some((c) => c.id === "nadia")).toBe(true);
+    // 旧 id は残さない（残すと addMessage が黙って no-op になり誤配が起きる）。
+    expect(chat.channels.some((c) => c.id === "shadow-net")).toBe(false);
+  });
+
+  it("前提は m08-incident-response、id と表示順を維持し、仮ミッション一覧から外れている", () => {
+    const mission = shadowContact();
+    expect(mission?.requiresMissionId).toBe("m08-incident-response");
+    expect(mission?.mail.displayOrder).toBe(31);
+    expect(mission?.submit?.answer).toBe("l0ki_ghost");
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "shadow-contact")).toBe(false);
+  });
+
+  it("5.11 の誘惑テキストが指す /var/backups が dropzone に実在し、flavor は答えプールと衝突しない", () => {
+    const text = shadowContact()?.submit?.successChat?.text ?? "";
+    expect(text).toContain("/var/backups");
+
+    const vfs = createDropzoneFileSystem();
+    expect(vfs.stat("/var/backups")?.type).toBe("dir");
+    const rotated = vfs.readFile("/var/backups/auth.log.1");
+    const note = vfs.readFile("/var/backups/notes.txt");
+    expect(rotated.ok).toBe(true);
+    expect(note.ok).toBe(true);
+    const flavor = [
+      rotated.ok ? rotated.content : "",
+      note.ok ? note.content : "",
+    ].join("\n");
+    // Boss2 との紐付け IP(45.77.12.30)を重複させない＝別 IP で「長期活動」だけを示す。
+    expect(flavor).not.toContain("45.77.12.30");
+    // 他ミッションの submit 解答/decoy を部分文字列として含まない（recordDiscoveredAnswers 対策）。
+    // 長さ 2 の "22"/"80"（m02-open-port の decoy）は日付・ポート番号などに substring として
+    // 必ず現れるため除外する。m02 は Ch1 で完了済みなので、この時点で解答チップには出ない。
+    const otherAnswers = new MissionManager().missions
+      .filter((x) => x.id !== "shadow-contact" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const value of otherAnswers) {
+      expect(flavor.includes(value)).toBe(false);
+    }
+    // Evidence マーカーの断片を持たない（Ch3 に観測点は無い。evidence.test.ts の統合ウォークも兼ねて確認）。
+    for (const marker of ["subject-71", "assistance.profile", "p960-ctrl", "live intervention"]) {
+      expect(flavor).not.toContain(marker);
+    }
   });
 });
 

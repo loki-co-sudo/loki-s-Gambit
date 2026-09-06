@@ -65,7 +65,7 @@ export interface Mission {
   kind?: "attack" | "defense" | "info";
   /** true の場合、バイト連鎖ミッション(裏バイト)としてMAIL上で見た目・文脈を区別する
    *  (2026-07-28新設、design memo「バイト連鎖ミッションの段階設計」参照)。メインの社内
-   *  セキュリティ/shadow-netの依頼とは独立したチェーンで、受注しなければ降りられる
+   *  セキュリティ / Nadia の依頼とは独立したチェーンで、受注しなければ降りられる
    *  (＝off-ramp。「受けない」がそのまま既存のacceptedフローで表現できるため、専用の
    *  「辞退」導線は設けていない)。 */
   isGig?: boolean;
@@ -343,8 +343,10 @@ export class MissionManager {
     // Chapter 2 SIDE JOBS の M04 EXPOSED REPOSITORY(依頼者 Maya)。
     // Phase 5 Step 5 unit 3 で仮ミッションから差し替えた。詳細は `chapter2.ts` 参照。
     ...CHAPTER2_MISSIONS.map((m) => ({ ...m })),
-    // Chapter 3 SHADOW の M08 INCIDENT RESPONSE(kind: "defense"、依頼者 社内セキュリティチーム)。
-    // Phase 5 Step 5 unit 4 で仮ミッションから差し替えた。詳細は `chapter3.ts` 参照。
+    // Chapter 3 SHADOW: M08 INCIDENT RESPONSE(kind: "defense"、依頼者 社内セキュリティチーム、
+    // Phase 5 Step 5 unit 4)と M09 SHADOW CONTACT / C01 NADIA(`shadow-contact`、依頼者
+    // Nadia Clarke、Phase 5 Step 5 unit 5 で旧「差出人不明 / handler@shadow-net」から書き直し)。
+    // 詳細は `chapter3.ts` 参照。
     ...CHAPTER3_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",
@@ -444,67 +446,8 @@ export class MissionManager {
         }),
       },
     },
-    {
-      id: "shadow-contact",
-      title: "shadow-netからの依頼: 情報屋のサーバー",
-      briefing: [
-        "小さなサーバー dropzone (10.0.2.88) を調査せよ。",
-        "nmapで下調べをし、必要ならパスワード辞書での突破も視野に入れろ。",
-        "/var/log/auth.log を確認し、他と毛色の違うログイン記録のユーザー名を特定せよ。",
-        "見つけたら `submit <値>` で報告せよ。",
-      ],
-      mail: {
-        fromName: "差出人不明",
-        from: "handler@shadow-net.onion",
-        subject: "情報屋のサーバーを洗ってくれ",
-        preview: "ある小さなサーバーに、ロキと繋がりのある人物が出入りしているという噂がある。",
-        timestamp: "07/20 09:00",
-        displayOrder: 31,
-        body: [
-          "こっちにも独自の伝手がある。",
-          "",
-          "ある情報屋が運用している小さなサーバー(dropzone, 10.0.2.88)に、",
-          "例の「ロキ」と繋がりのある人物が出入りしているという噂を掴んだ。",
-          "",
-          "こちらとしても、ロキとの接点を確保しておきたい。悪いようにはしない",
-          "話だ、うまく使えれば向こうにとっても損はないはずだからな。",
-          "",
-          "中に入って /var/log/auth.log を確認し、他の利用者と毛色の違う",
-          "ログイン記録があれば、そのユーザー名を報告してくれ。",
-          "",
-          "- 差出人不明",
-        ],
-      },
-      accepted: false,
-      completed: false,
-      read: false,
-      // Phase 5 Step 2+3: v2(docs/03)Ch3 の C01 NADIA / M09 SHADOW CONTACT を兼ねる
-      // (docs/15 対応表)。前提は Ch3 冒頭の M08 INCIDENT RESPONSE(仮置き)。
-      requiresMissionId: "m08-incident-response",
-      submit: {
-        answer: "l0ki_ghost",
-        decoys: ["support", "shadowfax"],
-        successMessage: "正解！ 不審なユーザー名 l0ki_ghost を特定した。依頼クリア。",
-        successBanner: [
-          "[ANALYSIS COMPLETE] -------------------------------",
-          "  l0ki_ghost のみ外部IP(45.77.12.30)から深夜にログイン、他は内部IPからの定常アクセス",
-          "  評価: 毛色の違いから特定 — shadow-netの依頼 CLEAR",
-          "---------------------------------------------------",
-        ],
-        incorrectMessage: (flag) =>
-          `不正解: ${flag} は他の利用者と同じ、いつも通りのアクセスに見える。auth.log をもう一度見比べよ。`,
-        reward: 450,
-        rewardLabel: "shadow-netからの報酬(情報屋のサーバー)",
-        successChat: {
-          channelId: "shadow-net",
-          text: "l0ki_ghost……確認した。この線はこっちで追ってみる。良い仕事だ。",
-        },
-        incorrectChat: (flag) => ({
-          channelId: "shadow-net",
-          text: `${flag}? それは他の連中と変わらない、いつも通りのアクセスだ。もう一度 auth.log を洗い直してくれ。`,
-        }),
-      },
-    },
+    // M09 SHADOW CONTACT / C01 NADIA(id: "shadow-contact")は Phase 5 Step 5 unit 5 で
+    // Nadia Clarke へ書き直し、`chapter3.ts` の CHAPTER3_MISSIONS へ移設した(上の spread)。
     {
       // 防御パートの入門編チュートリアル(2026-07-28新設、ユーザー要望)。既存の
       // defense-drill-1(時間制限あり・実戦形式)の前段として、時間制限なし・誤操作しても
