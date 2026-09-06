@@ -77,10 +77,26 @@ export function recordGarethSkip(gs: GameState): void {
 }
 
 /**
+ * AEGIS Final直前に正式なG_KEY offerを開く。
+ * 旧Meridian連鎖の早期完走からCONTRACTORへ入る経路を遮断するため、
+ * `active` のときだけ `final_offer` へ進める。arrest_pending / arrested は復帰させない。
+ */
+export function openGarethFinalOffer(gs: GameState): boolean {
+  if (gs.data.garethChainStatus !== "active") return false;
+  gs.data.garethChainStatus = "final_offer";
+  return true;
+}
+
+/**
  * G_KEY(Gareth 最終案件)を完遂した = CONTRACTOR route lock。
  * これ以降 AEGIS Final へは進まない(`docs/10` `docs/13`)。`resolveEnding` が
  * `garethChainStatus === "contractor"` を最優先で拾う。
+ *
+ * 重要: `final_offer` を経ていない呼び出しは no-op。
+ * 旧 `gig-final-handoff` は現状この関数を呼ぶが、正式G_KEYではないため早期lockさせない。
  */
-export function lockContractor(gs: GameState): void {
+export function lockContractor(gs: GameState): boolean {
+  if (gs.data.garethChainStatus !== "final_offer") return false;
   gs.data.garethChainStatus = "contractor";
+  return true;
 }
