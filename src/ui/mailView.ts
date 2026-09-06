@@ -4,6 +4,14 @@ function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
+/** 移行期間中だけ missionManager.ts に残る旧 handler / Meridian メールをUIから完全に隠す。 */
+function isRetiredLegacyMission(mission: Mission): boolean {
+  return (
+    mission.mail.from === "handler@shadow-net.onion" ||
+    mission.mail.from.endsWith("@meridian-research.biz")
+  );
+}
+
 export class MailView {
   private selectedId: string | null = null;
 
@@ -15,18 +23,12 @@ export class MailView {
 
   render(): void {
     this.container.replaceChildren();
-    // 対応中(受注済み・未完了)のミッションのみ詳細に留まらせる(2026-07-28修正)。
-    // ミッション中は元メール本文を表示し続けたいが(受注元メールにパスワード等が
-    // 書かれているため)、完了後まで居座ると次の新着メールに気づけなくなる。
-    // flavor mail(kind: "info")は受注の概念がなく常にaccepted:falseのままなので、
-    // 「!completed」だけの判定だと開いたきり受信トレイへ戻れなくなってしまう
-    // (advisor指摘)。「accepted && !completed」という対応中判定に絞ることで両対応する。
-    const selected = this.selectedId ? this.missions.missions.find((m) => m.id === this.selectedId) : undefined;
+    const selected = this.selectedId
+      ? this.missions.missions.find((m) => m.id === this.selectedId && !isRetiredLegacyMission(m))
+      : undefined;
     if (selected && !(selected.accepted && !selected.completed)) {
       this.selectedId = null;
     }
-    // ゲーティングで隠れたミッションが選択済みのまま(URLの様な永続状態はないが念のため)残ることは
-    // ないはずだが、防御的に可視性を再チェックしてから詳細/一覧を出し分ける。
     if (this.selectedId && this.isVisible(this.selectedId)) {
       this.container.appendChild(this.buildDetail(this.selectedId));
     } else {
@@ -35,18 +37,24 @@ export class MailView {
     }
   }
 
-  /** 受信トレイのゲーティング判定。判定ロジック本体は`MissionManager.isInboxVisible`に一本化
-   *  しており(2026-09-06、fixメモ D-2対応)、TERMINALの`missions`コマンドと同じ結果になる。
-   *  design memo「受信トレイのゲーティング」参照。 */
   private isVisible(missionId: string): boolean {
-    return this.missions.isInboxVisible(missionId);
+    const mission = this.missions.missions.find(
+      (m) => m.id === missionId && !isRetiredLegacyMission(m),
+    );
+    return !!mission && this.missions.isInboxVisible(missionId);
   }
 
   private buildList(): HTMLElement {
     const wrapper = document.createElement("div");
     wrapper.className = "mail-app";
 
-    const visibleMissions = this.missions.missions.filter((m) => this.isVisible(m.id));
+    // 現行chapter2.tsが旧M06と同じ互換IDを持つため、旧送信元を落としてからIDも重複排除する。
+    const seen = new Set<string>();
+    const visibleMissions = this.missions.missions.filter((m) => {
+      if (isRetiredLegacyMission(m) || !this.isVisible(m.id) || seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
 
     const header = document.createElement("div");
     header.className = "mail-app-header";
@@ -57,10 +65,6 @@ export class MailView {
     const list = document.createElement("div");
     list.className = "mail-list";
 
-    // 一般的なメールアプリと同様、新しいものが上にくるように並べ替える。
-    // `displayOrder`(受信トレイの並び順)は表示用の`timestamp`文字列とは独立に管理しており、
-    // 将来「真の時系列」と「プレイヤーへの提示順」をズラす演出を入れても、
-    // 並び順のロジック自体はここを変更せずに済む(design memo「真の時系列と提示順序」参照)。
     const sorted = [...visibleMissions].sort((a, b) => b.mail.displayOrder - a.mail.displayOrder);
     for (const mission of sorted) {
       list.appendChild(this.buildListItem(mission));
@@ -75,10 +79,6 @@ export class MailView {
 
     const item = document.createElement("button");
     item.type = "button";
-    // flavor mail(kind: "info")は控えめな見た目にする(2026-07-28新設)。開始時の既読
-    // バックログが数十通並んでも、対応が必要なメールが埋もれて見えなくならないようにする狙い。
-    // 裏バイト(isGig)は他の依頼と見分けがつかないようあえて視覚的な区別をしない
-    // (2026-07-29、ユーザー要望: 「わからないよう紛れ込んでるのがいい」)。
     item.className = `mail-row${unread ? " mail-row--unread" : ""}${mission.kind === "info" ? " mail-row--info" : ""}`;
 
     const avatar = document.createElement("span");
@@ -117,11 +117,6 @@ export class MailView {
     item.addEventListener("click", () => {
       this.selectedId = mission.id;
       this.missions.markRead(mission.id);
-      // render()経由ではなく直接詳細を組み立てる(2026-07-28新設)。render()冒頭の
-      // 「対応中でなければ一覧へ戻す」判定(スティッキネス制御)は、タブ切替等でMAILへ
-      // 戻ってきた際にのみ働かせたい。クリック直後にrender()を呼ぶと、まだ未受注の
-      // 通常メールやflavor mail(常にaccepted:false)がその判定で即座に弾かれ、
-      // 開いた瞬間に一覧へ戻されてしまう。
       this.container.replaceChildren();
       this.container.appendChild(this.buildDetail(mission.id));
     });
@@ -130,7 +125,9 @@ export class MailView {
   }
 
   private buildDetail(missionId: string): HTMLElement {
-    const mission = this.missions.missions.find((m) => m.id === missionId);
+    const mission = this.missions.missions.find(
+      (m) => m.id === missionId && !isRetiredLegacyMission(m),
+    );
     if (!mission) {
       this.selectedId = null;
       return this.buildList();
@@ -189,8 +186,6 @@ export class MailView {
     }
     detail.appendChild(body);
 
-    // flavor mail(kind: "info")は受注・完了の概念を持たない読み物メールのため、
-    // 「▶ ミッション開始」のCTA自体を出さない(2026-07-28新設)。
     if (mission.kind !== "info") {
       const ctaParagraph = document.createElement("p");
       ctaParagraph.className = "mail-detail__cta-line";
@@ -200,10 +195,6 @@ export class MailView {
       link.textContent = mission.accepted ? "▶ ミッションを再開する" : "▶ ミッション開始";
       link.addEventListener("click", (e) => {
         e.preventDefault();
-        // ミッション中は受注元メールの本文を表示し続けたい(パスワード等がメール本文に
-        // 書かれているため、ミッション中に一覧へ戻されると読めなくなる、というユーザー指摘)。
-        // selectedIdをnullに戻さないことで、TERMINALを閉じてMAILへ戻った際も
-        // このメールの詳細がそのまま出る(design memo「ミッションの区切り」参照)。
         this.onStartMission(mission.id);
       });
       ctaParagraph.appendChild(link);
