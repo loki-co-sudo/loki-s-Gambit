@@ -228,6 +228,17 @@ export const curl: Command = {
   name: "curl",
   summary: "URLへHTTPリクエストを送る",
   usage: "curl <url>",
+  category: "tool",
+  // パーツ選択モード用。発見済みホストのベースURLを候補に出しつつ、パス込みで
+  // 自由入力できるようにする(例: http://10.0.2.46/.git/config)。
+  parts: [
+    {
+      label: "URL",
+      getChoices: (ctx) => (ctx.training ? [] : discoveredHostIps(ctx).map((ip) => `http://${ip}/`)),
+      allowFreeText: true,
+      freeTextPlaceholder: "http://<IP>/<パス>",
+    },
+  ],
   async run(args, ctx) {
     const url = args.find((a) => !a.startsWith("-"));
     if (!url) {

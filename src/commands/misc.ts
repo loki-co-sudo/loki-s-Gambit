@@ -1,8 +1,9 @@
-import { findHostByIp } from "../fs/hosts";
+import { discoveredHostIps, findHostByIp } from "../fs/hosts";
 import { printDetectionFlavor } from "./network";
 import { Command } from "../shell/context";
 import { registerDetectionEvent } from "../state/gameState";
 import { sleep } from "../util/sleep";
+import { trainingChoices } from "./trainingChoices";
 
 export const ps: Command = {
   name: "ps",
@@ -211,6 +212,21 @@ export const gobuster: Command = {
   summary: "ディレクトリ/ファイルの探索を行う",
   usage: "gobuster dir -u <url> -w <wordlist>",
   category: "tool",
+  // パーツ選択モード用。run 側は args から `http` で始まる語を拾う実装なので、
+  // 対象URLのスロットを1つ用意すれば `gobuster http://<ip>` の形で成立する
+  // (`dir` サブコマンドや `-w` は省略可、wordlist はデフォルトに落ちる)。
+  // TRAINING では trainingChoices がドリルの syntax(複数語)をそのまま返すため、
+  // raw: true でクォートせず連結する(そうしないと1トークンにまとめられ url 検出に失敗する)。
+  parts: [
+    {
+      label: "対象URL",
+      getChoices: (ctx) =>
+        ctx.training ? trainingChoices(ctx, "gobuster") : discoveredHostIps(ctx).map((ip) => `http://${ip}`),
+      allowFreeText: true,
+      freeTextPlaceholder: "http://<IP>",
+      raw: true,
+    },
+  ],
   async run(args, ctx) {
     const url = args.find((a) => a.startsWith("http"));
     if (!url) {

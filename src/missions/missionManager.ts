@@ -1,4 +1,5 @@
 import { CHAPTER1_MISSIONS } from "./chapter1";
+import { CHAPTER2_MISSIONS } from "./chapter2";
 import { FLAVOR_MAILS } from "./flavorMails";
 import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
@@ -334,6 +335,9 @@ export class MissionManager {
     // モジュール定数を直接広げると accepted/completed の可変フラグが MissionManager
     // インスタンス間で共有されてしまうため、浅いコピーを取る(NEW GAME・テストの独立性)。
     ...CHAPTER1_MISSIONS.map((m) => ({ ...m })),
+    // Chapter 2 SIDE JOBS の M04 EXPOSED REPOSITORY(依頼者 Maya)。
+    // Phase 5 Step 5 unit 3 で仮ミッションから差し替えた。詳細は `chapter2.ts` 参照。
+    ...CHAPTER2_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",
       title: "ミッション2: 特権昇格",

@@ -2,6 +2,7 @@ import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createDropzoneFileSystem } from "./dropzone";
+import { createHarboursideAdminFileSystem } from "./harboursideAdmin";
 import { createMeridianHrFileSystem } from "./meridianHr";
 import { createClientArchiveFileSystem } from "./clientArchive";
 import { createOutpostRelayFileSystem } from "./outpostRelay";
@@ -28,6 +29,32 @@ export interface HostDef {
    *  ("It works!")のまま(2026-07-28新設)。 */
   httpPages?: Record<string, string[]>;
 }
+
+/** harbourside-admin (M04) の /.git ディレクトリ一覧(ディレクトリ一覧が有効な状態の再現)。 */
+const GIT_DIR_INDEX = [
+  "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 3.2 Final//EN\">",
+  "<html><head><title>Index of /.git</title></head>",
+  "<body><h1>Index of /.git</h1>",
+  "<pre>",
+  "<a href=\"HEAD\">HEAD</a>",
+  "<a href=\"config\">config</a>",
+  "<a href=\"description\">description</a>",
+  "<a href=\"logs/\">logs/</a>",
+  "<a href=\"objects/\">objects/</a>",
+  "<a href=\"refs/\">refs/</a>",
+  "</pre></body></html>",
+];
+
+/** 同上、/.git/logs のディレクトリ一覧。末尾スラッシュ有無どちらでも返す。 */
+const GIT_LOGS_INDEX = [
+  "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 3.2 Final//EN\">",
+  "<html><head><title>Index of /.git/logs</title></head>",
+  "<body><h1>Index of /.git/logs</h1>",
+  "<pre>",
+  "<a href=\"HEAD\">HEAD</a>",
+  "<a href=\"refs/\">refs/</a>",
+  "</pre></body></html>",
+];
 
 export const HOSTS: HostDef[] = [
   {
@@ -69,6 +96,63 @@ export const HOSTS: HostDef[] = [
         "<p>社内在庫管理システム。ログインしてください。</p>",
         "<!-- backend: MariaDB on localhost:3306 (app-internal only) -->",
         "</body></html>",
+      ],
+    },
+  },
+  {
+    // M04 EXPOSED REPOSITORY。/.git がデプロイ先の Web ルートごと公開されており、
+    // ディレクトリ一覧も有効なため config / logs/HEAD まで辿れる。危険なのは現行の
+    // ソースではなく変更履歴が読めること(過去に config.php から消したパスワードの
+    // コミットが残っている)。提出解答は /.git。kali 側から gobuster / curl で完結する。
+    ip: "10.0.2.46",
+    hostname: "harbourside-admin",
+    ports: [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+    ],
+    sshUser: "deploy",
+    // 未ヒント。M04 は Web 側だけで完結し SSH は使わない(ステージング機に 22 が開いて
+    // いること自体は現実的なので nmap には見せる)。
+    sshPassword: "Xk29fPqLm041vRt",
+    buildFs: createHarboursideAdminFileSystem,
+    webPaths: [
+      { path: "/assets", status: 301 },
+      { path: "/login", status: 200 },
+      { path: "/.git", status: 200 },
+      { path: "/backup", status: 403 },
+    ],
+    httpPages: {
+      "/": [
+        "<!DOCTYPE html>",
+        "<html><head><title>Harbourside Admin</title></head><body>",
+        "<h1>Harbourside 管理パネル</h1>",
+        "<form action=\"/login\" method=\"post\">",
+        "<!-- staging build - not linked from the public site yet -->",
+        "</form>",
+        "</body></html>",
+      ],
+      "/.git": GIT_DIR_INDEX,
+      "/.git/": GIT_DIR_INDEX,
+      "/.git/HEAD": ["ref: refs/heads/main"],
+      "/.git/config": [
+        "[core]",
+        "\trepositoryformatversion = 0",
+        "\tfilemode = true",
+        "\tbare = false",
+        "\tlogallrefupdates = true",
+        "[remote \"origin\"]",
+        "\turl = https://git.pemberton-digital.example/harbourside/admin-panel.git",
+        "\tfetch = +refs/heads/*:refs/remotes/origin/*",
+        "[branch \"main\"]",
+        "\tremote = origin",
+        "\tmerge = refs/heads/main",
+      ],
+      "/.git/logs": GIT_LOGS_INDEX,
+      "/.git/logs/": GIT_LOGS_INDEX,
+      "/.git/logs/HEAD": [
+        "0000000000000000000000000000000000000000 b7d41e6c8a2f9d05e13c7a4b0f8e2d19c6a3b5f4 Pemberton Digital <dev@pemberton-digital.example> 1720512000 +0100\tcommit (initial): scaffold admin panel",
+        "b7d41e6c8a2f9d05e13c7a4b0f8e2d19c6a3b5f4 c9a2f4e18d3b6c07a5e94f2b1d8c30e6a7b4d2f9 Pemberton Digital <dev@pemberton-digital.example> 1720598400 +0100\tcommit: wire login form to database",
+        "c9a2f4e18d3b6c07a5e94f2b1d8c30e6a7b4d2f9 e4f18a9c2d7b503e6c1a8f4b90d2e37c5a6b1d8f Pemberton Digital <dev@pemberton-digital.example> 1720684800 +0100\tcommit: remove hardcoded db password from config.php, read from env",
       ],
     },
   },

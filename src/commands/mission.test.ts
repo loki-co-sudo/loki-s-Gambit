@@ -4,6 +4,8 @@ import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "../missions/chapter1";
+import { PLACEHOLDER_MISSIONS } from "../missions/placeholderMissions";
+import { HOSTS } from "../fs/hosts";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -185,6 +187,49 @@ describe("Chapter 1 の依頼者は Maya チャンネル (Phase 5 Step 5 unit 2a
     expect(ids).toContain("jack");
     expect(ids.indexOf("jack")).toBeGreaterThan(ids.indexOf("maya"));
     expect(ids.indexOf("jack")).toBeLessThan(ids.indexOf("security-team"));
+  });
+});
+
+describe("Chapter 2 M04 EXPOSED REPOSITORY (Phase 5 Step 5 unit 3)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+
+  it("submit /.git で完了、gobuster で見えるだけの無害なパス(/backup)は不正解", async () => {
+    const env = createTestContext();
+    env.missions.accept("m04-exposed-repo");
+    await runLine("submit /backup", env.ctx);
+    expect(m(env, "m04-exposed-repo")?.completed).toBe(false);
+    // 無害パスの誤答には「実害はない」と返す。
+    expect(env.lines.join("\n")).toContain("実害はない");
+    await runLine("submit /.git", env.ctx);
+    expect(m(env, "m04-exposed-repo")?.completed).toBe(true);
+  });
+
+  it("`.git` や `/.git/` の表記ゆれには正しい形を促す", async () => {
+    const env = createTestContext();
+    env.missions.accept("m04-exposed-repo");
+    await runLine("submit .git", env.ctx);
+    expect(m(env, "m04-exposed-repo")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("submit /.git");
+  });
+
+  it("依頼者は Maya チャンネル、前提は m03-first-report、本編スパインの id/表示順を維持", () => {
+    const mgr = new MissionManager();
+    const mission = mgr.missions.find((x) => x.id === "m04-exposed-repo");
+    expect(mission?.submit?.successChat?.channelId).toBe("maya");
+    expect(mission?.submit?.incorrectChat?.("/login").channelId).toBe("maya");
+    expect(mission?.requiresMissionId).toBe("m03-first-report");
+    expect(mission?.mail.displayOrder).toBe(20);
+    // 本実装なので briefing 自動表示は不要。
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+  });
+
+  it("仮ミッション一覧から外れ、専用ホスト harbourside-admin (10.0.2.46) が /.git を公開している", () => {
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m04-exposed-repo")).toBe(false);
+    const host = HOSTS.find((h) => h.hostname === "harbourside-admin");
+    expect(host?.ip).toBe("10.0.2.46");
+    expect(host?.webPaths?.some((w) => w.path === "/.git")).toBe(true);
+    expect(host?.httpPages?.["/.git/logs/HEAD"]?.join("\n")).toContain("remove hardcoded db password");
   });
 });
 
