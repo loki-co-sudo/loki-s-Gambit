@@ -32,7 +32,7 @@
 - flavor mail / NEWSを整理し、本筋と無関係な生活・地域・娯楽・雑事を増加。
 - Garethを旧Meridianの「怪しい依頼人」ではなく、独立したbrokerとして正式化する移行を開始。
 
-## 今回の監修: Ch2 M04
+## 監修: Ch2 M04
 
 `src/missions/chapter2.ts` のM04 EXPOSED REPOSITORYを再確認。
 
@@ -43,15 +43,112 @@ MAILとMayaのsuccess CHATは現在の人物像に概ね合っているため維
 
 この原則はM04だけの例外ではない。旧 `missionManager.ts` に残る `正解！` / `不正解:` / `CLEAR` / `評価:` 等も、対象unitを現行仕様へ移す際に同様に整理する。
 
+## 監修: Ch2 / Gareth 正式パス
+
+`src/missions/chapter2.ts` を、M04だけのモジュールから Ch2 現行版へ拡張した。
+
+### M06 PRIVILEGE
+
+旧 `差出人不明 / handler@shadow-net.onion` 依頼をプレイヤー可視進行から撤退させ、Maya / ARGUS の正規案件として再構成した。
+
+Mayaは攻略手順を長く説明せず、
+
+- 検証環境であること
+- sudo設定の確認であること
+- root到達まで再現してよいこと
+- それ以外の変更は不要であること
+
+だけをMAILで伝える。`sudo -l` 等の攻略はbriefing側へ置く。
+
+これにより、Maya本編とGarethの誘惑を同じ人物/勢力から来る仕事として混線させない。
+
+### Gareth G01〜G04
+
+旧Meridianの「褒めて次へ誘導する依頼人」文体を廃止した。
+
+Garethの評価は、台詞ではなく以下で見せる。
+
+- 次の仕事が来る
+- 報酬額が上がる
+- 前回得た情報を当然のように次で使わせる
+- 説明が少しずつ短くなる
+
+#### G01
+
+公開情報の整理。侵入不要。仕事として普通に成立する。
+異常なのは短時間仕事に対する £650 の報酬だけ。
+
+初回から「危ない仕事」「裏社会」を匂わせすぎない。
+
+#### G02
+
+外部公開範囲の確認。
+Garethは authorization を丁寧に説明しなくなるが、まだ外から見るだけなので建前は成立する。
+
+success CHAT は `/vpn-portal。了解。` のように短く、主人公を褒めない。
+
+#### G03
+
+前案件で得た材料を使い、古いアカウントへアクセスする。
+ここでプレイヤー側が「これは普通の診断ではない」と感じられる。
+
+Gareth自身は犯罪性を説明しないし、免罪符も与えない。
+
+#### G04
+
+得た認証情報を別ホストへの足場として使う。
+GarethのMAILはさらに短くなる。
+
+`変更は要らない` とscopeだけ限定するが、「正規の依頼だから安全」とは言わない。
+プレイヤーが自分で境界越えを認識できる状態を作る。
+
+### トーン上の重要点
+
+Garethに以下を言わせない方向へ変更した。
+
+- 「さすがです」
+- 「想定より早い」
+- 「ここまで来てもらえるとは思っていなかった」
+- 「前回の仕事ぶりを見込んで」
+
+Garethは主人公を成長させる教師でも、悪へ誘う案内役でもない。
+使える相手に、次の取引を置くだけ。
+
+プレイヤーが境界を越えたことをGarethが説明するのではなく、**仕事同士の接続そのもの**からプレイヤーが気づく構成を優先する。
+
+## 実装移行の状態
+
+現行のプレイヤー可視Ch2は `src/missions/chapter2.ts` の以下を正とする。
+
+- M04 EXPOSED REPOSITORY
+- G01 EASY MONEY
+- M06 PRIVILEGE
+- G02
+- G03
+- G04
+
+旧 `missionManager.ts` 内の `handler@shadow-net.onion` / `@meridian-research.biz` ブロックは、物理削除までの互換残骸としてコード上には残っている。
+
+ただし以下でプレイヤー可視面から除外済み。
+
+- `src/ui/mailView.ts`: 旧送信元メールを受信トレイ/詳細から除外。互換ID重複も排除。
+- `src/commands/mission.ts`: `missions` / `mail` / submit候補から旧送信元を除外。
+
+旧ブロックが存在することを、シナリオ/セリフの参照元にしてはいけない。
+最終的には `missionManager.ts` から物理削除し、旧テスト/READMEも現行IDへ同期する。
+
+## ルート安全柵
+
+CONTRACTOR lock は `final_offer` を経たG_KEY完遂時のみ許可する。
+G01〜G04完遂は `active` までであり、Ch2内でCONTRACTORへ確定しない。
+
 ## 次の監修対象
 
-最優先は `src/missions/missionManager.ts` に残る旧Ch2。
+Ch2移行の残りを優先する。
 
-- M06 `privilege-escalation`: `handler@shadow-net.onion` を撤去し、Maya/ARGUS側の正規案件として再構成する。
-- Gareth G01〜G04: 旧Meridian文面を置換する。単なる名称変更ではなく、Garethが「本人が選んだ」形を作りながら少しずつscopeをずらす進行へ変更する。
-- Garethの評価は褒め言葉ではなく「次の仕事を渡す」「金額が上がる」「説明が少し減る」で示す。
-- G01は普通に見えることを優先し、最初から犯罪ルートのBGM/文体にしない。
-- G02でscopeの曖昧さ、G03で普通の診断ではない違和感、G04でcriminal networkへの入口を見せる。
-- M06とGarethを混線させず、Mayaの正規仕事とGarethの誘惑が並行して存在するCh2にする。
+- K01 CLEAN TRACE の旧「巷でLokiと呼ばれる腕利き」説明を、観測事実中心へ低温化する。
+- persistence-check のMAIL/CHATをMaya/ARGUS側の実務文面へ寄せるか再確認する。
+- `missionManager.ts` 旧handler/Meridianブロックの物理撤去とテスト同期。
+- G_KEYはCh7/AEGIS Final直前にのみ新規実装し、G04から直接繋がない。
 
-コード上のCONTRACTOR lockは、`final_offer` を経たG_KEY完遂時のみ許可する安全柵へ変更済み。旧gig chainが残っていることを、旧進行を維持する理由にはしない。
+その後、Ch6以降も同じ順序で「セリフ/進行監修 → コード → docs同期」を行う。
