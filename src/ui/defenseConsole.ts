@@ -134,7 +134,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       }
     }
     runDefenseLine(value, this.ctx);
-    if (this.mode === "parts" || this.mode === "fused") this.builder.render();
+    if (this.mode === "parts") this.builder.render();
     if (this.mode !== "parts") this.focus();
   }
 

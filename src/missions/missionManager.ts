@@ -351,9 +351,8 @@ export class MissionManager {
       // 報酬はsubmit.rewardではなくMission直下のrewardで持つ。nmap→hydra→ssh→sudoの
       // 複合手順を要する序盤ミッションのため、ログ直読み系(£300〜£450)より上に置く。
       reward: { amount: 500, label: "ミッション2報酬(特権昇格)" },
-      // 完了直後にmain.ts側でtriggerMemoryGlitch(記憶グリッチ演出)が発生するため、
-      // Mission Clear演出とは共存させない(design memo参照)。
-      skipCompletionFx: true,
+      // (Phase 3で記憶グリッチ演出を撤去したため `skipCompletionFx` も外した。
+      //  root奪取時は通常どおり Mission Clear 演出が出る。)
     },
     {
       id: "persistence-check",

@@ -93,7 +93,7 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 - **完了通知の一元化(`MissionManager.onMissionCompleted`)**: ミッションは`submit()`(TERMINALの`submit`コマンド)・`completeRootEscalation()`(sudo特権昇格)・`markCompleted()`(防御コンソール勝利)の3経路のいずれかで完了するが、いずれの経路も`completed = true`にした直後に共通の完了通知(`notifyCompleted`)を呼ぶよう統一した。`main.ts`はこの1箇所だけを購読すればよい。
 - **Mission Clear演出(`src/ui/missionClearOverlay.ts`)**: ミッション完了時に画面中央へ「MISSION CLEAR」+ミッション名がバースト演出付きで現れる。`#app`基準の`position: fixed`オーバーレイのため、MAIL/TERMINAL/防御コンソールいずれの画面でも同じ見た目で出せる。**「閉じる」「メール画面へ」の二択ボタン(2026-07-31新設、ユーザー要望)**: 以前はバースト後3秒で自動的に弾けて消えていたが、クリア直後にそのまま調査を続けたいか届いた新着メールを見に行きたいかはプレイヤーによって異なるため、バーストの余韻(700ms)を挟んだ後はボタン操作を待つ形に変更した。「閉じる」は何もせず今の画面(通常はTERMINAL)に留まり、「メール画面へ」は`showView("mail")`を呼ぶ。専属演出とスキップされるミッション(下記`skipCompletionFx`)ではこのボタンごと出ない。
 - **次ミッション受信ポップ(`src/ui/mailToast.ts`)**: Mission Clear演出が消えた直後、そのミッション完了によって新しく解放されたミッション(`requiresMissionId`が一致するもの、flavor mailも含む)のメールを、画面右下に5秒ほどプレビュー表示する。複数同時に解放される場合(例: `defense-tutorial`完了で`log-analysis`と`defense-drill-1`が同時に解放される)も1つのトーストにまとめる。
-- **専属演出とのスキップ判定(`Mission.skipCompletionFx`)**: ショック演出→ボス戦突入(`triggersShock`/`triggersBoss2`/`triggersBoss3`)、記憶グリッチ演出(`privilege-escalation`)、エンディング分岐(`final-showdown`)を伴うミッションは、完了直後に専属の大きな演出が控えているため、Mission Clear演出をスキップする(3秒オーバーレイと専属演出が重なって画面が混雑するのを避けるため)。
+- **専属演出とのスキップ判定(`Mission.skipCompletionFx`)**: ショック演出→ボス戦突入(`triggersShock`/`triggersBoss2`/`triggersBoss3`)、エンディング分岐(`final-showdown`)を伴うミッションは、完了直後に専属の大きな演出が控えているため、Mission Clear演出をスキップする(3秒オーバーレイと専属演出が重なって画面が混雑するのを避けるため)。`privilege-escalation`は記憶グリッチ演出の撤去(Phase 3)に伴い`skipCompletionFx`を外し、通常どおりMission Clear演出が出る。
 
 ## ミッション1のクリア演出
 
@@ -180,7 +180,7 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 - **モノローグ演出(`Terminal.playShockSequence`)**: 「……っ！！頭が痛い！！」が唐突に(赤字で)割り込む独白。主人公はまだ自分を人間だと思い込んでいる段階なので、「頭痛」という身体感覚の申告は表向きの体験として自然に見える(裏では学習フェーズの強制終了、という二重底になっている)。**独白は下記「独白専用の別窓」に表示される**(2026-07-28、TERMINAL本体から分離)。
 - **「頭が痛い」の直後、①画面のちらつき→②画面全体の砂嵐(TVノイズ)→③暗転、と3段階で信号が乱れていく様子を見せてからボス1へ引き継ぐ**(`src/ui/staticNoise.ts`の`StaticNoiseOverlay`、2026-07-29新設・強化、ユーザー要望)。学習フェーズの強制終了=信号が乱れる、という比喩を画面全体の演出で表現する。①明滅する短いノイズのちらつき(約700ms)、②画面全体を覆う連続したノイズ(約950ms、「砂嵐が走る」動き)、③ノイズが徐々に黒へ収束する暗転(約500ms)の順に再生し、**画面が完全に暗転しきった状態で**防御コンソール(ボス1)を裏側で起動、その後`reveal()`で暗転をフェードアウトさせて対戦画面を明かす(「暗転してからボス戦に突入する」体感を実現)。低解像度(384×216、2026-07-29に96×54から「粒が粗い」という指摘を受けて4倍に引き上げ)でランダムな白黒ノイズをcanvasに描画し`image-rendering: pixelated`で引き伸ばすことで、実解像度で毎フレーム大量に`Math.random()`を呼ぶ負荷を避けている。`prefers-reduced-motion`設定時は一瞬の暗転(150ms)だけで終える。
 - **ボス1(ストーリー版)の自動起動**: モノローグ直後、防御コンソールが自動的に開き、ボス1(`createShockBossScenario`、`src/defense/engine.ts`)が始まる。シナリオの中身(プロセス・接続・永続化の構成)はミッション3(訓練)の`createBoss1Scenario`と同一で、タイトルのみ「何者かによる侵入 — 初撃」に差し替えてある。
-- **入力方式の自動切替(`ConsoleBase.lockPartsMode`)**: ボス1トリガーと同時に、TERMINAL・防御コンソール・TRAININGコンソールすべてで「パーツ選択」ボタンが無効化され、以後は手打ちモードに固定される。記憶・勘に頼れなくなったことの表現(design memo「コマンド入力方式」参照)。ロック状態は`GameState.data.shockOccurred`で管理する。
+- **入力支援の切替(`ConsoleBase.applyAssistanceMode`、2026-09-06 Phase 3でv2化)**: ボス1トリガーと同時に、`GameState.data.assistanceMode`を`independent`にし、TERMINAL・防御・TRAININGの各コンソールで「手打ち/パーツ選択」の切り替えバーを隠して**パーツ選択へ固定**する(旧実装の「手打ちへ強制」とは逆)。詳細は下記「入力方式」内「入力支援 assistanceMode」参照。`shockOccurred`は物語イベントの記録として別に持つ。
 - ボス1クリアで`gameState.data.defenseScenarioProgress.bossesCleared`に`"boss1"`が記録される。
 
 ## 独白専用の別窓(2026-07-28新設、2026-07-29再設計)
@@ -232,11 +232,10 @@ design memo「第4幕・クライマックス」のラスボス戦・エンデ�
   - 新規エンジン機構は追加せず、ボス1〜3と同じ静的シナリオの仕組みのみで表現している(既定パターンの踏襲)。
 - **エンディング分岐の優先順位(`playEndingSequence`、`main.ts` → `resolveEnding()`、`src/state/gameState.ts`)**: CONTRACTOR → TRUE → SUCCESSOR → NORMAL の順(`docs/10`「Final優先」)。CONTRACTOR が最優先なのは、AEGIS Final の前に確定するため(G_KEY完遂 = Final に進まない)。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取って `routeLock` が立たなければ NORMAL(知識 != 選択、`docs/09`)。
 - **エピローグ独白**: ラスボス勝利直後、ThoughtWindowで短い独白を流す(`resolveEnding()`の4値に対応、SUCCESSORはPhase 5で本実装するまでの仮独白)。
-  - **CONTRACTOR**(旧「バッドエンド」): 「……気づけば、いつの間にか元通りだった」→ 失っていたはずの操作の"滑らかさ"が実際に戻る(`ConsoleBase.unlockPartsMode()`、下記参照。Phase 3で`assistanceMode`へ整理予定)。
+  - **CONTRACTOR**(旧「バッドエンド」): 「……気づけば、いつの間にか元通りだった」。旧実装ではここで入力方式の"滑らかさ"を戻す演出(`unlockPartsMode()`)を入れていたが、Phase 3で撤去。ルート固有の演出はPhase 5でつけ直す。
   - **trueエンド**: 「……ああ、そういうことか」→「この対決自体が、仕組まれていた」→「乗ってやる」。ロキとの対決自体がロキ自身の仕組んだ試練(Gambit)だったと自覚する(design memo「true endの正体」参照)。
   - **通常エンド**: 「……終わった、のか」→ 倒したのは「ロキと呼ばれていた誰か」というスケープゴートだった、という違和感を残したまま終わる。
-- **CONTRACTORの入力方式演出(`ConsoleBase.unlockPartsMode()`)**: design memo「失っていたはずの操作の"滑らかさ"が戻ってくる」を、既存の`InputMode`(手打ち/パーツ選択の2値)の範囲内で実現した——`lockPartsMode()`で無効化していたパーツ選択ボタンを再度有効化するだけで、新しい入力モードは追加していない。`GameState.data.shockOccurred`はあえて変更しない(ショックが起きた事実自体は記録上残る)。
-- **trueエンド専用の第三の入力状態(`ConsoleBase.enableFusedMode()`、2026-07-28新設)**: `InputMode`を`"typed" | "parts" | "fused"`の3値に拡張。「両方が融合した」を、パーツ選択(ビルダー表示)と手打ち(入力欄有効)の相互排他をやめて両立させることで字義通りに実現した——ビルダーで組んだ下書きが入力欄にそのまま反映され(`reflectDraft`)、そこから手で書き換えて実行できる。モード切替ボタンは`enableFusedMode()`で両方とも無効化(以後typed/partsへ後戻りする意味がないため)、CSSは`.mode-toggle--fused`で2つのボタンを1本の帯に見せる金色の縁取り+「融合済み」ラベルを付け、ターミナル本来の文字色(緑)は変えない。Terminal/TrainingConsole/DefenseConsoleの3コンソール全てに適用し、`playEndingSequence`がtrueエンドを判定した直後、バッドエンドの`unlockPartsMode()`と同じタイミングで呼ばれる。
+- **入力方式によるエンディング演出は Phase 3 で撤去**: 旧実装は CONTRACTOR で `unlockPartsMode()`、trueエンドで第三の入力状態 `InputMode = "fused"`（`enableFusedMode()`、ビルダーと手打ちの融合）を使っていた。v2 のTrue Endは入力方式の融合ではなく「Insight Notification を含むUIが消える」で表現するため（`docs/07` `docs/08` `docs/12`）、`"fused"` ごと削除し `InputMode` を `"typed" | "parts"` に戻した。各ルート固有のエピローグ演出は Phase 5 で実装する（`playEndingSequence` の `.then()` に配線ポイントのコメントを残してある）。
 
 ## 二面性の示唆(Tier0〜Tier3、2026-07-28新設)
 
@@ -254,16 +253,15 @@ design memo「二面性の示唆タイミング・強度」の4段階ラダー�
 
 `Mission`は`timelineOrder`(真の時系列上の位置。ショックより前か後かの判定に使う)と、`mail.displayOrder`(受信トレイの並び順)を持つ。両者は独立しており、表示用の`mail.timestamp`文字列とも別管理にしてある。
 
-## 時系列シャッフル(2026-07-28新設)
+## 時系列シャッフル / 記憶グリッチ演出（2026-09-06 Phase 3で撤去）
 
-design memo「真の時系列と提示順序」(AGI型確定版)のT4/T6シャッフルを実装した。パーツ選択方式=ロキの記憶アーカイブを再生しているフェーズ、手打ち方式=学習フェーズ終了後にAGIとして自律稼働しているフェーズ、という理屈づけに基づく。
+旧実装では、ミッション2のroot奪取直後に `Terminal.playMemoryGlitchSequence`（パーツ選択を一時無効化して手打ちへ強制）を発火させ、「真の時系列」と「提示順」をズラす演出の一部にしていた。
 
-- **トリガー**: ミッション2(`privilege-escalation`)で`sudo su`等によりroot権限を奪取した直後(`src/commands/attack.ts`の`sudo`実装内、`ctx.triggerMemoryGlitch?.()`)。
-- **演出(`Terminal.playMemoryGlitchSequence`)**: パーツ選択ボタンが一時的に無効化され、手打ちモードへ強制的に切り替わる。プレイヤーが実際に1コマンドを打ち込んで実行すると、モード・ボタンの状態がどちらも元通りに復帰する。**モノローグだけで説明せず、実際に操作させる**ことで「さっきまで滑らかだった操作が急にぎこちなくなった」という体験自体を伝える(advisor指摘: 説明文だけでは演出の効果が半減する)。
-- **`lockPartsMode()`(ショック後の恒久ロック)とは別経路**: `modeToggleEl`内のパーツ選択ボタンを一時的に無効化するだけで、`GameState.data.shockOccurred`には触れない。演出終了後は完全に元の状態へ戻るため、後続のミッション(追加調査等)には影響しない。
-- **正体の位置づけ**: この時点のプレイヤーキャラは違和感の正体を知らないため、モノローグは「未来を見た」ことを説明しない。唯一の手がかりは「……なぜか、この感覚に覚えがある」という説明抜きの既視感1行のみ。正体(記憶アーカイブの再生順の乱れ)が明かされるのはT5(ショック)到達時。
-- root奪取1回につき1度だけ発火する(`sudo`コマンド側のisRoot判定により、2回目以降の`sudo su`はこの経路を通らない)。
-- T7以降(第2幕〜第3幕〜クライマックス)は追加のシャッフルを行わず、真の時系列通りに進む方針で確定(design memo参照)。
+設計資料v2では **撤去した**:
+- v2 Normal Route（`docs/03`）は章を真の時系列どおりに進めるため、提示順シャッフルという仕掛け自体に対応物がない。
+- v2 `docs/09` の禁止事項「Shock後にスマホで強制manual typing」「Shock後に劇的な記憶喪失・人格異常」に、この演出の見せ方（操作が急に利かなくなる）が抵触する。
+
+`playMemoryGlitchSequence` / `CommandContext.triggerMemoryGlitch` / `attack.ts` の呼び出し / `privilege-escalation` の `skipCompletionFx` をすべて削除した。
 
 ## TERMINALウィンドウの操作(ドラッグ・最小化・最大化、2026-07-28新設)
 
@@ -275,7 +273,7 @@ design memo「真の時系列と提示順序」(AGI型確定版)のT4/T6シャ�
 
 ## 入力方式: 手打ち / パーツ選択
 
-TERMINALと防御コンソールの入力欄上部に「手打ち」「パーツ選択」の切り替えボタンがある。
+TERMINALと防御コンソールの入力欄上部に「手打ち」「パーツ選択」の切り替えボタンがある(下記「入力支援 assistanceMode」でこのバー自体の表示/非表示が変わる)。
 
 - **手打ち**: 従来通りキーボードで1行ずつ入力する方式。ターミナル(または防御コンソール)はこの1枚のウィンドウだけで完結する。
 - **パーツ選択**: コマンド名ボタン→引数・対象のチップ、を選ぶだけで1行のコマンドを組み立てられる方式（`src/ui/commandBuilder.ts`）。**ターミナル本体には組み込まず、「COMMAND BUILDER」という完全に別のウィンドウ**として、画面を上下2分割してターミナル(または防御コンソール)の下に表示する（切り替えると`.window-stack--split`が有効になり、CSSで分割される）。
@@ -289,7 +287,15 @@ TERMINALと防御コンソールの入力欄上部に「手打ち」「パーツ
   - **`submit`はパーツ選択モードで自由入力できない(2026-07-31新設、ユーザー要望「コマンド欄への手打ちに頼らない設計にする」)**: 「解答」スロットは`GameState.data.discoveredAnswers`——submit設定を持つ全ミッションの`MissionSubmitConfig.answer`(正解)と`decoys`(誤答の選択肢)のうち、**画面に一度でも表示されたものだけ**をチップとして出す(`recordDiscoveredAnswers`、大小文字は区別しない。ただし提出自体の正誤判定=`MissionManager.submit`は従来通り大小文字を区別する完全一致のまま)。**記録側は受注中に絞らない(2026-07-31、advisor指摘を受けて修正)**: tds-vaultの`vault/`配下に複数ミッション分のファイルが並んでいる等、他ミッションと共有するホスト・ディレクトリを先に探索していて偶然目にすることがあるため、記録自体は全ミッション分の候補に対して行う。表示側(このスロットの`getChoices`)は受注中・未完了のミッションのみに絞るため、未受注のミッションのチップが先に出てしまうことはない。正解に繋がる情報がまだ画面に出ていない間はチップ自体が現れず(候補が0件でも自由入力欄は出ないため)、`command-builder__target-empty`と同じ見た目で「まだ提出できる情報が揃っていない」という案内を表示する。`decoys`は新規に捏造せず、そのミッションの既存のVFS・メール本文の中に実在する値(他のユーザー名・別のIP・隣接する設定値など)から選んである。手打ちモードはこの制約を受けない(`submit <値>`を直接打てる、`runLine`が引数を直接パースするだけのため)。
   - **手打ちモードにはスマホ表示専用の「実行」「削除」ボタンがある**(`.input-row__mobile-actions`、`@media (max-width:700px)`でのみ表示)。物理キーボードのないスマホでは仮想キーボードのEnterキーが分かりにくいため、入力欄の右に常設した。パーツ選択モード中(入力欄がdisabledの間)は自動で隠れる。
 
-ストーリー設計上は「序盤=パーツ選択（記憶・勘がある状態）」「ショック後の中盤=手打ち（記憶が混濁した状態）」というゲーティングを想定しているが、**現状はプレイヤーが手動でいつでも切り替えられるだけで、ストーリー進行と連動した自動切り替えは未実装**（詳細は `ストーリー・ゲームシステム設計メモ.md` 参照）。
+### 入力支援 assistanceMode（2026-09-06、Phase 3でv2化）
+
+設計資料v2 `docs/08` `docs/10` に沿って、入力支援を `GameState.data.assistanceMode`(`guided` / `independent`)で管理する。**ショック(`shockOccurred`)は物語イベントの記録に留め、入力方式には直結させない**（`ConsoleBase.applyAssistanceMode()`）。
+
+- **guided**（既定、ショック前）: 「手打ち」「パーツ選択」の切り替えバーを表示し、プレイヤーが自由に選べる。
+- **independent**（ショック後）: 切り替えバーを隠して**パーツ選択（COMMAND BUILDER）へ固定**する。v2 `docs/08`「手入力にはしない。command / option / target をタップで自分で組み立てる」に沿う。**旧実装が「手打ちへ強制」(`lockPartsMode()`)だったのとは逆方向**——記憶を失った表現を「一文字ずつ打つ」ではなく「自分で組み立て直す」に置き換えた。バーが消える分、特にモバイルで画面が広く使える。
+- 「ほぼ完成したコマンド候補」(guided、`docs/08` の `[grep -i "failed" ...]` 例)の絞り込みは、各スロットの `getChoices` が `ctx.gameState.data.assistanceMode` を見て出し分ける形で、ミッション着手時（Phase 5）に個別に仕込む。Phase 3 では判定の器(`assistanceMode` を読める状態)だけ用意した。
+- ショック時のトリガー配線は現状 `repeat-offender` の submit 成功時（`main.ts`）。Phase 5 で K04 THE GAMBIT へ移動する。
+- 旧「trueエンド専用の第三の入力状態」(`InputMode = "fused"`、`enableFusedMode()`)と旧「記憶グリッチ演出」(`playMemoryGlitchSequence`)は Phase 3 で撤去した（v2 `docs/09` 禁止事項、および v2 に対応概念なし）。`InputMode` は `"typed" | "parts"` に戻した。
 
 ## 防御パート(インシデントレスポンス)
 
@@ -338,7 +344,7 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 - **`#app` を `position: fixed` にして、モバイルブラウザの「フォーカスした入力欄が見えるようにページを自動スクロール(パン)する」挙動によってアプリ全体が画面外に押し出される問題を防いでいる。** これにより、コマンドビルダーの自由入力欄(検索パターン・対象ファイルなど、画面内の様々な位置にネストされた入力欄)にフォーカスしても、入力欄をターミナルから切り離して個別に固定するような特別扱いをせずに済んでいる(通常のスクロール可能領域として自然に追従する)
 - **`#app` は `visualViewport.offsetTop` ぶんだけ縦方向に`translateY`する**(`--viewport-offset-top`)。iOS Safari等、入力欄フォーカス時に`visualViewport`自体を下へパン(スクロール)する端末では、`position: fixed`だけではレイアウトビューポート基準のままズレが残り、アプリ全体(ターミナル含む)が画面上端の外へ押し出されて消えてしまう問題があった。`#app`の高さ(`--app-height`)・位置を常に「実際に見えている領域(visualViewport)」へ追従させることでこれを解消している
 - **手打ちモードの入力欄は、ソフトキーボードが実際に開いている間だけその直上に固定表示する**(`<html class="keyboard-open">`。キーボードが閉じている間は通常のレイアウトのまま)。`#app`に`transform`を持たせたことで、この入力欄(`position: fixed`)の基準(containing block)は実ウィンドウではなく`#app`の矩形になる。`#app`の矩形は常にvisualViewportと一致しているため、単純に`bottom: 0`とするだけで常にキーボード直上(＝見えている領域の下端)にぴったり固定できる
-- **ソフトキーボード表示中は、ショートカットボタン行(TAB/CTRL+C/ls/cd/cat/grep等)と「手打ち/パーツ選択」切り替えボタンを非表示にする(2026-07-28新設)**: スマホ実機で確認したところ、キーボード表示中はこの2つの帯がターミナル出力画面(`#screen`)の表示行数を大きく圧迫し、数行しか読めなくなる問題があった。手打ちで直接入力中はどちらの出番もほぼないため、`html.keyboard-open`の間だけ`#shortcuts`を隠して`#screen`の表示領域を確保し、あわせて`.terminal-overlay`の余白も切り詰める。**「手打ち/パーツ選択」切り替えボタンは、手打ちモード中(`.window-stack`に`--split`が付いていない時)だけ隠す**——パーツ選択/融合モードではCOMMAND BUILDERの自由入力欄にフォーカスしてもソフトキーボードが開きうるが、その状態でこのボタンを隠すと「手打ちへ戻る」唯一の導線を失ってしまうため(`html.keyboard-open .window-stack:not(.window-stack--split) + .mode-toggle`)。キーボードを閉じれば元通り表示される。
+- **ソフトキーボード表示中は、ショートカットボタン行(TAB/CTRL+C/ls/cd/cat/grep等)と「手打ち/パーツ選択」切り替えボタンを非表示にする(2026-07-28新設)**: スマホ実機で確認したところ、キーボード表示中はこの2つの帯がターミナル出力画面(`#screen`)の表示行数を大きく圧迫し、数行しか読めなくなる問題があった。手打ちで直接入力中はどちらの出番もほぼないため、`html.keyboard-open`の間だけ`#shortcuts`を隠して`#screen`の表示領域を確保し、あわせて`.terminal-overlay`の余白も切り詰める。**「手打ち/パーツ選択」切り替えボタンは、手打ちモード中(`.window-stack`に`--split`が付いていない時)だけ隠す**——パーツ選択モードではCOMMAND BUILDERの自由入力欄にフォーカスしてもソフトキーボードが開きうるが、その状態でこのボタンを隠すと「手打ちへ戻る」唯一の導線を失ってしまうため(`html.keyboard-open .window-stack:not(.window-stack--split) + .mode-toggle`)。キーボードを閉じれば元通り表示される。なお `assistanceMode = independent`(ショック後)では切り替えバー自体を `el.hidden` で常時隠しているため、このルールは guided のときだけ意味を持つ。
 - **スペースキー2回押しでTab補完(2026-07-28新設)**: 上記でショートカット行(TABボタン含む)を隠した結果、スマホの仮想キーボードには物理Tabキーが無いためTab補完の手段が失われる問題があった。iOSの「スペース2回→句点」変換と同じ操作感で、**末尾がスペースの状態でもう一度スペースを押すと、その2個目のスペースを取り消してTab補完を実行する**(`Terminal.onKeyDown`、`Terminal.isMobileViewport`で`@media (max-width: 700px)`と同じ幅だけに限定。デスクトップは物理Tabキーが使えるため対象外)。専用ボタンを増やさずに済む。
 - **画面遷移時に(表示上は消えている)入力欄へフォーカスが飛ばないよう、各オーバーレイのクリックハンドラを統一してある(2026-07-27)**: `terminalOverlay`/`defenseOverlay`/`trainingOverlay`は「外側タップで一覧へ戻る、内側タップでコンソールへフォーカスを戻す」という共通ロジックを持つが、内部の「閉じる/退出/戻る」ボタンをタップした際にクリックが親のオーバーレイへバブリングし、遷移直後に非表示の入力欄へ`focus()`が呼ばれる経路が複数箇所にあった(モバイルでソフトキーボードが意図せず開き直る不具合の原因)。該当ボタン(`terminalCloseBtn`/`trainingCloseBtn`/`defenseRetireBtn`/防御パートの退出・リトライボタン/TrainingConsoleの「一覧に戻る」ボタン)に`stopPropagation`を追加して解消した。
 - **タブ補完・ショートカットボタンのフォーカス漏れを修正(2026-07-28)**: 2つの不具合があった。①パスワード入力中(`Terminal.maskedInput`)にTabキーを押すと、補完自体は意図的に無効化される仕様だが`preventDefault()`を呼んでいなかったため、ブラウザ標準の「Tabで次のフォーカス可能要素へ移動」が働き、下のショートカットボタン列(TAB/CTRL+C/LS/…)にフォーカスが飛んでしまっていた。②ショートカットバー(`src/ui/shortcutBar.ts`)のTAB/CTRL+Cボタンはクリックすると(ネイティブな挙動で)ボタン自身にフォーカスが移るが、`Terminal.simulateTab`/`Terminal.interrupt`はその後に入力欄へフォーカスを戻す処理を欠いていた(`insertText`経由の他のボタンは戻していた)。両方とも入力欄へ確実にフォーカスが戻るよう修正した。
@@ -348,7 +354,7 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 ## 状態管理
 
 - **`GameState`(`src/state/gameState.ts`)**: 1プレイ分(Current Run)の動的状態を集約する。NEW GAMEでリセットされる。`CommandContext.gameState`経由でストーリーのコマンド実装から参照・更新できる(TRAININGモードはストーリーと独立のため対象外)。`version` は 2(2026-09-06、Phase 2で設計資料v2の状態へ移行。非互換セーブは新規扱いで作り直す)。
-  - **v2の状態(`docs/10`)**: `assistanceMode`(guided / independent、入力支援。UI配線はPhase 3)、`routeLock`(none / normal / successor / true / contractor)、`trueEvidence`(True Endの4知識条件、Phase 4で`observeEvidence`から配線)、`successorTrace`(Successorの必須Trace、Phase 5)、`garethChainStatus` + `garethConsecutiveSkips`(Gareth chain、遷移はPhase 5)。到達エンディングは `resolveEnding()` が `routeLock` / `garethChainStatus` から判定する(旧 `isTrueEndReachable()` は撤去)。
+  - **v2の状態(`docs/10`)**: `assistanceMode`(guided / independent、入力支援。Phase 3でUI配線済み。下記「入力方式」参照)、`routeLock`(none / normal / successor / true / contractor)、`trueEvidence`(True Endの4知識条件、Phase 4で`observeEvidence`から配線)、`successorTrace`(Successorの必須Trace、Phase 5)、`garethChainStatus` + `garethConsecutiveSkips`(Gareth chain、遷移はPhase 5)。到達エンディングは `resolveEnding()` が `routeLock` / `garethChainStatus` から判定する(旧 `isTrueEndReachable()` は撤去)。
   - **検知ゲージ(`detectionGauge`)**: フェーズ2.5(2026-07-28)実装済み(詳細は上記「検知ゲージ」)。Phase 2で旧 `advancedPlayerFlags`(quietApproach 等)は撤去した。
   - **撤去した旧フラグ(Phase 2、2026-09-06)**: `AdvancedPlayerFlags`(exploredOptional / coveredTracks / quietApproach / demonstratedQuietApproach)、`EndingFlags`(trueEndKeyItemObtained / badEndTriggered)、`BaitChainProgress`。いずれも旧True End判定・旧「バッドエンド」判定のためのもので、v2では Evidence Observation / Gareth状態機械 に置き換わる(`docs/10`「Old True End stateは廃止対象」)。隠しファイル `cat` のフック(`applyCatDiscovery`、`src/commands/basic.ts`)は配線だけ残した no-op で、Phase 4 で `observeEvidence()` に置き換える。
   - `SessionState`・`MissionManager`・`BankManager`・`ChatManager`・`NewsManager`は現状`GameState`に含めず、`main.ts`で個別にインスタンス化したままにしてある。「静的な提示テキスト」と「動的な進捗フラグ」が未分離のため、含めた完全な集約・セーブ対応はPhase 6。

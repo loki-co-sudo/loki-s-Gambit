@@ -1,11 +1,14 @@
+import { AssistanceMode } from "../state/gameState";
 import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, BuilderTargets, CommandBuilder } from "./commandBuilder";
 import { typewriteInto, TypewriterHandle } from "./typewriter";
 
-/** "fused"はtrueエンド専用の第三の状態(design memo「コマンド入力方式」参照、2026-07-28新設)。
- *  ビルダー(ロキの記憶=学習データ)と手打ち(自分自身の経験)を同時に生かせる状態——
- *  ビルダーで組んだ下書きをそのまま手で書き換えて実行できる、両者の統合を表す。 */
-export type InputMode = "typed" | "parts" | "fused";
+/** 入力欄の低レベルなUI状態。
+ *  - typed: フリーテキスト入力欄(+ Tab補完・↑履歴)。
+ *  - parts: COMMAND BUILDER(command / option / target をタップで組み立てる)。
+ *  v2の `assistanceMode`(guided / independent)はこの上位の認知支援状態で、
+ *  `applyAssistanceMode()` が typed/parts の見せ方を切り替える。 */
+export type InputMode = "typed" | "parts";
 
 /** Terminal/TrainingConsole/DefenseConsoleの3コンソールに共通する画面要素。 */
 export interface ConsoleBaseElements {
@@ -162,34 +165,26 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     });
   }
 
-  /** パーツ選択モードへの切り替えボタンを無効化し、手打ちモードへ強制する(2026-07-27新設)。
-   *  ショック(記憶混濁)後、記憶・勘に頼れなくなったことの表現(design memo「コマンド入力方式」参照)。
-   *  呼び出し元(main.ts)がGameState.data.shockOccurredを見て、各コンソール起動時に呼ぶ想定。 */
-  lockPartsMode(): void {
-    const partsBtn = this.el.modeToggleEl.querySelector<HTMLButtonElement>('[data-mode="parts"]');
-    if (partsBtn) partsBtn.disabled = true;
-    if (this.mode === "parts") this.applyMode("typed", { silent: true });
-  }
-
-  /** バッドエンド用: `lockPartsMode()`で無効化したパーツ選択ボタンを再度有効化する
-   *  (2026-07-28新設)。design memo「失っていたはずの操作の"滑らかさ"が戻ってくる」の表現
-   *  ——自律を手放し、ロキの記憶(学習データ)の再生に主導権を明け渡したことの心地よさ。
-   *  `GameState.data.shockOccurred`はあえて変更しない(ショックが起きた事実自体は記録上残る)。 */
-  unlockPartsMode(): void {
-    const partsBtn = this.el.modeToggleEl.querySelector<HTMLButtonElement>('[data-mode="parts"]');
-    if (partsBtn) partsBtn.disabled = false;
-  }
-
-  /** trueエンド専用: パーツ選択と手打ちが融合した第三の状態に切り替える(2026-07-28新設)。
-   *  design memo「コマンド入力方式」——ロキの記憶(学習データ)と、自分自身が積んだ経験が
-   *  一つに統合されたことの表現。ビルダーと入力欄を同時に生かし、モード切替ボタン自体は
-   *  役目を終えたものとして両方無効化する(以後typed/partsへ後戻りする意味がないため)。 */
-  enableFusedMode(): void {
-    this.el.modeToggleEl.querySelectorAll<HTMLButtonElement>(".mode-toggle__btn").forEach((btn) => {
-      btn.disabled = true;
-    });
-    this.el.modeToggleEl.classList.add("mode-toggle--fused");
-    this.applyMode("fused", { silent: true });
+  /**
+   * v2の入力支援状態(`docs/08` `docs/10`)を反映する。ショック(物語イベント)には直結させない。
+   * - guided:      typed / parts を自由に切り替えられる(モード切替バーを表示)。
+   * - independent: 「手入力にはしない。command / option / target をタップで自分で組み立てる」
+   *                (`docs/08`)。モード切替バーを隠して parts へ固定する。旧 `lockPartsMode()` が
+   *                「手打ちへ強制」だったのとは**逆**で、v2は「自分で組み立てる」側へ寄せる。
+   * HINTによる候補の絞り込み(guidedでは「ほぼ完成した候補」)は、各スロットの `getChoices` が
+   * `ctx.gameState.data.assistanceMode` を見て出し分ける形で、ミッション着手時(Phase 5)に仕込む。
+   *
+   * 注意: guided は「切り替えバーを再表示して、選択をプレイヤーに委ねる」だけで、`this.mode` は
+   * 変更しない(independent で parts に入っていたら parts のまま。プレイヤーがバーで typed を選べる)。
+   * NEW GAME 等で確実に typed へ戻したい場合は、呼び出し側で `applyMode("typed")` すること。
+   */
+  applyAssistanceMode(mode: AssistanceMode): void {
+    if (mode === "independent") {
+      this.el.modeToggleEl.hidden = true;
+      this.applyMode("parts", { silent: true });
+    } else {
+      this.el.modeToggleEl.hidden = false;
+    }
   }
 
   protected applyMode(mode: InputMode, opts?: { silent?: boolean }): void {
@@ -197,17 +192,13 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     this.el.modeToggleEl
       .querySelectorAll<HTMLButtonElement>(".mode-toggle__btn")
       .forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
-    this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts" || mode === "fused");
+    this.el.windowStackEl.classList.toggle("window-stack--split", mode === "parts");
     // 手打ちモードの入力欄はキーボード表示中に固定される対象になる(実際に固定するかは
     // <html class="keyboard-open">が付いているか=ソフトキーボードが開いているかで決まる。CSS側参照)。
-    // fusedも入力欄が常に生きている状態のため、typedと同じ扱いにする。
-    this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed" || mode === "fused");
-    // 上画面はパーツ選択モードでのみ隠す(fusedは組み立て中のコマンドを見せつつ、直接編集もできる)。
+    this.el.inputRowEl.classList.toggle("input-row--pinned", mode === "typed");
     this.el.inputEl.disabled = mode === "parts";
     setInputValue(this.el.inputEl, "");
-    // fusedはビルダー表示(parts側)と入力欄の生きた状態(typed側)を両立させるため、
-    // 「ビルダーを描画する」と「フォーカスする」のどちらも切り捨てない。
-    if (mode === "parts" || mode === "fused") {
+    if (mode === "parts") {
       this.builder.render();
     }
     if (mode !== "parts" && !opts?.silent) {
@@ -221,7 +212,7 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
 
   /** コマンドビルダーで組み立て中の内容を、入力欄にそのまま映す。 */
   protected reflectDraft(draft: string): void {
-    if (this.mode !== "parts" && this.mode !== "fused") return;
+    if (this.mode !== "parts") return;
     setInputValue(this.el.inputEl, draft);
   }
 

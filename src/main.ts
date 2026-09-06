@@ -648,8 +648,9 @@ async function playMemoryHintSequence(thoughts: ThoughtWindow): Promise<void> {
  *   CONTRACTOR > TRUE > SUCCESSOR > NORMAL。
  * Phase 2 時点で実際に立つのは NORMAL のみ(CONTRACTOR は Phase 5 の Gareth 状態機械、
  * TRUE は Phase 4 の Evidence + Phase 5 の Final 行動、SUCCESSOR は Phase 5 の Trace 完遂が必要)。
- * エピローグ専用ビューは設けず ThoughtWindow で完結させる。`unlockPartsMode()` / `enableFusedMode()`
- * の呼び出しは Phase 3 で `assistanceMode` へ整理するまで現状維持。
+ * エピローグ専用ビューは設けず ThoughtWindow で完結させる。旧実装にあった
+ * `unlockPartsMode()` / `enableFusedMode()`(入力方式によるエンディング演出)は Phase 3 で撤去し、
+ * 入力支援は `assistanceMode`(guided / independent)へ一本化した。
  */
 async function playEndingSequence(
   gameState: GameState,
@@ -873,9 +874,13 @@ function main(): void {
     mobileExecBtn,
     mobileClearBtn,
   }, gameState, () => helpView.open(), () => {
-    // ショック演出の直後: ボス1(ストーリー版)を起動する。以後、全コンソールで
-    // パーツ選択への復帰を封じる(design memo「コマンド入力方式」、フェーズ2)。
+    // ショック演出の直後: ボス1(ストーリー版)を起動する。
+    // `shockOccurred` は物語イベントの記録のみ(v2 `docs/10`、入力方式には直結させない)。
+    // 入力支援は `assistanceMode` を independent へ切り替える——旧実装の「手打ちへ強制」とは逆で、
+    // v2(`docs/08`)は「手入力にはしない。command/option/target をタップで自分で組み立てる」側へ寄せる。
+    // (Phase 5 でこのトリガー自体を K04 THE GAMBIT へ移動する。)
     gameState.data.shockOccurred = true;
+    gameState.data.assistanceMode = "independent";
     showView("defense");
     defenseConsole.start((won) => {
       if (won) {
@@ -884,9 +889,9 @@ function main(): void {
       }
       // 敗北時はDefenseConsole内のリトライ/退出UIに任せる(訓練ミッションと同じ扱い)。
     }, createShockBossScenario);
-    terminal.lockPartsMode();
-    defenseConsole.lockPartsMode();
-    trainingConsole.lockPartsMode();
+    terminal.applyAssistanceMode("independent");
+    defenseConsole.applyAssistanceMode("independent");
+    trainingConsole.applyAssistanceMode("independent");
   }, () => {
     // ボス2(なりすまし)導入モノローグの直後: ストーリー版を起動する(2026-07-28新設、フェーズ4)。
     // 裏バイト②(gig-recon-sweep)の正解がトリガー。ボス1と異なり入力方式は既にロック済みのため、
@@ -1122,18 +1127,14 @@ function main(): void {
           if (isFinalShowdown) {
             showView("mail");
             void playEndingSequence(gameState, thoughts).then((ending) => {
-              // CONTRACTOR: 失っていたはずの操作の"滑らかさ"が戻ってくる演出。
-              // Phase 3 で `assistanceMode` へ整理するまで現状の unlockPartsMode を使う。
+              // 入力方式による演出(旧: バッドエンドで unlockPartsMode、trueエンドで fused)は
+              // Phase 3 で撤去。v2 の各ルート固有の演出は Phase 5 でここに実装する。
               if (ending === "contractor") {
-                terminal.unlockPartsMode();
-                defenseConsole.unlockPartsMode();
-                trainingConsole.unlockPartsMode();
+                // Phase 5: CONTRACTOR 固有の演出をここへ。
               } else if (ending === "true") {
-                // trueエンド: ロキの記憶(パーツ選択)と自分自身の経験(手打ち)が統合された
-                // 第三の入力状態へ切り替える(design memo「コマンド入力方式」、2026-07-28実装)。
-                terminal.enableFusedMode();
-                defenseConsole.enableFusedMode();
-                trainingConsole.enableFusedMode();
+                // Phase 5: TRUE 固有の演出(Insight Notification を含む UI が消える 等)をここへ。
+              } else if (ending === "successor") {
+                // Phase 5: SUCCESSOR 固有の演出(扉の前でノック → 暗転)をここへ。
               }
             });
             return;

@@ -125,7 +125,6 @@ export const sudo: Command = {
           ctx.bank.deposit(done.reward.label, done.reward.amount);
           ctx.print(`[BANK] 報酬 +£${done.reward.amount.toLocaleString("en-GB")}が振り込まれた。`);
         }
-        ctx.triggerMemoryGlitch?.();
         return;
       }
       if (commandLine.startsWith("find")) {

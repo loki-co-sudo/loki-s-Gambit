@@ -160,8 +160,6 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private pendingResolve: ((value: string) => void) | null = null;
 
   private modeBeforePrompt: InputMode | null = null;
-  /** T6(記憶グリッチ)演出中、次の1コマンドのdispatch完了を待っている間だけ非null。 */
-  private memoryGlitchResume: (() => void) | null = null;
   /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
   private tutorialStepIndex: number | null = null;
   /** 直近に`startMission`で開いたミッションID。同じミッションへの再開時は画面をクリアしない
@@ -245,7 +243,6 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       triggerBoss3: onBoss3SequenceComplete
         ? () => void this.playBoss3Sequence(onBoss3SequenceComplete)
         : undefined,
-      triggerMemoryGlitch: () => void this.playMemoryGlitchSequence(),
     };
 
     this.applyMode("typed", { silent: true });
@@ -340,41 +337,6 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     onComplete();
   }
 
-  /**
-   * T6(時系列シャッフル)。ミッション2でroot奪取した直後、1コマンド分だけ操作感が
-   * 唐突にぎこちなくなる短い演出(design memo「真の時系列と提示順序」)。
-   * 正体は「ショック(T5)より後の、手打ちモードで自律稼働している時期」のアーカイブ断片が
-   * 誤って早く再生されたもの——だが、この時点ではプレイヤーキャラ自身もその意味を知らない。
-   * 「なぜ未来だとわかるのか」を説明する独白は書かない(本人にわかるはずがないため)。
-   * ThoughtWindowではなくTERMINAL本体に出す: 内面の動揺ではなく「パーツ選択という
-   * インターフェースそのものが利かない」という操作感の異常が主題のため。
-   * `lockPartsMode()`(ショック後の恒久ロック)とは別経路: ここではmodeToggleEl自体を一時的に
-   * 無効化するだけで、GameState.shockOccurredには触れず、演出終了後に完全に元へ戻す。
-   */
-  private async playMemoryGlitchSequence(): Promise<void> {
-    const restoreMode = this.mode;
-    const partsBtn = this.el.modeToggleEl.querySelector<HTMLButtonElement>('[data-mode="parts"]');
-    const partsWasDisabled = partsBtn?.disabled ?? false;
-    if (partsBtn) partsBtn.disabled = true;
-    this.applyMode("typed", { silent: true });
-    this.print("");
-    this.print("……あれ？");
-    await sleep(800);
-    this.print("パーツ選択が反応しない。仕方なく、直接打ち込む。");
-    await sleep(600);
-    this.focus();
-    await new Promise<void>((resolve) => {
-      this.memoryGlitchResume = resolve;
-    });
-    this.print("");
-    this.print("……直った、のか。");
-    await sleep(500);
-    this.print("……なぜか、この感覚に覚えがある。");
-    await sleep(800);
-    if (partsBtn) partsBtn.disabled = partsWasDisabled;
-    this.applyMode(restoreMode, { silent: true });
-  }
-
   protected buildCommandSpecs(): BuilderCommand[] {
     return [...COMMANDS.values()].map((cmd) => ({
       name: cmd.name,
@@ -419,7 +381,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   protected onModeApplied(mode: InputMode): void {
-    // ショートカット行は入力欄が生きている(=手で打てる)モードでのみ表示する(typed/fused)。
+    // ショートカット行は入力欄が生きている(=手で打てる)モードでのみ表示する(typed)。
     this.el.shortcutsEl.classList.toggle("hidden", mode === "parts");
   }
 
@@ -521,20 +483,15 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     try {
       await runLine(value, this.ctx);
     } finally {
-      // パーツ選択モードでは実行中も含め常に無効化しておく(手打ち/fusedモードでのみ再度有効化)。
+      // パーツ選択モードでは実行中も含め常に無効化しておく(手打ちモードでのみ再度有効化)。
       this.el.inputEl.disabled = this.mode === "parts";
       this.updatePromptLabel();
-      if (this.mode === "parts" || this.mode === "fused") {
+      if (this.mode === "parts") {
         this.builder.render();
       }
       if (this.mode !== "parts") {
         this.focus();
       }
-    }
-    if (this.memoryGlitchResume) {
-      const resume = this.memoryGlitchResume;
-      this.memoryGlitchResume = null;
-      resume();
     }
     this.advanceOnboardingTutorial(value, modeAtDispatch);
   }
@@ -739,7 +696,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     // 入力欄の再有効化・フォーカス処理をここで自前で行う必要がある。
     this.updatePromptLabel();
     this.el.inputEl.disabled = this.mode === "parts";
-    if (this.mode === "parts" || this.mode === "fused") {
+    if (this.mode === "parts") {
       this.builder.render();
     }
     if (this.mode !== "parts") {
