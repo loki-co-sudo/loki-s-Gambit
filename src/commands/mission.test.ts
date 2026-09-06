@@ -491,6 +491,88 @@ describe("Chapter 4 M10 MALWARE TRACE (Phase 5 Step 5 unit 7)", () => {
   });
 });
 
+describe("Chapter 4 C02 OWEN SHAW (Phase 5 Step 5 unit 8)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const c02 = () => new MissionManager().missions.find((x) => x.id === "c02-owen-shaw");
+
+  it("submit OP-MAGPIE で完了、筋の合う候補(OP-HERON)は不正解で報酬行は出ない", async () => {
+    const env = createTestContext();
+    env.missions.accept("c02-owen-shaw");
+    await runLine("submit OP-HERON", env.ctx);
+    expect(m(env, "c02-owen-shaw")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("筋が合う");
+    await runLine("submit OP-MAGPIE", env.ctx);
+    expect(m(env, "c02-owen-shaw")?.completed).toBe(true);
+    // Owen は協力者を買収しない(docs/14 4.9)。reward:0 なので BANK 行は出ない。
+    expect(env.lines.join("\n")).not.toContain("[BANK]");
+    expect(env.bank.balance).toBe(0);
+  });
+
+  it("大文字小文字違い(op-magpie)は未完了のまま「大文字のまま」と促す(submit は完全一致)", async () => {
+    const env = createTestContext();
+    env.missions.accept("c02-owen-shaw");
+    await runLine("submit op-magpie", env.ctx);
+    expect(m(env, "c02-owen-shaw")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("大文字のまま");
+  });
+
+  it("依頼者は Owen Shaw、前提は m10-malware-trace、id/表示順を維持し仮ミッション一覧から外れている", () => {
+    const mission = c02();
+    expect(mission?.mail.fromName).toBe("Owen Shaw");
+    expect(mission?.mail.from).toContain(".example");
+    expect(mission?.mail.from).not.toContain("police");
+    expect(mission?.requiresMissionId).toBe("m10-malware-trace");
+    expect(mission?.mail.displayOrder).toBe(41);
+    expect(mission?.submit?.answer).toBe("OP-MAGPIE");
+    expect(mission?.submit?.reward).toBe(0);
+    expect(mission?.submit?.successChat?.channelId).toBe("owen");
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "c02-owen-shaw")).toBe(false);
+    // C02 は Nadia / dropzone に触れない(K03 / C04 の材料。docs/14 4.6 / 4.12)。
+    const mailText = [...mission!.mail.body, mission!.mail.subject, mission!.mail.preview].join("\n");
+    for (const w of ["Nadia", "dropzone", "どこで覚えた"]) {
+      expect(mailText).not.toContain(w);
+    }
+  });
+
+  it("owen チャンネルが ChatManager に実在する", () => {
+    const ids = new ChatManager().channels.map((c) => c.id);
+    expect(ids).toContain("owen");
+  });
+
+  it("met-case-share ホストと OP-*.md 4件が C02 の前提(1件だけ浮く + 解答衝突なし)を満たす", () => {
+    const host = HOSTS.find((h) => h.hostname === "met-case-share");
+    expect(host?.ip).toBe("10.0.3.10");
+    const vfs = host!.buildFs();
+    const files = ["OP-HERON", "OP-KESTREL", "OP-LAPWING", "OP-MAGPIE"];
+    const dump = files
+      .map((f) => {
+        const r = vfs.readFile(`/srv/cases/${f}.md`);
+        return r.ok ? r.content : "";
+      })
+      .join("\n");
+    for (const f of files) expect(dump).toContain(f);
+    // 浮く1件(OP-MAGPIE)だけが「闇市場」に流通し原状回復しない。他3件は声明を残す。
+    const magpie = vfs.readFile("/srv/cases/OP-MAGPIE.md");
+    expect(magpie.ok && magpie.content.includes("闇市場")).toBe(true);
+    for (const f of ["OP-HERON", "OP-KESTREL", "OP-LAPWING"]) {
+      const r = vfs.readFile(`/srv/cases/${f}.md`);
+      expect(r.ok && r.content.includes("声明文")).toBe(true);
+    }
+
+    // 他ミッションの submit 解答/decoy を部分文字列として含まない(recordDiscoveredAnswers 対策)。
+    // Fingerprint マーカー keep-reversible も持たない(successorTrace.test.ts の統合ウォークと二重確認)。
+    const otherAnswers = new MissionManager().missions
+      .filter((x) => x.id !== "c02-owen-shaw" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const value of [...otherAnswers, "keep-reversible"]) {
+      expect(dump.includes(value), `OP-*.md が "${value}" を含む`).toBe(false);
+    }
+  });
+});
+
 describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
   const onboarding = () => new MissionManager().missions.find((m) => m.id === "onboarding");
 

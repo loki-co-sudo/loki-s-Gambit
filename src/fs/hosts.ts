@@ -6,6 +6,7 @@ import { createCorpsecLabFileSystem } from "./corpsecLab";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createHarboursideAdminFileSystem } from "./harboursideAdmin";
 import { createMeridianHrFileSystem } from "./meridianHr";
+import { createMetCaseShareFileSystem } from "./metCaseShare";
 import { createClientArchiveFileSystem } from "./clientArchive";
 import { createOutpostRelayFileSystem } from "./outpostRelay";
 import { createPracticeServerFileSystem } from "./practiceServer";
@@ -199,6 +200,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "analyst",
     sshPassword: "Corpsec-Lab-2026",
     buildFs: createCorpsecLabFileSystem,
+  },
+  {
+    // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。
+    // corpsec とは別系統であることを IP 帯(10.0.3.x)で示す。SSH 認証情報は依頼メール本文。
+    ip: "10.0.3.10",
+    hostname: "met-case-share",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "guest",
+    sshPassword: "Met-CaseShare-2026",
+    buildFs: createMetCaseShareFileSystem,
   },
   {
     ip: "10.0.4.12",

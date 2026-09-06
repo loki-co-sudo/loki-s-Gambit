@@ -353,8 +353,9 @@ export class MissionManager {
     // M09 SHADOW CONTACT / C01 NADIA(`shadow-contact`、依頼者 Nadia Clarke、unit 5)、
     // K02 LOKI(`k02-loki`、ロキの長期活動を確定 + Nadia 疑惑の種、unit 6)。詳細は `chapter3.ts`。
     ...CHAPTER3_MISSIONS.map((m) => ({ ...m })),
-    // Chapter 4 HUNTER: M10 MALWARE TRACE(`m10-malware-trace`、Phase 5 Step 5 unit 7)。
-    // Successor 必須Trace の観測点(Fingerprint)を初めて置いた unit。詳細は `chapter4.ts`。
+    // Chapter 4 HUNTER: M10 MALWARE TRACE(`m10-malware-trace`、unit 7。Successor 必須Trace の
+    // Fingerprint 観測点を初配置)、C02 OWEN SHAW(`c02-owen-shaw`、unit 8。Owen Shaw 初登場、
+    // 報酬なしの会話ミッション)。詳細は `chapter4.ts`。
     ...CHAPTER4_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",

@@ -82,6 +82,17 @@ export class ChatManager {
       hasUnread: false,
     },
     {
+      // Owen Shaw(ロンドン警視庁サイバー犯罪捜査班)。`docs/14_Character_Bible/04_Detective_Owen_Shaw.md`。
+      // Chapter 4 の C02 OWEN SHAW(`c02-owen-shaw`)で初登場(Phase 5 Step 5 unit 8)。
+      // Nadia と同様、初回接触前からチャンネル一覧に名前が出る(空チャンネルも常時描画のため)。
+      // 捜査官の名前は broker より spoiler 性が強いので、接触前ゲーティングは今後の小 unit 候補。
+      id: "owen",
+      name: "Owen Shaw",
+      fromName: "Owen Shaw",
+      messages: [],
+      hasUnread: false,
+    },
+    {
       // バイト連鎖ミッション(裏バイト)の依頼者ブローカーとの単発ギグ用チャンネル。
       // メインの社内セキュリティ / Nadia とは体裁を分け、「単発の仲介業者」の見た目にする
       // (design memo「バイト連鎖ミッションの段階設計」参照)。
