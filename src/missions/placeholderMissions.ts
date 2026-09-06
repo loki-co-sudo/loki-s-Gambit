@@ -110,7 +110,7 @@ function defensePlaceholder(opts: PlaceholderOpts & { skipCompletionFx?: boolean
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
  * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 / shadow-contact / k02 は
- *  `chapter3.ts` で本実装済み):
+ *  `chapter3.ts`、m10 は `chapter4.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -131,15 +131,11 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // C01 NADIA / M09 SHADOW CONTACT = shadow-contact も Phase 5 Step 5 unit 5 で Nadia Clarke へ
   // 書き直して `chapter3.ts` へ移設済み(旧「差出人不明 / handler@shadow-net」)。
   // K02 LOKI = k02-loki も Phase 5 Step 5 unit 6 で本実装へ差し替え済み(`chapter3.ts`、
-  // 新規ホスト corpsec-intel 10.0.2.20、submit l0ki)。前提チェーンの1つ前は shadow-contact のまま。
+  // 新規ホスト corpsec-intel 10.0.2.20、submit l0k1)。前提チェーンの1つ前は shadow-contact のまま。
   // --- Chapter 4 HUNTER ---
-  terminalPlaceholder({
-    id: "m10-malware-trace",
-    slot: "M10 MALWARE TRACE",
-    requiresMissionId: "k02-loki",
-    displayOrder: 40,
-    timestamp: "07/22 09:00",
-  }),
+  // M10 MALWARE TRACE = m10-malware-trace も Phase 5 Step 5 unit 7 で本実装へ差し替え済み
+  // (`chapter4.ts`、新規ホスト corpsec-lab 10.0.2.21、submit hollowrun。Successor 必須Trace の
+  //  Fingerprint 観測点をここで初めて配置)。前提チェーンの1つ前は k02-loki のまま。
   terminalPlaceholder({
     id: "c02-owen-shaw",
     slot: "C02 OWEN SHAW",

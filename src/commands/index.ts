@@ -16,6 +16,7 @@ import {
   tcpdump,
 } from "./misc";
 import { mailCmd, missionsCmd, submit } from "./mission";
+import { trace } from "./trace";
 
 const help: Command = {
   name: "help",
@@ -74,6 +75,7 @@ const ALL_COMMANDS: Command[] = [
   nikto,
   gobuster,
   submit,
+  trace,
   missionsCmd,
   mailCmd,
 ];

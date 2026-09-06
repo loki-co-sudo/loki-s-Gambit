@@ -439,6 +439,58 @@ describe("Chapter 3 K02 LOKI (Phase 5 Step 5 unit 6)", () => {
   });
 });
 
+describe("Chapter 4 M10 MALWARE TRACE (Phase 5 Step 5 unit 7)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const m10 = () => new MissionManager().missions.find((x) => x.id === "m10-malware-trace");
+
+  it("submit hollowrun で完了、report.txt で除外済みの候補(emberjack)は不正解", async () => {
+    const env = createTestContext();
+    env.missions.accept("m10-malware-trace");
+    await runLine("submit emberjack", env.ctx);
+    expect(m(env, "m10-malware-trace")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("不一致");
+    await runLine("submit hollowrun", env.ctx);
+    expect(m(env, "m10-malware-trace")?.completed).toBe(true);
+  });
+
+  it("依頼者は社内セキュリティチーム、前提は k02-loki、id/表示順を維持し仮ミッション一覧から外れている", () => {
+    const mission = m10();
+    expect(mission?.mail.from).toBe("root@corpsec.co.uk");
+    expect(mission?.requiresMissionId).toBe("k02-loki");
+    expect(mission?.mail.displayOrder).toBe(40);
+    expect(mission?.submit?.answer).toBe("hollowrun");
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m10-malware-trace")).toBe(false);
+  });
+
+  it("corpsec-lab ホストと report.txt が M10 の前提(submit 候補 + Fingerprint マーカー)を満たす", () => {
+    const host = HOSTS.find((h) => h.hostname === "corpsec-lab");
+    expect(host?.ip).toBe("10.0.2.21");
+    const vfs = host!.buildFs();
+    const r = vfs.readFile("/srv/samples/INC-2026-014/report.txt");
+    expect(r.ok).toBe(true);
+    const report = r.ok ? r.content : "";
+    for (const token of ["hollowrun", "emberjack", "nullforge", "keep-reversible"]) {
+      expect(report).toContain(token);
+    }
+
+    // submit 解答 / Fingerprint トークンが他ミッションの解答/decoy の部分文字列にならない
+    // (両方向、docs/15 unit 6 のルール)。
+    const mine = ["hollowrun", "emberjack", "nullforge", "keep-reversible"];
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "m10-malware-trace" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of mine) {
+      for (const b of others) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+  });
+});
+
 describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
   const onboarding = () => new MissionManager().missions.find((m) => m.id === "onboarding");
 

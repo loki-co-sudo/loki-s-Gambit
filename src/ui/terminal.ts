@@ -7,6 +7,7 @@ import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
 import { EvidenceId, observeEvidence } from "../state/evidence";
+import { TraceId, observeTrace } from "../state/successorTrace";
 import { GameState, recordDiscoveredAnswers, recordDiscoveredIps } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand, BuilderTargets } from "./commandBuilder";
@@ -26,6 +27,15 @@ const INSIGHT_LINES: Record<EvidenceId, string> = {
   control: "pause と resume。あの発作の時刻と、ぴったり重なってる。",
   bridge: "\"do not document\" の経路。存在そのものが伏せられてる。",
   window: "\"live intervention の間だけ境界が変わる\" ……なんの話だ、これは。",
+};
+
+/**
+ * Successor 必須Traceの要素を初めて「観測」したときの主人公の一言(`docs/05` / `docs/15` T3)。
+ * `INSIGHT_LINES` と同じ register: 見たものへの反応だけ。「trace」「fingerprint」等の
+ * システム語は出さない。観測しただけでは記録されない(`trace <トークン>` が必要)。
+ */
+const TRACE_INSIGHT_LINES: Partial<Record<TraceId, string>> = {
+  fingerprint: "この後始末の仕方——corpsec の三件と、同じ手だ。",
 };
 
 const BANNER = [
@@ -245,6 +255,11 @@ export class Terminal extends ConsoleBase<TerminalElements> {
         if (gameState) {
           const ev = observeEvidence(gameState, line);
           if (ev) this.insight?.show(INSIGHT_LINES[ev]);
+          // Successor 必須Traceの要素(`docs/05`)。観測で Insight は出るが、記録は
+          // `trace <トークン>` を打つまで立たない(観測 != 記録、`docs/15` T3)。
+          const tr = observeTrace(gameState, line);
+          const trLine = tr ? TRACE_INSIGHT_LINES[tr] : undefined;
+          if (trLine) this.insight?.show(trLine);
         }
       },
       printError: (line: string) => {

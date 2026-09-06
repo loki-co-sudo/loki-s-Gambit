@@ -2,6 +2,7 @@ import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
+import { createCorpsecLabFileSystem } from "./corpsecLab";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createHarboursideAdminFileSystem } from "./harboursideAdmin";
 import { createMeridianHrFileSystem } from "./meridianHr";
@@ -188,6 +189,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "analyst",
     sshPassword: "Corpsec-Intel-2026",
     buildFs: createCorpsecIntelFileSystem,
+  },
+  {
+    // M10 MALWARE TRACE 用。corpsec のマルウェア解析サンドボックス。
+    // SSH 認証情報は依頼メール本文で渡す(corpsec 側の調査用アカウント)。
+    ip: "10.0.2.21",
+    hostname: "corpsec-lab",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "analyst",
+    sshPassword: "Corpsec-Lab-2026",
+    buildFs: createCorpsecLabFileSystem,
   },
   {
     ip: "10.0.4.12",

@@ -1,6 +1,7 @@
 import { CHAPTER1_MISSIONS } from "./chapter1";
 import { CHAPTER2_MISSIONS } from "./chapter2";
 import { CHAPTER3_MISSIONS } from "./chapter3";
+import { CHAPTER4_MISSIONS } from "./chapter4";
 import { FLAVOR_MAILS } from "./flavorMails";
 import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
@@ -348,11 +349,13 @@ export class MissionManager {
     // Chapter 2 SIDE JOBS の M04 EXPOSED REPOSITORY(依頼者 Maya)。
     // Phase 5 Step 5 unit 3 で仮ミッションから差し替えた。詳細は `chapter2.ts` 参照。
     ...CHAPTER2_MISSIONS.map((m) => ({ ...m })),
-    // Chapter 3 SHADOW: M08 INCIDENT RESPONSE(kind: "defense"、依頼者 社内セキュリティチーム、
-    // Phase 5 Step 5 unit 4)と M09 SHADOW CONTACT / C01 NADIA(`shadow-contact`、依頼者
-    // Nadia Clarke、Phase 5 Step 5 unit 5 で旧「差出人不明 / handler@shadow-net」から書き直し)。
-    // 詳細は `chapter3.ts` 参照。
+    // Chapter 3 SHADOW: M08 INCIDENT RESPONSE(kind: "defense"、Phase 5 Step 5 unit 4)、
+    // M09 SHADOW CONTACT / C01 NADIA(`shadow-contact`、依頼者 Nadia Clarke、unit 5)、
+    // K02 LOKI(`k02-loki`、ロキの長期活動を確定 + Nadia 疑惑の種、unit 6)。詳細は `chapter3.ts`。
     ...CHAPTER3_MISSIONS.map((m) => ({ ...m })),
+    // Chapter 4 HUNTER: M10 MALWARE TRACE(`m10-malware-trace`、Phase 5 Step 5 unit 7)。
+    // Successor 必須Trace の観測点(Fingerprint)を初めて置いた unit。詳細は `chapter4.ts`。
+    ...CHAPTER4_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",
       title: "ミッション2: 特権昇格",

@@ -134,6 +134,11 @@ export interface GameStateData {
   /** submitの正解・おとり候補のうち、画面に一度でも表示されたもの(2026-07-31新設)。
    *  パーツ選択モードでのsubmitを選択式にするための候補。 */
   discoveredAnswers: string[];
+  /** Successor 必須Traceの「観測済み」だが「まだ記録していない」手がかりトークン(2026-09-06新設、
+   *  Phase 5 unit 7)。`observeTrace()`(`src/state/successorTrace.ts`、`ctx.printContent` 経由)が
+   *  マーカー行を見たときに載せる。プレイヤーが `trace <トークン>` で控えて初めて
+   *  `successorTrace` の該当 bool が立つ(観測 != 記録。`docs/05` `docs/09`)。 */
+  observedTraceArtifacts: string[];
 }
 
 const CURRENT_VERSION = 2;
@@ -158,6 +163,7 @@ export function createInitialGameStateData(): GameStateData {
     shockOccurred: false,
     discoveredIps: [],
     discoveredAnswers: [],
+    observedTraceArtifacts: [],
   };
 }
 
