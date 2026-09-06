@@ -133,8 +133,7 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 - **加算対象**: 対象(IP)ごとの累積実行回数`scansByTarget`を持ち、n回目の実行で`baseAmount + (n-1) * escalation`を加算する。`nmap`はbase10/escalation15、`hydra`はブルートフォースとして「うるさい」ためbase15/escalation20。`gobuster`も大量のHTTPリクエストを機械的に送る点でnmapと同種の「機械的な足跡」のため2026-07-28に対象へ追加(base8/escalation12、ポートスキャンほど露骨ではないためnmapよりやや控えめ)。TRAINING(練習ドリル)では一切加算しない。**`scansByTarget`は対象(IP)単位のカウンタで、コマンド種別を区別しない**ため、同じ対象に`nmap`→`gobuster`と続けると2回目の`gobuster`はエスカレーション込みで加算される(「1つの対象を、道具を替えながら何度も触っている」ことそのものを検知対象とする、意図した仕様)。単発の`nmap`→`gobuster`程度(合計30前後)では警告閾値(55)には届かない。
 - **段階**: level(0〜100)が55以上で軽い前兆メッセージ、80以上で強い警報、100到達で以後のその種のコマンドが「検知され拒否された」として実行自体を拒否する(閾値に達したその回自体は実行を許可する、猶予つき)。
 - **回復**: levelは20秒ごとに15ずつ自然減衰する(`main.ts`のタイマー、`decayDetectionGauge`)。「急ぐと痛い目に遭うが、少し待てば回復する」というトレードオフをこれだけで体現し、専用のゲームオーバー画面・リトライUIは設けていない。`scansByTarget`自体は減衰しない(一度目をつけられた相手には、以後も警戒されやすいまま)。
-- **上級者フラグとの接続**: `advancedPlayerFlags.quietApproach`を「今、静かに立ち回れているか」のスナップショット(level<40)として同じ関数内で更新する。
-- 実装は`src/state/gameState.ts`の`registerDetectionEvent`/`decayDetectionGauge`、呼び出し側は`src/commands/network.ts`(`nmap`)と`src/commands/attack.ts`(`hydra`)。
+- 実装は`src/state/gameState.ts`の`registerDetectionEvent`/`decayDetectionGauge`、呼び出し側は`src/commands/network.ts`(`nmap`)と`src/commands/attack.ts`(`hydra`)。旧「上級者フラグ(`quietApproach`)との接続」はPhase 2(2026-09-06)で撤去した(v2では検知の静かさをエンディング判定に直結させない)。
 
 ## 舞台設定
 
@@ -157,19 +156,21 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 
 ## バイト連鎖ミッション(裏バイト、2026-07-28新設、プロトタイプ)
 
+> **設計資料v2への移行中(2026-09-06〜)**: v2ではこのチェーンが **Gareth Vane の案件チェーン**(`G01→G02→G03→G04→G_KEY`)になり、依頼者「メリディアン・リサーチ = ロキに繋がる存在」という裏設定は撤去する(GarethはPROJECT 960を知らない、`docs/09`)。CONTRACTOR route lock は G_KEY 完遂の瞬間だけ(`docs/13`)。Phase 2 では旧 `endingFlags.badEndTriggered` / `baitChainProgress` / `trueEndKeyItemObtained` を撤去し、段階7完了で `garethChainStatus = "active"` を立てるだけにした(実際の Gareth 状態機械・前金演出・G_KEY作り替えは Phase 5、`docs/15`)。以下は旧プロトタイプの記述。
+
 design memo「バイト連鎖ミッションの段階設計」の7段階構想を**全段階プロトタイプ実装**した(ボス2固有ギミックは2026-07-28に実装済み、下記「ボス2」参照)。メインの社内セキュリティ/shadow-netの依頼とは別口の、単発ギグ仲介の体裁。
 
 - **見た目の区別はしない(2026-07-29変更)**: `Mission.isGig`フラグ自体は他の依頼と区別するためのデータとして残しているが、MAIL上で「これは裏バイトです」と分かる装飾(バッジ・特別な枠線・注記バナー)はあえて付けていない。他の依頼メールに紛れ込んで見分けがつかない状態こそが狙いであるため(ユーザー指摘: 「わからないよう紛れ込んでるのがいい」)。**受けなければそのままメール未受諾で放置でき、既存の`accepted`フローがそのまま「降りる(off-ramp)」を表現する**ため、専用の「辞退」導線は設けていない。
 - **依頼者の正体(2026-07-28確定)**: 表向きは「メリディアン・リサーチ」という仲介業者(`gig-broker`チャンネル)だが、design memo「バイト連鎖ミッションの段階設計」の通り**実はロキに繋がる存在**という裏設定。隠しファイル発見時のみ滲ませてある(正式なTier1実装は下記「二面性の示唆」参照)。
-- **裏バイト①「競合調査、下請けの下請け」(`gig-osint-intake`、前提: ミッション4)**: ホームディレクトリの`gigs/meridian/`にある`brief.txt`の指示で公開情報を整形し、`brief.txt`記載の納品確認コード(`RELAY-4471`)を`submit`する誰でもクリアできる軽作業。**隠しファイル`.internal_note.log`(`ls -a`が必要)だけに、「競合調査会社」の下請けが持っているはずのない内部パイプライン名(`shadownet-relay`)が紛れており**、これを`cat`で開くと上級者フラグ`advancedPlayerFlags.exploredOptional`が立つ(`commands/basic.ts`の`applyCatDiscovery`、素通りしても`submit`自体はクリアできる=完全に任意のボーナス)。
+- **裏バイト①「競合調査、下請けの下請け」(`gig-osint-intake`、前提: ミッション4)**: ホームディレクトリの`gigs/meridian/`にある`brief.txt`の指示で公開情報を整形し、`brief.txt`記載の納品確認コード(`RELAY-4471`)を`submit`する誰でもクリアできる軽作業。**隠しファイル`.internal_note.log`(`ls -a`が必要)だけに、「競合調査会社」の下請けが持っているはずのない内部パイプライン名(`shadownet-relay`)が紛れており**、これを`cat`で開くフック(`commands/basic.ts`の`applyCatDiscovery`)がある(素通りしても`submit`自体はクリアできる)。旧実装では上級者フラグ`exploredOptional`を立てていたが、Phase 2でフックはno-opにし、Phase 4で Evidence Observation(`observeEvidence`)へ置き換える。
 - **裏バイト②「クライアントの外形調査」(`gig-recon-sweep`、前提: 裏バイト①)**: 新規ホスト`outpost-relay (10.0.4.12)`を`nmap`で下調べし、`http://10.0.4.12/`に`gobuster`をかけて`webPaths`の中から場違いなパス(`/vpn-portal`)を`submit`で報告する。スコープ同意書への言及がない依頼文自体が、design memoの言う「引き返しの兆し」に相当する。
 - **裏バイト③「従業員台帳の移行作業」(`gig-directory-pull`、前提: 裏バイト②、2026-07-28新設)**: design memo段階3「従業員ディレクトリ/認証情報の取得」に対応。新規ホスト`meridian-hr (10.0.5.30)`に対し、ブローカーが「効率のため」と称して用意した辞書(`gigs/meridian/wordlist-legacy.txt`)を使って`hydra`でSSHパスワードを割り出し、ログイン後`export/staff_directory.csv`から`outpost-relay`の管理者権限を持つ人物(`t.abara`)を`submit`する。**このホストのパスワードは裏バイト②の標的`outpost-relay`と使い回されている**(組織のパスワード使い回しという現実の脆弱性そのものを表現)。ブローカーが最初から的中率の高い辞書を用意している点も、Tier1の「手口が妙に鮮やか」という違和感の伏線の一部。
 - **裏バイト④「VPNゲートウェイへの疎通確認」(`gig-vpn-foothold`、前提: 裏バイト③、2026-07-28新設)**: design memo段階4「VPN/踏み台へのアクセス確立」に対応。裏バイト③で割り出したパスワードを使い回して`outpost-relay`に`ssh`し(新規のhydraクラックは不要)、`network/routes.txt`から制限区画のサブネット(`10.0.9.0/24`)を`submit`する。この区画がdesign memo段階7で明かされる「政府系/防衛関連の資産」への足がかり(モザイクの一片)。
-- **裏バイト⑤「設定バックアップの持ち出し」(`gig-config-exfil`、前提: 裏バイト④、2026-07-28新設)**: design memo段階5に対応。`outpost-relay`のホームディレクトリに残る消し忘れメモ(`vault/access-note.txt`)から、制限区画内の新規ホスト`tds-vault (10.0.9.5)`のアカウント(`custodian`)を割り出し、`ssh`で接続。`vault/`以下の構成一式(`configs/`/`certs/`/`backups/`)を確認し、`firewall.conf`記載のasset tagを`submit`する。**trueエンドのキーアイテムはここに配置**: `vault/backups/`には`.archive_notes`という隠しファイル(`ls -a`が必要)があり、`cat`で開くと「project "GAMBIT"(subject 04)」という断片が読める。design memo125行目「運ぶ中身を盲目的に転送せず自分で検めるプレイヤーだけが発見できる」を字義通り満たすため、**このフラグ(`endingFlags.trueEndKeyItemObtained`)は`submit`の正解判定ではなく`cat`での閲覧そのものに紐づけてある**(`commands/basic.ts`の`applyCatDiscovery`拡張、正解自体は`.archive_notes`を読まなくても報告できる)。
+- **裏バイト⑤「設定バックアップの持ち出し」(`gig-config-exfil`、前提: 裏バイト④、2026-07-28新設)**: design memo段階5に対応。`outpost-relay`のホームディレクトリに残る消し忘れメモ(`vault/access-note.txt`)から、制限区画内の新規ホスト`tds-vault (10.0.9.5)`のアカウント(`custodian`)を割り出し、`ssh`で接続。`vault/`以下の構成一式(`configs/`/`certs/`/`backups/`)を確認し、`firewall.conf`記載のasset tagを`submit`する。**trueエンドのキーアイテムはここに配置**: `vault/backups/`には`.archive_notes`という隠しファイル(`ls -a`が必要)があり、`cat`で開くと「project "GAMBIT"(subject 04)」という断片が読める。design memo125行目「運ぶ中身を盲目的に転送せず自分で検めるプレイヤーだけが発見できる」を字義通り満たすため、閲覧判定は`submit`の正解ではなく`cat`そのものに紐づく設計。旧実装では`endingFlags.trueEndKeyItemObtained`を立てていたが、Phase 2で撤去。v2では True End の知識条件は RESIDUAL/CONTROL/BRIDGE/WINDOW の Evidence Observation(`trueEvidence`、Phase 4)へ移す(`docs/07`)。
 - **裏バイト⑥「監視エージェントの設置」(`gig-agent-install`、前提: 裏バイト⑤、2026-07-28新設)**: design memo段階6に対応。同じ`tds-vault`に再接続し、`vault/agent-brief.txt`に記載のインストールトークンを`submit`で報告する。防御パートで根絶する側だった永続化(cron常駐)を、今度は自分が仕込む側になる回。
-- **裏バイト⑦「最終依頼、パッケージの統合・受け渡し」(`gig-final-handoff`、前提: 裏バイト⑥、2026-07-28新設)**: design memo段階7に対応。`vault/final-manifest.txt`にThornbury Defence Systems(政府系防衛関連企業)への恒久アクセス一式である旨が明示され、記載のパッケージコードを`submit`する。**この正解時に`endingFlags.badEndTriggered`がtrueになる**(件数ではなく最終段階の受注・完了で判定、という既定方針通り)。成功文面はここではまだ「ロキ」を最終決戦の相手として前提にした書き方をしていない(design memo通り、最終決戦の相手の切り替えは次弾のスコープ)。
-- 7つのミッションとも正解時に`GameState.data.baitChainProgress.currentStage`を更新する(`MissionSubmitConfig.onCorrect`フック、2026-07-28新設)。`onCorrect`は`triggersShock`と同種の「正解時の副作用」を汎用化したもので、`commands/mission.ts`の`submit`コマンドから呼ばれる。
-- **trueエンド到達条件(`isTrueEndReachable()`、`state/gameState.ts`、2026-07-28新設)**: キーアイテム入手(`endingFlags.trueEndKeyItemObtained`) かつ 上級者フラグ(`advancedPlayerFlags`の`exploredOptional`/`demonstratedQuietApproach`/`coveredTracks`のいずれか)。`demonstratedQuietApproach`は今回新設したフラグで、既存の`quietApproach`(検知ゲージ操作のたびに上書きされるライブスナップショット、エンディング判定には使えない)と異なり、一度trueになったら戻らない。`coveredTracks`を立てるコマンド(`rm`・履歴クリア等)は未実装のため現状は常にfalse。ラスボス勝利後の`playEndingSequence`(下記「ラスボスと3エンディング」参照)から実際に呼ばれる。
+- **裏バイト⑦「最終依頼、パッケージの統合・受け渡し」(`gig-final-handoff`、前提: 裏バイト⑥、2026-07-28新設)**: design memo段階7に対応。`vault/final-manifest.txt`にThornbury Defence Systems(政府系防衛関連企業)への恒久アクセス一式である旨が明示され、記載のパッケージコードを`submit`する。**この正解時に`garethChainStatus = "active"`が立つ**(Phase 2で `endingFlags.badEndTriggered` から変更。CONTRACTOR route lock は Phase 5 で G_KEY 完遂に紐づける)。
+- **`MissionSubmitConfig.onCorrect`フック**: `triggersShock`と同種の「正解時のGameState副作用」を汎用化したもので、`commands/mission.ts`の`submit`コマンドから呼ばれる。旧実装の `baitChainProgress.currentStage` 更新はPhase 2で撤去し、現在使っているのは裏バイト⑦の `garethChainStatus` のみ。
+- **旧 trueエンド到達条件 `isTrueEndReachable()` はPhase 2で撤去**。エンディング判定は `resolveEnding()`(`state/gameState.ts`)に一本化(上記「状態管理」「ラスボスと3エンディング」参照)。
 - **VFSの潜在バグ修正(2026-07-28)**: `VirtualFileSystem`の既定cwdが`["home", "user"]`に固定されていたため、sshUserが`user`以外のホスト(`ops`/`staff`/`archive`等)にログインした直後は実在しないパスがcwdになり、相対パスでの`cat`/`ls`が全て失敗する潜在バグがあった(裏バイト③・④で初めて相対パス指定のミッションを作った際に発覚)。既存ミッションは絶対パスの指示文だったため表面化していなかった。`VirtualFileSystem`のコンストラクタで`/home`直下の最初のディレクトリを既定cwdにするよう修正(`src/fs/vfs.ts`)。
 
 ## ショック演出とボス1(2026-07-27新設)
@@ -220,19 +221,21 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 
 ## ラスボスと3エンディング(2026-07-28新設、プロトタイプ)
 
+> **設計資料v2への移行中(2026-09-06〜、Phase 2完了時点)**: v2では **4ルート**(`RouteLock = normal / successor / true / contractor`)で、Gareth Ending(旧「バッドエンド」)は BAD END とは呼ばない。エンディング判定は `resolveEnding()`(`src/state/gameState.ts`)に一本化した(優先順位 CONTRACTOR > TRUE > SUCCESSOR > NORMAL、`docs/10`)。**Phase 2 時点で実際に到達できるのは NORMAL のみ**——CONTRACTOR は Phase 5 の Gareth 状態機械、TRUE は Phase 4 の Evidence Observation + Phase 5 の AEGIS Final での能動的行動、SUCCESSOR は Phase 5 の必須Trace完遂が前提。以下の記述は旧プロトタイプの実装で、`docs/15_実装ロードマップ.md` の Phase 4・5 で作り替える。
+
 design memo「第4幕・クライマックス」のラスボス戦・エンディング分岐をプロトタイプ実装した。新規のエンディング専用ビューは設けず(advisor提案: プロトタイプ段階ではペイロードに見合わない)、既存のThoughtWindowで完結させている。
 
 - **最終局面ミッション(`final-showdown`、`missions/missionManager.ts`)**: `kind: "defense"`のミッションで、社内セキュリティチームからの「決着をつける」メールを開くとそのまま防御コンソールが起動する。**前提は`repeat-offender`(ショック)の完了のみ**——バイト連鎖の進行度やボス2・3の勝敗に関わらず到達できる(advisor指摘: ボス戦は敗退・退出が可能なため、`bossesCleared`に依存すると特定のボスを取りこぼしたプレイヤーが詰む)。依頼文自体は相手がロキか政府側の戦力かに関わらず矛盾しない中立的な書き方にしてある(下記参照)。
-- **2種類のシナリオ(`src/defense/engine.ts`)**: 受注(=挑戦)時点の`gameState.data.endingFlags.badEndTriggered`を見て出し分ける。
+- **2種類のシナリオ(`src/defense/engine.ts`)**: 受注(=挑戦)時点の`gameState.data.garethChainStatus === "contractor"`を見て出し分ける(Phase 2でこの判定に変更。CONTRACTORはPhase 5まで立たないため当面は常にロキ側)。
   - **`createFinalLokiScenario`(通常エンド/trueエンドのルート)**: 「決着 — ロキ、最後の抵抗」。ボス2の偽装(`nginx: worker process`という無害なWebワーカー名に化けた本物の足場)とボス3の重複PID(`rsync-daemon`が2つ)を組み合わせた集大成の構成。C2ポートはボス3の53に加え8443(HTTPS偽装のさらに一段深い変種)を新設。
   - **`createFinalGovForcesScenario`(バッドエンドのルート)**: 「決着 — 追跡者たち」。design memo段階7の通り、バイト連鎖の最終段階まで進めていた場合は対峙する相手がロキから政府側の戦力に切り替わる。ロキの巧妙な偽装と違い、物量と正面突破が持ち味という差別化(`endpoint-agent`という露骨な監視ツールが2重に常駐)。
   - 新規エンジン機構は追加せず、ボス1〜3と同じ静的シナリオの仕組みのみで表現している(既定パターンの踏襲)。
-- **エンディング分岐の優先順位(`playEndingSequence`、`main.ts`)**: `endingFlags.badEndTriggered` → `isTrueEndReachable()` → 通常エンドの順。バッドエンドが最優先なのは、バイト連鎖の段階7まで進めた時点で対峙する相手自体が政府側の戦力に切り替わり、trueエンドが要求する「ロキとの対決」自体が成立しなくなるため(advisor確認済み)。
-- **3種のエピローグ独白**: ラスボス勝利直後、ThoughtWindowで短い独白を流す。
-  - **バッドエンド**: 「……気づけば、いつの間にか元通りだった」→ 失っていたはずの操作の"滑らかさ"が実際に戻る(`ConsoleBase.unlockPartsMode()`、下記参照)。
+- **エンディング分岐の優先順位(`playEndingSequence`、`main.ts` → `resolveEnding()`、`src/state/gameState.ts`)**: CONTRACTOR → TRUE → SUCCESSOR → NORMAL の順(`docs/10`「Final優先」)。CONTRACTOR が最優先なのは、AEGIS Final の前に確定するため(G_KEY完遂 = Final に進まない)。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取って `routeLock` が立たなければ NORMAL(知識 != 選択、`docs/09`)。
+- **エピローグ独白**: ラスボス勝利直後、ThoughtWindowで短い独白を流す(`resolveEnding()`の4値に対応、SUCCESSORはPhase 5で本実装するまでの仮独白)。
+  - **CONTRACTOR**(旧「バッドエンド」): 「……気づけば、いつの間にか元通りだった」→ 失っていたはずの操作の"滑らかさ"が実際に戻る(`ConsoleBase.unlockPartsMode()`、下記参照。Phase 3で`assistanceMode`へ整理予定)。
   - **trueエンド**: 「……ああ、そういうことか」→「この対決自体が、仕組まれていた」→「乗ってやる」。ロキとの対決自体がロキ自身の仕組んだ試練(Gambit)だったと自覚する(design memo「true endの正体」参照)。
   - **通常エンド**: 「……終わった、のか」→ 倒したのは「ロキと呼ばれていた誰か」というスケープゴートだった、という違和感を残したまま終わる。
-- **バッドエンドの入力方式演出(`ConsoleBase.unlockPartsMode()`)**: design memo「失っていたはずの操作の"滑らかさ"が戻ってくる」を、既存の`InputMode`(手打ち/パーツ選択の2値)の範囲内で実現した——`lockPartsMode()`で無効化していたパーツ選択ボタンを再度有効化するだけで、新しい入力モードは追加していない。`GameState.data.shockOccurred`はあえて変更しない(ショックが起きた事実自体は記録上残る)。
+- **CONTRACTORの入力方式演出(`ConsoleBase.unlockPartsMode()`)**: design memo「失っていたはずの操作の"滑らかさ"が戻ってくる」を、既存の`InputMode`(手打ち/パーツ選択の2値)の範囲内で実現した——`lockPartsMode()`で無効化していたパーツ選択ボタンを再度有効化するだけで、新しい入力モードは追加していない。`GameState.data.shockOccurred`はあえて変更しない(ショックが起きた事実自体は記録上残る)。
 - **trueエンド専用の第三の入力状態(`ConsoleBase.enableFusedMode()`、2026-07-28新設)**: `InputMode`を`"typed" | "parts" | "fused"`の3値に拡張。「両方が融合した」を、パーツ選択(ビルダー表示)と手打ち(入力欄有効)の相互排他をやめて両立させることで字義通りに実現した——ビルダーで組んだ下書きが入力欄にそのまま反映され(`reflectDraft`)、そこから手で書き換えて実行できる。モード切替ボタンは`enableFusedMode()`で両方とも無効化(以後typed/partsへ後戻りする意味がないため)、CSSは`.mode-toggle--fused`で2つのボタンを1本の帯に見せる金色の縁取り+「融合済み」ラベルを付け、ターミナル本来の文字色(緑)は変えない。Terminal/TrainingConsole/DefenseConsoleの3コンソール全てに適用し、`playEndingSequence`がtrueエンドを判定した直後、バッドエンドの`unlockPartsMode()`と同じタイミングで呼ばれる。
 
 ## 二面性の示唆(Tier0〜Tier3、2026-07-28新設)
@@ -344,9 +347,12 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 
 ## 状態管理
 
-- **`GameState`(`src/state/gameState.ts`、2026-07-27新設)**: 上級者フラグ(`AdvancedPlayerFlags`)・攻撃パートの検知ゲージ(`DetectionGaugeState`)・防御シナリオ進行度(`DefenseScenarioProgress`)・バイト連鎖進行度(`BaitChainProgress`)・エンディング分岐フラグ(`EndingFlags`)・ヘルプ既読状態をまとめて持つ。`CommandContext.gameState`経由でストーリーのコマンド実装から参照・更新できる(TRAININGモードはストーリーと完全に独立しているため対象外)。
-  - **検知ゲージ(`detectionGauge`)と`advancedPlayerFlags.quietApproach`はフェーズ2.5(2026-07-28)で実装済み**(詳細は上記「検知ゲージ」参照)。防御シナリオ進行度・バイト連鎖進行度・エンディング分岐フラグは、対応するミッション・パート自体が今後のフェーズで実装され次第、順次フラグを立てていく。
-  - `SessionState`・`MissionManager`・`BankManager`・`ChatManager`・`NewsManager`は現状`GameState`に含めず、`main.ts`で個別にインスタンス化したままにしてある。これらは「静的な提示テキスト(メール本文等)」と「動的な進捗フラグ」が未分離のため、含めた完全な集約・セーブ対応は今後の課題として残している。
+- **`GameState`(`src/state/gameState.ts`)**: 1プレイ分(Current Run)の動的状態を集約する。NEW GAMEでリセットされる。`CommandContext.gameState`経由でストーリーのコマンド実装から参照・更新できる(TRAININGモードはストーリーと独立のため対象外)。`version` は 2(2026-09-06、Phase 2で設計資料v2の状態へ移行。非互換セーブは新規扱いで作り直す)。
+  - **v2の状態(`docs/10`)**: `assistanceMode`(guided / independent、入力支援。UI配線はPhase 3)、`routeLock`(none / normal / successor / true / contractor)、`trueEvidence`(True Endの4知識条件、Phase 4で`observeEvidence`から配線)、`successorTrace`(Successorの必須Trace、Phase 5)、`garethChainStatus` + `garethConsecutiveSkips`(Gareth chain、遷移はPhase 5)。到達エンディングは `resolveEnding()` が `routeLock` / `garethChainStatus` から判定する(旧 `isTrueEndReachable()` は撤去)。
+  - **検知ゲージ(`detectionGauge`)**: フェーズ2.5(2026-07-28)実装済み(詳細は上記「検知ゲージ」)。Phase 2で旧 `advancedPlayerFlags`(quietApproach 等)は撤去した。
+  - **撤去した旧フラグ(Phase 2、2026-09-06)**: `AdvancedPlayerFlags`(exploredOptional / coveredTracks / quietApproach / demonstratedQuietApproach)、`EndingFlags`(trueEndKeyItemObtained / badEndTriggered)、`BaitChainProgress`。いずれも旧True End判定・旧「バッドエンド」判定のためのもので、v2では Evidence Observation / Gareth状態機械 に置き換わる(`docs/10`「Old True End stateは廃止対象」)。隠しファイル `cat` のフック(`applyCatDiscovery`、`src/commands/basic.ts`)は配線だけ残した no-op で、Phase 4 で `observeEvidence()` に置き換える。
+  - `SessionState`・`MissionManager`・`BankManager`・`ChatManager`・`NewsManager`は現状`GameState`に含めず、`main.ts`で個別にインスタンス化したままにしてある。「静的な提示テキスト」と「動的な進捗フラグ」が未分離のため、含めた完全な集約・セーブ対応はPhase 6。
+- **`MetaProgress`(`src/state/metaProgress.ts`、2026-09-06新設)**: 周回をまたいで残る情報(過去のエンディング・重要選択など、`docs/06`)。`GameState`と明確に分離する。Phase 2 時点では型と器のみで、`main.ts`からのインスタンス化・localStorage永続化・archive表示への反映はPhase 6。
 - **`VirtualFileSystem.toJSON`/`fromJSON`(`src/fs/vfs.ts`)**: プレイヤーの改変(ファイル作成・削除等)を含めVFS全体とカレントディレクトリをまるごと直列化・復元できる。内部で`Map`を配列に変換している。
 
 ## テストモード(隠しコマンド、2026-07-29新設)

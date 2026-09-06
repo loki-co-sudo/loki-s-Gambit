@@ -226,11 +226,12 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
 
 ### D-6. 未検証の範囲(次回持ち越し)
 
-- 3エンディングのうち今回確認できたのは「バッドエンド」(裏バイト⑦まで完了させたルート)のみ。
-  「通常エンド」「trueエンド」は未検証。なお今回のプレイで`endingFlags.trueEndKeyItemObtained`
-  (`tds-vault`の`.archive_notes`を`cat`)と`advancedPlayerFlags.exploredOptional`
-  (裏バイト①の`.internal_note.log`を`cat`)は両方すでに満たしているので、次回は**裏バイト⑦だけ
-  受注せずに**ラスボスへ向かえば(`badEndTriggered`を立てなければ)trueエンドへ到達できるはず。
+- **注記(2026-09-06、Phase 2)**: 以下のエンディング関連の記述は旧実装(`endingFlags` /
+  `advancedPlayerFlags` / `isTrueEndReachable()`)前提であり、Phase 2 でこれらは撤去済み。
+  現状 `resolveEnding()` で到達できるのは NORMAL のみ(TRUE は Phase 4+5、SUCCESSOR/CONTRACTOR は
+  Phase 5)。この項目の検証は該当フェーズの実装後に仕切り直す。
+- (旧記述) 3エンディングのうち今回確認できたのは「バッドエンド」(裏バイト⑦まで完了させたルート)のみ。
+  「通常エンド」「trueエンド」は未検証。
 - 防御コンソールの敗北(タイムアップ)→リトライ/退出のフローは未検証。
 - モバイル幅(700px以下)でのソフトキーボード表示中の実際の挙動(直近のコミットで対応済みとのこと)は、
   実機のソフトキーボードがないため今回のブラウザ操作では検証できていない。

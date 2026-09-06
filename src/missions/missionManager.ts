@@ -688,10 +688,6 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? それらしいコードが見当たりません。brief.txt に書いてあるはずなので、もう一度見てもらえますか。`,
         }),
-        onCorrect: (gameState) => {
-          if (!gameState) return;
-          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 1);
-        },
       },
     },
     {
@@ -759,10 +755,6 @@ export class MissionManager {
         // 裏バイト②の直後、外形調査でこちらの動きに気づいた相手が反撃してくる形で
         // ボス2(なりすまし)のストーリー版へつなぐ(design memo「3つのボス戦への割り当て」参照)。
         triggersBoss2: true,
-        onCorrect: (gameState) => {
-          if (!gameState) return;
-          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 2);
-        },
       },
     },
     {
@@ -824,10 +816,6 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? 台帳上ではその人物に管理権限は見当たりません。もう一度確認してもらえますか。`,
         }),
-        onCorrect: (gameState) => {
-          if (!gameState) return;
-          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 3);
-        },
       },
     },
     {
@@ -893,10 +881,6 @@ export class MissionManager {
         // 制限区画への到達を境に、標的側(=ロキ)がより深く根を張った反撃で応じる形でボス3へ
         // つなぐ(design memo「3つのボス戦への割り当て」参照、triggersBoss2と同じ配線パターン)。
         triggersBoss3: true,
-        onCorrect: (gameState) => {
-          if (!gameState) return;
-          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 4);
-        },
       },
     },
     {
@@ -1026,10 +1010,6 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? asset tagが違うようです。設定一式をもう一度見てもらえますか。`,
         }),
-        onCorrect: (gameState) => {
-          if (!gameState) return;
-          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 5);
-        },
       },
     },
     {
@@ -1087,10 +1067,6 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? 指定の間隔・パスと違うようです。指示をもう一度確認してもらえますか。`,
         }),
-        onCorrect: (gameState) => {
-          if (!gameState) return;
-          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 6);
-        },
       },
     },
     {
@@ -1150,17 +1126,20 @@ export class MissionManager {
         }),
         onCorrect: (gameState) => {
           if (!gameState) return;
-          gameState.data.baitChainProgress.currentStage = Math.max(gameState.data.baitChainProgress.currentStage, 7);
-          gameState.data.endingFlags.badEndTriggered = true;
+          // Gareth chain(旧: バイト連鎖)の案件を継続してこなしている状態(v2 `docs/13`)。
+          // CONTRACTOR route lock は Phase 5 で「AEGIS Final 直前の G_KEY 完遂」に紐づける。
+          // このミッション(gig-final-handoff)は Phase 5 で G_KEY として作り替える対象。
+          gameState.data.garethChainStatus = "active";
         },
       },
     },
     {
-      // ラスボス戦(design memo「第4幕・クライマックス」)。裏バイトの進行度(0〜7段階)や
-      // ボス2・3の勝敗に関わらず、ミッション4(repeat-offender、ショック)さえ完了していれば
-      // 到達できるようにしてある(advisor指摘: どのボスを取りこぼしても最終局面には辿り着ける
-      // 必要がある)。相手がロキか政府側の戦力かはmain.ts側でendingFlags.badEndTriggeredを見て
-      // 出し分ける想定のため、この依頼文自体はどちらの結末にも矛盾しない中立的な書き方に留めた。
+      // ラスボス戦(design memo「第4幕・クライマックス」)。ミッション4(repeat-offender、ショック)
+      // さえ完了していれば到達できる(advisor指摘: どのボスを取りこぼしても最終局面には辿り着ける
+      // 必要がある)。v2ではこの局面がAEGIS Trust Network攻撃阻止(`docs/03` `docs/04`)になり、
+      // BLOCK / TRACE / CONNECT HOST の3帰結へ作り替える(Phase 5)。Phase 2時点ではmain.ts側で
+      // `garethChainStatus === "contractor"` を見てシナリオを出し分けるが、CONTRACTORはPhase 5まで
+      // 立たないため常にロキ側シナリオになる。
       id: "final-showdown",
       title: "最終局面",
       kind: "defense",

@@ -2,28 +2,19 @@ import { Command, CommandContext } from "../shell/context";
 import { GameState } from "../state/gameState";
 
 /**
- * 必須ではない探索(隠しファイル等)を`cat`で開いた際に、上級者フラグ
- * (`advancedPlayerFlags.exploredOptional`)を立てるための対象パス一覧(2026-07-28新設)。
- * バイト連鎖ミッション段階1「公開情報の収集」向け(design memo「バイト連鎖ミッションの段階設計」参照)。
- * 一覧に足すだけで新しい「気づいた人だけのボーナス」を増やせる、汎用の小さな仕組みにしてある。
+ * `cat` で「証拠内容を表示した」ことを検知するためのフック(2026-09-06、Phase 2で整理)。
+ *
+ * 旧実装は、隠しファイルの閲覧を旧 `advancedPlayerFlags.exploredOptional` /
+ * `endingFlags.trueEndKeyItemObtained` に直結させていた。設計資料v2 `docs/07` `docs/10`
+ * では、この種の「目的外探索で証拠内容を実際に観測した」判定は Evidence Observation
+ * (`observeEvidence(evidenceId)`)へ一本化し、cat 以外の viewer(less/grep/head/strings 等)
+ * でも qualify するようにする。
+ *
+ * Phase 2 時点ではフック配線(cat の出力後にここへ来る導線)だけ残し、中身は no-op。
+ * Phase 4 で `observeEvidence()` の呼び出しに置き換える。
  */
-const OPTIONAL_DISCOVERY_PATHS = new Set<string>(["/home/user/gigs/meridian/.internal_note.log"]);
-
-/**
- * trueエンドのキーアイテム(design memo「バイト連鎖ミッションの段階設計」段階5参照)。
- * 「運ぶ中身を盲目的に転送せず自分で検めるプレイヤーだけ」が発見できる、という条件を
- * 満たすため、submitの正解判定ではなくcatでの閲覧そのものにフラグを紐づけてある
- * (2026-07-28新設)。
- */
-const TRUE_END_KEY_ITEM_PATHS = new Set<string>(["/home/custodian/vault/backups/.archive_notes"]);
-
-function applyCatDiscovery(absPath: string, gameState: GameState): void {
-  if (OPTIONAL_DISCOVERY_PATHS.has(absPath)) {
-    gameState.data.advancedPlayerFlags.exploredOptional = true;
-  }
-  if (TRUE_END_KEY_ITEM_PATHS.has(absPath)) {
-    gameState.data.endingFlags.trueEndKeyItemObtained = true;
-  }
+function applyCatDiscovery(_absPath: string, _gameState: GameState): void {
+  // Phase 4: observeEvidence(evidenceIdFor(_absPath)) をここで呼ぶ。
 }
 
 /** ターゲットタブ(commandBuilder)からも参照するため、現在地の子ディレクトリ一覧としてexportする。 */

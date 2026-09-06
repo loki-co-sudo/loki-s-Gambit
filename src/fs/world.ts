@@ -33,7 +33,9 @@ const ACCESS_LOG = `192.168.1.100 - - [12/Jul/2026:02:14:18 +0100] "GET /admin/l
 // 段階設計」参照)。整形対象の下書きデータ自体は完全に無害だが、隠しファイル(.internal_note.log)
 // だけに、依頼者(メリディアン・リサーチ)が名乗る「競合調査会社」ではありえない内部パイプライン名
 // (shadownet-relay)が紛れている。素通りせず`ls -a`→`cat`まで踏み込んだプレイヤーだけが気づける
-// 赤信号で、上級者フラグ(exploredOptional)に繋がる(実際のフラグ処理はcommands/basic.ts参照)。
+// 赤信号。旧実装では上級者フラグ(exploredOptional)に繋げていたが、v2ではこの種の
+// 「目的外探索での証拠観測」はPhase 4のEvidence Observation(observeEvidence)へ一本化する
+// (フックはcommands/basic.tsのapplyCatDiscovery、Phase 2時点ではno-op)。
 const GIG_BRIEF_TEXT = `【下請け案件 #RC-2291】競合調査、公開情報の整形
 
 対象企業4社について、役員・拠点・取引先などの公開情報を集めて

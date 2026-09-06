@@ -18,7 +18,7 @@ import { MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
-import { decayDetectionGauge, GameState, isTrueEndReachable } from "./state/gameState";
+import { decayDetectionGauge, GameState, resolveEnding } from "./state/gameState";
 import { sleep } from "./util/sleep";
 import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
@@ -643,24 +643,22 @@ async function playMemoryHintSequence(thoughts: ThoughtWindow): Promise<void> {
 }
 
 /**
- * ラスボス勝利直後、3エンディングを判定して短いエピローグ独白を流す(design memo「ストーリー
- * 全体・エンディング」「第4幕・クライマックス」参照、2026-07-28新設)。優先順位は
- * `badEndTriggered` → `isTrueEndReachable()` → 通常エンドの順(advisor確認済み: 段階7まで
- * 進めた場合、最終決戦の相手自体がロキから政府側の戦力に切り替わるため、trueエンドが要求する
- * 「ロキとの対決」自体が成立しない。バッドエンドがtrueエンドより優先されるのはこのため)。
- * エピローグ専用の新規ビューは設けず、既存のThoughtWindowで完結させる。trueエンド確定時は
- * 独白の後、呼び出し元が各コンソールの`enableFusedMode()`を呼び、パーツ選択/手打ちが
- * 融合した第三の入力状態へ切り替える(design memo「コマンド入力方式」、2026-07-28実装)。
+ * ラスボス勝利直後、到達エンディングを判定して短いエピローグ独白を流す。
+ * 判定は `resolveEnding()`(`src/state/gameState.ts`、v2 `docs/10`「Final優先」)に一本化:
+ *   CONTRACTOR > TRUE > SUCCESSOR > NORMAL。
+ * Phase 2 時点で実際に立つのは NORMAL のみ(CONTRACTOR は Phase 5 の Gareth 状態機械、
+ * TRUE は Phase 4 の Evidence + Phase 5 の Final 行動、SUCCESSOR は Phase 5 の Trace 完遂が必要)。
+ * エピローグ専用ビューは設けず ThoughtWindow で完結させる。`unlockPartsMode()` / `enableFusedMode()`
+ * の呼び出しは Phase 3 で `assistanceMode` へ整理するまで現状維持。
  */
-async function playEndingSequence(gameState: GameState, thoughts: ThoughtWindow): Promise<"normal" | "bad" | "true"> {
-  const ending = gameState.data.endingFlags.badEndTriggered
-    ? "bad"
-    : isTrueEndReachable(gameState)
-      ? "true"
-      : "normal";
+async function playEndingSequence(
+  gameState: GameState,
+  thoughts: ThoughtWindow,
+): Promise<"normal" | "contractor" | "successor" | "true"> {
+  const ending = resolveEnding(gameState);
   thoughts.clear();
   await sleep(1000);
-  if (ending === "bad") {
+  if (ending === "contractor") {
     await thoughts.playLine("……気づけば、いつの間にか元通りだった。");
     await sleep(1000);
     await thoughts.playLine("迷いも、引っかかりも、もう無い。動く手が、全部を思い出している。");
@@ -674,6 +672,11 @@ async function playEndingSequence(gameState: GameState, thoughts: ThoughtWindow)
     await thoughts.playLine("自分を超えるものを生み出すための——賭け。");
     await sleep(1000);
     await thoughts.playLine("……乗ってやる。");
+  } else if (ending === "successor") {
+    // Phase 5 で Successor Route のエピローグ(扉の前でノック→暗転)に差し替える仮の独白。
+    await thoughts.playLine("……ロキが用意していた道の、終点まで来た。");
+    await sleep(1200);
+    await thoughts.playLine("この先に、誰がいる。");
   } else {
     await thoughts.playLine("……終わった、のか。");
     await sleep(1000);
@@ -1103,11 +1106,13 @@ function main(): void {
       // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化。
       // 入門編チュートリアル追加を機にRecordへ整理し、三項演算子のネストを解消した)。
       // 未定義のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、DefenseConsole.start既定値)のまま。
-      // ラスボス(final-showdown)だけは受注(=挑戦)時点のendingFlags.badEndTriggeredを見る動的分岐が
-      // 必要なため、Recordには含めず特別扱いのままにする(design memo「第4幕・クライマックス」参照)。
+      // ラスボス(final-showdown)だけは受注(=挑戦)時点の状態を見る動的分岐が必要なため、
+      // Recordには含めず特別扱いのままにする。Phase 2で `garethChainStatus === "contractor"` 判定に
+      // 置き換えたが、CONTRACTORはPhase 5まで立たないため当面は常にロキ側シナリオになる
+      // (v2ではそもそも政府側戦力シナリオは存在しない。`createFinalGovForcesScenario` はPhase 5で撤去候補)。
       const isFinalShowdown = mission.id === "final-showdown";
       const scenarioFactory: (() => DefenseScenario) | undefined = isFinalShowdown
-        ? gameState.data.endingFlags.badEndTriggered
+        ? gameState.data.garethChainStatus === "contractor"
           ? createFinalGovForcesScenario
           : createFinalLokiScenario
         : DEFENSE_SCENARIOS_BY_MISSION_ID[mission.id];
@@ -1117,9 +1122,9 @@ function main(): void {
           if (isFinalShowdown) {
             showView("mail");
             void playEndingSequence(gameState, thoughts).then((ending) => {
-              // バッドエンド: 失っていたはずの操作の"滑らかさ"が戻ってくる演出
-              // (design memo「追加アイディア: 入力方式そのものの質感」参照)。
-              if (ending === "bad") {
+              // CONTRACTOR: 失っていたはずの操作の"滑らかさ"が戻ってくる演出。
+              // Phase 3 で `assistanceMode` へ整理するまで現状の unlockPartsMode を使う。
+              if (ending === "contractor") {
                 terminal.unlockPartsMode();
                 defenseConsole.unlockPartsMode();
                 trainingConsole.unlockPartsMode();

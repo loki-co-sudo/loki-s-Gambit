@@ -281,8 +281,9 @@ export function createBoss3StoryScenario(): DefenseScenario {
 }
 
 /**
- * ラスボス戦(design memo「第4幕・クライマックス」)。`endingFlags.badEndTriggered`がfalseの
- * ルート、つまり最後まで対峙する相手がロキ本人のケース。ボス2(なりすまし)の偽装と
+ * ラスボス戦(design memo「第4幕・クライマックス」)。`garethChainStatus !== "contractor"` の
+ * ルート、つまり最後まで対峙する相手がロキ本人のケース(v2ではこれがAEGIS Final。Phase 5で
+ * TRUST PROPAGATION表示 + BLOCK/TRACE/CONNECT HOST の3帰結へ作り替える)。ボス2(なりすまし)の偽装と
  * ボス3(幾重の永続化)の多重根絶を組み合わせ、これまでの学びを総動員させる構成にした
  * (新規エンジン機構は追加せず、ボス1〜3と同じ静的シナリオの仕組みのみで表現する既定パターンを踏襲)。
  * `nginx: worker process`という一見無害なWebワーカー名で偽装した本物の足場(ボス2型の
@@ -339,8 +340,10 @@ export function createFinalLokiScenario(): DefenseScenario {
 }
 
 /**
- * ラスボス戦、`endingFlags.badEndTriggered`がtrueのルート(design memo「バイト連鎖ミッションの
- * 段階設計」段階7参照)。対峙する相手がロキから政府側の戦力に切り替わる。ロキの手口(巧妙な
+ * ラスボス戦、`garethChainStatus === "contractor"` のルート(旧: バイト連鎖段階7)。
+ * 対峙する相手がロキから政府側の戦力に切り替わる。
+ * NOTE: v2にはこの政府側戦力シナリオは存在しない(Final相手は常にロキ = AEGIS攻撃)。
+ * Phase 5でこのシナリオごと撤去する候補。ロキの手口(巧妙な
  * 偽装)と違い、物量と正面突破が持ち味の相手という差別化にしてある(偽装の凝った罠は減らし、
  * その分Kill-chain上の破壊力そのもので押してくる)。
  */

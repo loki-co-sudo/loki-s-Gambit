@@ -1,25 +1,59 @@
 import { KNOWN_HOST_IPS } from "../fs/hosts";
 
 /**
- * true endの「上級者フラグ」。個別行動に対する離散的なフラグとして管理する
- * (design memo「バイトモード」参照、常時稼働の警戒度メーターは既定方針として不採用)。
- * 2026-07-27、フェーズ1.5にて型のみ新設。実際に立てる処理はフェーズ2.5以降で実装する。
+ * 入力支援の状態(設計資料v2 `docs/08` `docs/10`)。ショック(物語イベント)とは独立して管理する。
+ * - guided:      ほぼ完成したコマンド候補を提示する。
+ * - independent: command / option / target をタップで自分で組み立てる(手打ち強制ではない)。
+ * 実際のUI切り替え(ConsoleBaseのモード)への配線はPhase 3で行う。ここでは状態のみ持つ。
  */
-export interface AdvancedPlayerFlags {
-  /** 侵入後に痕跡を消す行動を取ったか(ログ削除・履歴クリア等)。
-   *  2026-07-28時点、これを立てるコマンド(rm・履歴クリア等)は未実装のため常にfalse
-   *  (将来そのコマンドを追加する際に配線する想定、design memo参照)。 */
-  coveredTracks: boolean;
-  /** 「今この瞬間」静かに立ち回れているかのライブスナップショット(検知ゲージ<40)。
-   *  攻撃コマンド実行のたびに上書きされるため、エンディング判定のような「達成できたか」の
-   *  判定には向かない(2026-07-28、advisor指摘)。そちらは`demonstratedQuietApproach`を使う。 */
-  quietApproach: boolean;
-  /** ミッションに必須ではない探索(隠しファイルの発見等)を行ったか。 */
-  exploredOptional: boolean;
-  /** スキャン等を強引に行わず、静かで検知されにくいやり方を選んだことが一度でも確認できたか。
-   *  quietApproachと異なり一度trueになったら戻らない(2026-07-28新設、trueEnd判定用)。 */
-  demonstratedQuietApproach: boolean;
+export type AssistanceMode = "guided" | "independent";
+
+/**
+ * 到達しているルート(設計資料v2 `docs/10`)。
+ * - CONTRACTORはAEGIS Final前に確定する(G_KEY完遂の瞬間)。
+ * - true / successor はAEGIS Final中のプレイヤーの能動的行動で確定する(知識 != 選択)。
+ * Final中の分岐判定・遷移はPhase 5で実装する。ここでは状態の器のみ。
+ */
+export type RouteLock = "none" | "normal" | "successor" | "true" | "contractor";
+
+/**
+ * True End の4つの知識条件(設計資料v2 `docs/07`)。目的外の能動探索で、証拠内容を実際に
+ * 観測(cat以外のviewerでも可)したときだけ立つ。Phase 4で `observeEvidence()` から配線する。
+ * これが揃っても自動でTrueにはならない(`docs/09`)。Final中の能動的な境界越えが必要。
+ */
+export interface TrueEvidence {
+  residual: boolean;
+  control: boolean;
+  bridge: boolean;
+  window: boolean;
 }
+
+/**
+ * Successor Route の必須Trace(設計資料v2 `docs/05`)。収集スコア制ではなく、すべて必要な技術要素。
+ * 1つでも欠ければ物理的位置を解決できない。Phase 5で本編ミッション中に配線する。
+ */
+export interface SuccessorTrace {
+  fingerprint: boolean;
+  infrastructure: boolean;
+  timingPattern: boolean;
+  liveTraceResolved: boolean;
+}
+
+/**
+ * Gareth chain の状態(設計資料v2 `docs/13`)。
+ * - active:         Garethの案件を継続してこなしている。
+ * - arrest_pending: 2回連続でスルーした。数ミッション後にNEWSで摘発 → OFFLINE。
+ * - final_offer:    AEGIS Final直前、G_KEYの誘いが来ている。
+ * - contractor:     G_KEY完遂 = CONTRACTOR route lock。
+ * 状態遷移(2回連続スルー判定・前金演出・OFFLINE化)はPhase 5で実装する。
+ */
+export type GarethChainStatus =
+  | "inactive"
+  | "active"
+  | "arrest_pending"
+  | "arrested"
+  | "final_offer"
+  | "contractor";
 
 /**
  * 攻撃パートの検知ゲージ(design memo290「速度 vs 検知回避」)。
@@ -44,8 +78,6 @@ export type DetectionEvent = "none" | "warning" | "alert" | "blocked";
  *   (呼び出し側はコマンドの実行自体を検知拒否として打ち切ること)。
  * - このコールでlevelが100に達した場合はまだ実行を許可し、"alert"を返す
  *   (今回は間に合ったが次はない、という猶予を持たせるため)。
- * - 副作用としてadvancedPlayerFlags.quietApproachを「今、静かに立ち回れているか」の
- *   スナップショットとして更新する(design memo98行目「検知ゲージの逆」の定義通り)。
  */
 export function registerDetectionEvent(
   gameState: GameState,
@@ -58,8 +90,6 @@ export function registerDetectionEvent(
   const count = (gauge.scansByTarget[target] ?? 0) + 1;
   gauge.scansByTarget[target] = count;
   gauge.level = Math.min(100, gauge.level + baseAmount + (count - 1) * escalation);
-  gameState.data.advancedPlayerFlags.quietApproach = gauge.level < 40;
-  if (gauge.level < 40) gameState.data.advancedPlayerFlags.demonstratedQuietApproach = true;
   if (gauge.level >= 80) return "alert";
   if (gauge.level >= 55) return "warning";
   return "none";
@@ -69,7 +99,6 @@ export function registerDetectionEvent(
 export function decayDetectionGauge(gameState: GameState, amount: number): void {
   const gauge = gameState.data.detectionGauge;
   gauge.level = Math.max(0, gauge.level - amount);
-  gameState.data.advancedPlayerFlags.quietApproach = gauge.level < 40;
 }
 
 /** 防御パート(ボス1〜3)のクリア状況。design memo「3つのボス戦への割り当て」参照。 */
@@ -77,83 +106,53 @@ export interface DefenseScenarioProgress {
   bossesCleared: string[];
 }
 
-/** バイト連鎖ミッション(7段階)の進行度。design memo「バイト連鎖ミッションの段階設計」参照。 */
-export interface BaitChainProgress {
-  /** 0 = 未着手。1〜7が各段階の完了を表す。 */
-  currentStage: number;
-  /** 段階の途中で降りた(以後の深入りをやめた)か。 */
-  droppedOut: boolean;
-}
-
-/**
- * 3エンディングの分岐判定に使うフラグ。design memo「第4幕・クライマックス」参照。
- * badEndTriggeredは件数ではなくバイト連鎖の進行度(段階7の受注・完了)で判定する既定方針。
- */
-export interface EndingFlags {
-  trueEndKeyItemObtained: boolean;
-  badEndTriggered: boolean;
-}
-
-/**
- * trueエンドに到達できる状態かどうかの判定(design memo「バイトモード」97行目〜)。
- * キーアイテム入手(裏バイト⑤、盲目的に運ばず中身を検めたプレイヤーのみ)に加え、
- * 「本物のハッカーらしい行動原理」を示す上級者フラグを最低1つ満たすことを条件にする
- * (2026-07-28新設、フェーズ7第1弾)。`coveredTracks`を立てるコマンドが未実装のため、
- * 実質`exploredOptional`/`demonstratedQuietApproach`のいずれかが条件になる。
- * ラスボス・エンディング分岐そのもの(次弾)からはまだ呼ばれていない。
- */
-export function isTrueEndReachable(gameState: GameState): boolean {
-  const { endingFlags, advancedPlayerFlags } = gameState.data;
-  return (
-    endingFlags.trueEndKeyItemObtained &&
-    (advancedPlayerFlags.exploredOptional ||
-      advancedPlayerFlags.demonstratedQuietApproach ||
-      advancedPlayerFlags.coveredTracks)
-  );
-}
-
 export interface GameStateData {
   version: number;
-  advancedPlayerFlags: AdvancedPlayerFlags;
+  /** 入力支援の状態(Phase 3でUIへ配線)。 */
+  assistanceMode: AssistanceMode;
+  /** 到達ルート。AEGIS Final中の能動的行動で true / successor が入る(Phase 5)。 */
+  routeLock: RouteLock;
+  /** True End の4知識条件(Phase 4で `observeEvidence()` から立てる)。 */
+  trueEvidence: TrueEvidence;
+  /** Successor の必須Trace(Phase 5で本編ミッション中に立てる)。 */
+  successorTrace: SuccessorTrace;
+  /** Gareth chain の状態(Phase 5で遷移を実装)。 */
+  garethChainStatus: GarethChainStatus;
+  /** Garethの案件を連続でスルーした回数(累積ではなく連続。案件クリアで0へ戻す)。 */
+  garethConsecutiveSkips: number;
   detectionGauge: DetectionGaugeState;
   defenseScenarioProgress: DefenseScenarioProgress;
-  baitChainProgress: BaitChainProgress;
-  endingFlags: EndingFlags;
   /** ヘルプ・コマンドマニュアル画面を一度でも開いたか。 */
   helpSeen: boolean;
-  /** ショック(記憶混濁)イベントが発生したか。trueになると全コンソールでパーツ選択への
-   *  復帰を封じる(フェーズ2、design memo「記憶喪失(ショック)の演出案」参照)。 */
+  /** ショック(記憶混濁)イベントが発生したか。v2では物語イベントとして扱い、入力方式の
+   *  恒久ロックには直結させない(Phase 3で `assistanceMode` を分離)。 */
   shockOccurred: boolean;
   /** ミッションメールの本文やcat結果など、画面に一度でも表示されたホストIP(2026-07-31新設、
-   *  「ターゲット」タブ用)。KNOWN_HOST_IPSは元々全ホスト常時表示だったが、これにより
-   *  「実際にゲーム内で見せた分だけ」を段階的に候補として出せるようになる。 */
+   *  「ターゲット」タブ用)。 */
   discoveredIps: string[];
-  /** submitの正解・おとり候補のうち、画面に一度でも表示されたもの(2026-07-31新設、
-   *  ユーザー要望: パーツ選択モードでのsubmitを自由入力ではなく選択式にする)。
-   *  discoveredIpsと同じ考え方だが、候補の母集団がホスト一覧のような固定リストではなく
-   *  ミッションごとに異なる(`MissionSubmitConfig.answer`/`decoys`)ため、terminal.ts側で
-   *  「submit設定を持つ全ミッションの候補」を都度計算してこちらへ渡す形になる(受注中に
-   *  絞らない: 他ミッションと共有するホスト・ディレクトリを先に覗いて偶然目にすることが
-   *  あるため、advisor指摘2026-07-31)。表示側(`submit`コマンドのスロット)は受注中・
-   *  未完了のミッションのみに絞るため、未受注のチップが先に出ることはない。 */
+  /** submitの正解・おとり候補のうち、画面に一度でも表示されたもの(2026-07-31新設)。
+   *  パーツ選択モードでのsubmitを選択式にするための候補。 */
   discoveredAnswers: string[];
 }
 
-const CURRENT_VERSION = 1;
+const CURRENT_VERSION = 2;
 
 export function createInitialGameStateData(): GameStateData {
   return {
     version: CURRENT_VERSION,
-    advancedPlayerFlags: {
-      coveredTracks: false,
-      quietApproach: false,
-      exploredOptional: false,
-      demonstratedQuietApproach: false,
+    assistanceMode: "guided",
+    routeLock: "none",
+    trueEvidence: { residual: false, control: false, bridge: false, window: false },
+    successorTrace: {
+      fingerprint: false,
+      infrastructure: false,
+      timingPattern: false,
+      liveTraceResolved: false,
     },
+    garethChainStatus: "inactive",
+    garethConsecutiveSkips: 0,
     detectionGauge: { level: 0, scansByTarget: {} },
     defenseScenarioProgress: { bossesCleared: [] },
-    baitChainProgress: { currentStage: 0, droppedOut: false },
-    endingFlags: { trueEndKeyItemObtained: false, badEndTriggered: false },
     helpSeen: false,
     shockOccurred: false,
     discoveredIps: [],
@@ -162,9 +161,24 @@ export function createInitialGameStateData(): GameStateData {
 }
 
 /**
+ * ラスボス勝利時点で到達したエンディングを判定する(2026-09-06、旧 `isTrueEndReachable()` を置換)。
+ * 設計資料v2 `docs/10`「Final優先」に沿う:
+ *   CONTRACTOR (Final前に確定済み) > TRUE (能動的境界越え) > SUCCESSOR (物理トレース完遂) > NORMAL
+ * `trueEvidence` / `successorTrace` が揃っていても、Final中に対応する行動を取って `routeLock` が
+ * 立たない限り NORMAL になる(知識 != 選択、`docs/09` `docs/10`)。
+ * `routeLock` を立てる遷移そのものはPhase 5で実装する。
+ */
+export function resolveEnding(gameState: GameState): Exclude<RouteLock, "none"> {
+  const d = gameState.data;
+  if (d.garethChainStatus === "contractor") return "contractor";
+  if (d.routeLock === "true") return "true";
+  if (d.routeLock === "successor") return "successor";
+  return "normal";
+}
+
+/**
  * 画面に出力された1行のテキストを見て、その中にKNOWN_HOST_IPSのIPが含まれていれば
- * 「発見済み」として記録する(2026-07-31新設)。ミッションメールの本文・catで開いたファイル・
- * nmap/curl等のコマンド出力など、印字経路を問わず呼び出し元(terminal.ts)で一括して使う想定。
+ * 「発見済み」として記録する(2026-07-31新設)。
  */
 export function recordDiscoveredIps(gameState: GameState, text: string): void {
   for (const ip of KNOWN_HOST_IPS) {
@@ -177,10 +191,7 @@ export function recordDiscoveredIps(gameState: GameState, text: string): void {
 /**
  * 画面に出力された1行のテキストを見て、渡された候補群(現在受注中・未完了のミッションの
  * `submit.answer`/`submit.decoys`)のいずれかが含まれていれば「発見済み」として記録する
- * (2026-07-31新設)。大文字小文字は区別しない(例: 台帳データ上は"T.Abara"と表示されるが
- * 提出値は"t.abara"のように、表示形と正解の完全一致文字列とで大小文字だけが異なるケースが
- * あるため。正解判定自体の大小文字区別は`MissionManager.submit`側の`===`比較のまま変えない
- * ——「見た情報」の判定と「提出として合っているか」の判定は別物として扱う)。
+ * (2026-07-31新設)。大文字小文字は区別しない。
  */
 export function recordDiscoveredAnswers(gameState: GameState, text: string, candidates: string[]): void {
   const lowerText = text.toLowerCase();
@@ -192,16 +203,13 @@ export function recordDiscoveredAnswers(gameState: GameState, text: string, cand
 }
 
 /**
- * ゲーム全体の新規状態(上級者フラグ・検知ゲージ・防御シナリオ進行度・バイト連鎖進行度・
- * エンディング分岐フラグ・ヘルプ既読状態)を一箇所に集約する。
+ * ゲーム内の1プレイ分(Current Run)の状態を集約する。NEW GAMEでリセットされる。
+ * 周回をまたいで残る情報(過去のエンディング・重要選択など)は `MetaProgress`
+ * (`src/state/metaProgress.ts`)に分離しており、ここには含めない(設計資料v2 `docs/06` `docs/10`)。
  *
  * 既存のSessionState・MissionManager・BankManager・ChatManager・NewsManager・
  * TrainingManagerは個々の責務を保持したまま`main.ts`側で別途インスタンス化されており、
- * ここには含めていない。理由: これらは現状「静的な提示テキスト」と「動的な進捗フラグ」が
- * 未分離のため、含めた完全なセーブ/ロードはフェーズ6(セーブUI本実装)で扱う
- * (design memo「セーブ・ニューゲーム」の実装ガイドライン参照)。
- * このクラスの目的は、今後追加する新規状態が既存マネージャー群のように散らばらず、
- * 最初から一本化された置き場所を持つようにすること(2026-07-27、advisor指摘)。
+ * ここには含めていない。これらを含めた完全なセーブ/ロードはPhase 6で扱う。
  */
 export class GameState {
   data: GameStateData;
@@ -215,7 +223,7 @@ export class GameState {
   }
 
   static fromJSON(data: GameStateData): GameState {
-    // 開発中は非互換セーブをクラッシュさせず新規扱いで作り直す(design memo方針)。
+    // 開発中は非互換セーブをクラッシュさせず新規扱いで作り直す(v2 `docs/11` 方針)。
     if (data.version !== CURRENT_VERSION) return new GameState();
     return new GameState(data);
   }
