@@ -263,6 +263,34 @@ describe("Chapter 3 M08 INCIDENT RESPONSE (Phase 5 Step 5 unit 4)", () => {
   });
 });
 
+describe("Chapter 5 M12 DEFENSE (Phase 5 Step 5 unit 11)", () => {
+  const m12 = () => new MissionManager().missions.find((x) => x.id === "m12-defense");
+
+  it("kind: defense / 前提 k03-old-habits / スパインの id・表示順を維持、submit は持たない", () => {
+    const mission = m12();
+    expect(mission?.kind).toBe("defense");
+    expect(mission?.requiresMissionId).toBe("k03-old-habits");
+    expect(mission?.mail.displayOrder).toBe(50);
+    expect(mission?.submit).toBeUndefined();
+  });
+
+  it("依頼者は社内セキュリティチーム、クリア報酬(£750)と completionChat を持つ", () => {
+    const mission = m12();
+    expect(mission?.mail.from).toBe("root@corpsec.co.uk");
+    expect(mission?.reward?.amount).toBe(750);
+    expect(mission?.completionChat?.channelId).toBe("security-team");
+    expect(mission?.completionChat?.text).toBeTruthy();
+  });
+
+  it("仮ミッション一覧から外れ、依頼メールにプレースホルダー文言・スロット符牒を含まない", () => {
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m12-defense")).toBe(false);
+    const text = [...(m12()?.briefing ?? []), ...(m12()?.mail.body ?? []), m12()?.mail.subject ?? ""].join("\n");
+    for (const w of ["プレースホルダー", "未実装", "M12", "K03", "K04"]) {
+      expect(text.includes(w), `M12 の本文に "${w}" が混入`).toBe(false);
+    }
+  });
+});
+
 describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () => {
   const m = (env: ReturnType<typeof createTestContext>, id: string) =>
     env.missions.missions.find((x) => x.id === id);

@@ -110,7 +110,7 @@ function defensePlaceholder(opts: PlaceholderOpts & { skipCompletionFx?: boolean
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
  * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 / shadow-contact / k02 は
- *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts` で本実装済み):
+ *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts`、m12 は `chapter5.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -145,13 +145,9 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // (`chapter4.ts`、依頼者 Owen、新規ホスト met-timeline 10.0.3.11、submit nightjar。Successor 必須
   //  Trace の Timing Pattern 観測点をここで配置)。前提チェーンの1つ前は m11-cat-and-mouse のまま。
   // --- Chapter 5 GAMBIT ---
-  defensePlaceholder({
-    id: "m12-defense",
-    slot: "M12 DEFENSE",
-    requiresMissionId: "k03-old-habits",
-    displayOrder: 50,
-    timestamp: "07/26 09:00",
-  }),
+  // M12 DEFENSE = m12-defense も Phase 5 Step 5 unit 11 で本実装へ差し替え済み
+  // (`chapter5.ts`、kind: "defense"、依頼者 corpsec、createBoss3StoryScenario は配線済み)。
+  // 前提チェーンの1つ前は k03-old-habits のまま。
   terminalPlaceholder({
     id: "m13-correlation",
     slot: "M13 CORRELATION",

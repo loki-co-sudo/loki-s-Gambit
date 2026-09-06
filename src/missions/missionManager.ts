@@ -2,6 +2,7 @@ import { CHAPTER1_MISSIONS } from "./chapter1";
 import { CHAPTER2_MISSIONS } from "./chapter2";
 import { CHAPTER3_MISSIONS } from "./chapter3";
 import { CHAPTER4_MISSIONS } from "./chapter4";
+import { CHAPTER5_MISSIONS } from "./chapter5";
 import { FLAVOR_MAILS } from "./flavorMails";
 import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
@@ -358,6 +359,10 @@ export class MissionManager {
     // Infrastructure 観測点、submit greyferry)、K03 OLD HABITS(`k03-old-habits`、unit 10。依頼者 Owen、
     // Timing Pattern 観測点、submit nightjar、報酬なし)。詳細は `chapter4.ts`。
     ...CHAPTER4_MISSIONS.map((m) => ({ ...m })),
+    // Chapter 5 GAMBIT: M12 DEFENSE(`m12-defense`、kind: "defense"、unit 11。防御シナリオ
+    // createBoss3StoryScenario は main.ts で配線済み。差し替えは包装 + reward + completionChat のみ)。
+    // 詳細は `chapter5.ts`。
+    ...CHAPTER5_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",
       title: "ミッション2: 特権昇格",
