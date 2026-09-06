@@ -123,7 +123,7 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
   アイコンの通貨記号だけ`&#165;`(¥)になっていた。実機プレイで気づいた表記ゆれ。
 - 対応: 両箇所とも`&#163;`(£)に変更。`npm test`/`npm run build`で確認済み。
 
-### D-2. `missions`コマンドが受信トレイのゲーティングを無視して全ミッションを表示する 〔重要・要対応〕
+### D-2. `missions`コマンドが受信トレイのゲーティングを無視して全ミッションを表示する 〔重要・要対応〕〔対応済み: 2026-09-06〕
 
 - 該当: `src/commands/mission.ts`の`missionsCmd`(`ctx.missions.missions.filter((m) => m.kind !== "info")`
   で`kind`だけを見て回すループ)。
@@ -142,8 +142,14 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
 - 対応案(要相談): `missionsCmd`のフィルタ条件に、MailViewの`isVisible`相当のゲーティング判定
   (`requiresMissionId`の前提ミッション完了チェック)を追加し、「まだ受信トレイに出ていない
   ミッションは`missions`にも出さない」に揃える。
+- 対応(2026-09-06): 判定ロジックを`MissionManager.isInboxVisible(missionId)`に切り出し、
+  `MailView.isVisible`はそこへ委譲、`missionsCmd`のフィルタにも同じ判定を追加した。テストモード
+  (`teston`)の解除フラグも`MissionManager.testModeUnlockAll`へ移して両者が共有する。
+  `mail`コマンドは`accepted && !completed`のみを表示し、未表示ミッションは`accept`できない
+  (呼び出し元はMailViewのCTAのみ)ため素通しの余地はなく、変更不要と判断した。
+  ユニットテスト(`src/commands/mission.test.ts`)+ devサーバー実機で確認済み。
 
-### D-3. ミッション2「特権昇格」だけ報酬(£)が発生しない 〔要検討〕
+### D-3. ミッション2「特権昇格」だけ報酬(£)が発生しない 〔要検討〕〔対応済み: 2026-09-06〕
 
 - 該当: `src/missions/missionManager.ts`の`completeRootEscalation()`(1193行目付近)。
   `submit`を経由する他の全ミッションは`config.reward`があれば`ctx.bank.deposit(...)`で入金されるが、
@@ -158,6 +164,14 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
 - 対応案: `completeRootEscalation()`にも他ミッション同様の報酬入金(・CHATへの称賛メッセージ)を
   追加する。ゲームバランス(意図的に無報酬にしている可能性もゼロではない)に関わるため、
   ユーザー確認のうえ対応する前提でメモに留める。
+- 対応(2026-09-06、ユーザー承認済み): `Mission`直下に`reward?: { amount, label }`を追加し
+  (submit以外の経路で完了するミッション用。submitミッションは従来どおり`submit.reward`。
+  金額とラベルを1オブジェクトにして「片方だけ設定」を型で防ぐ)、
+  `privilege-escalation`に`reward: { amount: 500, label: ... }`を設定。`completeRootEscalation()`は完了させた
+  `Mission`を返すようにし、入金は呼び出し元(`src/commands/attack.ts`)が戻り値を見て行う
+  (`MissionManager`をbank非依存に保つ既存の役割分担に合わせた)。金額は複合手順を要する
+  序盤ミッションのためログ直読み系(£300〜£450)より上の£500。CHATメッセージはPhase 5で
+  依頼者をMayaへ書き替える際に作り直すため今回は追加しない。
 
 ### D-4. ミッションをまたいだSSHセッションの持ち越しで、序盤チュートリアル直後に詰まりやすい 〔要検討〕
 

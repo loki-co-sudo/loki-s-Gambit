@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { createInitialFileSystem } from "../fs/world";
+import { BankManager } from "../missions/bankManager";
+import { ChatManager } from "../missions/chatManager";
+import { MissionManager } from "../missions/missionManager";
+import { CommandContext, RequestLineOptions } from "../shell/context";
+import { runLine } from "../shell/interpreter";
+import { SessionState } from "../shell/session";
+
+function createTestContext() {
+  const lines: string[] = [];
+  const session = new SessionState(createInitialFileSystem());
+  const missions = new MissionManager();
+  const chat = new ChatManager();
+  const bank = new BankManager();
+  const ctx: CommandContext = {
+    session,
+    missions,
+    chat,
+    bank,
+    print(line = "") {
+      lines.push(line);
+    },
+    printError(line: string) {
+      lines.push(line);
+    },
+    clear() {
+      lines.length = 0;
+    },
+    async requestLine(_promptText: string, _opts?: RequestLineOptions) {
+      return "";
+    },
+  };
+  return { ctx, lines, missions, bank, session };
+}
+
+// NOTE: タイトル文字列("最終局面"等)でのアサーションはPhase 5の章立て再構成で
+// ミッション名がv2コード(M06 PRIVILEGE等)に変わると壊れる。その際は
+// `missions.missions.find(m => m.id === ...)` のid基準のアサーションへ差し替えること
+// (テストを弱めるのではなく、意図した仕様変更に追随させる)。
+
+describe("missions command — 受信トレイのゲーティング (fixメモ D-2)", () => {
+  it("前提未完了のミッションは一覧に出さない", async () => {
+    const env = createTestContext();
+    await runLine("missions", env.ctx);
+    const out = env.lines.join("\n");
+    // 前提なしのミッション0は見える。
+    expect(out).toContain("ミッション0");
+    // 終盤・裏バイトのミッションは前提が未完了なので見えない(briefingにネタバレが含まれる)。
+    expect(out).not.toContain("最終局面");
+    expect(out).not.toContain("裏バイト");
+  });
+
+  it("testModeUnlockAll が有効なら全ミッションを出す", async () => {
+    const env = createTestContext();
+    env.missions.testModeUnlockAll = true;
+    await runLine("missions", env.ctx);
+    const out = env.lines.join("\n");
+    expect(out).toContain("最終局面");
+  });
+
+  it("前提を完了させると次のミッションが見えるようになる", async () => {
+    const env = createTestContext();
+    // log-analysis を完了させると privilege-escalation(要 log-analysis)が可視になる。
+    env.missions.markCompleted("onboarding");
+    env.missions.markCompleted("oliver-archive-hunt");
+    env.missions.markCompleted("log-analysis");
+    await runLine("missions", env.ctx);
+    expect(env.lines.join("\n")).toContain("特権昇格");
+  });
+
+  it("accept() しても、前提未完了なら missions には出さない(mailコマンドが依存する不変条件)", async () => {
+    const env = createTestContext();
+    // accept 自体はゲーティングを見ない(受注フラグを立てるだけ)。
+    env.missions.accept("final-showdown");
+    expect(env.missions.missions.find((m) => m.id === "final-showdown")?.accepted).toBe(true);
+    // それでも missions の出力には現れない。
+    await runLine("missions", env.ctx);
+    expect(env.lines.join("\n")).not.toContain("最終局面");
+  });
+});
+
+describe("completeRootEscalation — 報酬と冪等性 (fixメモ D-3)", () => {
+  it("初回は privilege-escalation を返し、reward.amount が 500", () => {
+    const env = createTestContext();
+    const done = env.missions.completeRootEscalation(() => {});
+    expect(done?.id).toBe("privilege-escalation");
+    expect(done?.reward?.amount).toBe(500);
+  });
+
+  it("2回目は undefined(既に完了済み)", () => {
+    const env = createTestContext();
+    env.missions.completeRootEscalation(() => {});
+    const second = env.missions.completeRootEscalation(() => {});
+    expect(second).toBeUndefined();
+  });
+
+  it("sudo でのroot奪取で報酬が銀行口座に入金される", async () => {
+    const env = createTestContext();
+    // target-server に user で入っている状態を作る(sudoの脆弱設定判定は hostname を見る)。
+    env.session.pushHost({
+      hostname: "target-server",
+      user: "user",
+      isRoot: false,
+      vfs: createInitialFileSystem(),
+    });
+    const balanceBefore = env.bank.balance;
+    await runLine("sudo su", env.ctx);
+    expect(env.bank.balance).toBe(balanceBefore + 500);
+    expect(env.lines.join("\n")).toContain("+£500");
+  });
+});

@@ -120,7 +120,11 @@ export const sudo: Command = {
       if (PRIVESC_PATTERN.test(commandLine) || commandLine === "su") {
         ctx.session.becomeRoot();
         ctx.print("# ");
-        ctx.missions.completeRootEscalation(ctx.print.bind(ctx));
+        const done = ctx.missions.completeRootEscalation(ctx.print.bind(ctx));
+        if (done?.reward) {
+          ctx.bank.deposit(done.reward.label, done.reward.amount);
+          ctx.print(`[BANK] 報酬 +£${done.reward.amount.toLocaleString("en-GB")}が振り込まれた。`);
+        }
         ctx.triggerMemoryGlitch?.();
         return;
       }

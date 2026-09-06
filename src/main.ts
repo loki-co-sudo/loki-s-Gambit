@@ -691,10 +691,10 @@ function main(): void {
   if (!root) return;
 
   // テストモード(隠しコマンド`teston`、2026-07-29新設、ユーザー要望)。タイトル画面で
-  // 「teston」と打つとtrueになり、MailViewの受信トレイゲーティングを解除する
-  // (プレイテストのたびに序盤ミッションから積み直す手間を省くため)。画面上には
-  // 一切表示せず、`MailView`が都度この値を参照できるようクロージャで渡す。
-  let testModeAllMissionsUnlocked = false;
+  // 「teston」と打つと有効になり、受信トレイのゲーティングを解除する(プレイテストのたびに
+  // 序盤ミッションから積み直す手間を省くため)。画面上には一切表示しない。フラグの実体は
+  // `MissionManager.testModeUnlockAll`に置き、MailViewとTERMINALの`missions`コマンドが
+  // 同じ判定元(`MissionManager.isInboxVisible`)を共有する(2026-09-06、fixメモ D-2対応)。
 
   const {
     appMenuBtn,
@@ -1087,6 +1087,10 @@ function main(): void {
   const mail = new MailView(mailView, missions, (missionId) => {
     const mission = missions.missions.find((m) => m.id === missionId);
     if (!mission) return;
+    // 受信トレイに出ていないミッションは受注させない(2026-09-06、fixメモ D-2の再発防止)。
+    // 現状の唯一の呼び出し元はMailViewのCTA(可視ミッションのみ描画)だが、`accept`済みが
+    // `mail`コマンドの「素通しなし」の前提になっているため、入口側でも明示的に弾く。
+    if (!missions.isInboxVisible(missionId)) return;
     missions.accept(missionId);
 
     if (mission.kind === "defense") {
@@ -1151,7 +1155,7 @@ function main(): void {
       mission.tutorialOffered = true;
       void terminal.runOnboardingTutorial();
     }
-  }, () => testModeAllMissionsUnlocked);
+  });
 
   // ハンバーガーメニュー: 開閉トグル、メニュー内の項目タップ・メニュー外タップで閉じる。
   function closeAppMenu(): void {
@@ -1272,7 +1276,7 @@ function main(): void {
     bgm,
     titleBgm,
     () => {
-      testModeAllMissionsUnlocked = true;
+      missions.testModeUnlockAll = true;
     },
   );
 }

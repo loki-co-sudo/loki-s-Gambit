@@ -11,10 +11,6 @@ export class MailView {
     private readonly container: HTMLElement,
     private readonly missions: MissionManager,
     private readonly onStartMission: (missionId: string) => void,
-    /** テストモード(隠しコマンド`teston`)が有効かどうかを都度確認する関数(2026-07-29新設、
-     *  ユーザー要望)。trueの間は`isVisible`のゲーティングを素通りし、全ミッションのメールを
-     *  受信トレイに表示する(プレイテストのたびに序盤からミッションを積み直す手間を省くため)。 */
-    private readonly isTestModeUnlockAll?: () => boolean,
   ) {}
 
   render(): void {
@@ -39,16 +35,11 @@ export class MailView {
     }
   }
 
-  /** 前提ミッション(`requiresMissionId`)が未完了なら受信トレイに出さない(2026-07-27新設のゲーティング)。
-   *  design memo「受信トレイのゲーティング」参照。真の時系列シャッフル(T6先出し等)とは、
-   *  表示順(`mail.displayOrder`)側で別途対応する前提のため、ここでは単純な前提完了判定のみ行う。 */
+  /** 受信トレイのゲーティング判定。判定ロジック本体は`MissionManager.isInboxVisible`に一本化
+   *  しており(2026-09-06、fixメモ D-2対応)、TERMINALの`missions`コマンドと同じ結果になる。
+   *  design memo「受信トレイのゲーティング」参照。 */
   private isVisible(missionId: string): boolean {
-    const mission = this.missions.missions.find((m) => m.id === missionId);
-    if (!mission) return false;
-    if (this.isTestModeUnlockAll?.()) return true;
-    if (!mission.requiresMissionId) return true;
-    const prerequisite = this.missions.missions.find((m) => m.id === mission.requiresMissionId);
-    return prerequisite?.completed ?? false;
+    return this.missions.isInboxVisible(missionId);
   }
 
   private buildList(): HTMLElement {

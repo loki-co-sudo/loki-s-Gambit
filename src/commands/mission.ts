@@ -66,9 +66,19 @@ export const missionsCmd: Command = {
   name: "missions",
   summary: "ミッション一覧と進捗を表示する",
   run(_args, ctx) {
-    // flavor mail(kind: "info")は受注・完了の概念を持たない読み物メールのため、
-    // ミッション一覧には出さない(2026-07-28新設)。
-    for (const mission of ctx.missions.missions.filter((m) => m.kind !== "info")) {
+    // flavor mail(kind: "info")は受注・完了の概念を持たない読み物メールのため除外。
+    // さらに、受信トレイのゲーティング(isInboxVisible)を通ったものだけ表示する
+    // (fixメモ D-2。MAILは1通ずつ見せる設計なので、`missions`でも同じ制約に揃える。
+    //  前提未完了のミッションのbriefingには接続先IP・攻略手順・終盤の展開まで
+    //  書かれており、素通しするとネタバレになる)。
+    const visible = ctx.missions.missions.filter(
+      (m) => m.kind !== "info" && ctx.missions.isInboxVisible(m.id),
+    );
+    if (visible.length === 0) {
+      ctx.print("表示できるミッションはありません。");
+      return;
+    }
+    for (const mission of visible) {
       ctx.print(`${mission.completed ? "[x]" : "[ ]"} ${mission.title}`);
       for (const line of mission.briefing) ctx.print(`      ${line}`);
     }

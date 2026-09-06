@@ -80,6 +80,11 @@ export interface Mission {
   /** このIDのミッションが完了するまで、受信トレイにメールを表示しない(2026-07-27新設のゲーティング)。
    *  未指定なら常時表示(ミッション0等、前提を持たないもの)。 */
   requiresMissionId?: string;
+  /** submit以外の経路(sudo成功・防御コンソールクリア等)で完了するミッションの報酬(£)。
+   *  submitで完了するミッションは`submit.reward`/`submit.rewardLabel`を使う(両方は持たない)。
+   *  金額とラベルを1オブジェクトにして「片方だけ設定」を型で防ぐ。
+   *  入金はコマンド層(呼び出し元)が`completeRootEscalation`等の戻り値を見て行う。 */
+  reward?: { amount: number; label: string };
   /** 完了時にMission Clear演出・次ミッション受信ポップを出さない(2026-07-28新設、ユーザー要望4/6対応)。
    *  ショック演出やボス戦突入・エンディング分岐など、完了直後に別の専属演出が控えているミッション
    *  (triggersShock/triggersBoss2/triggersBoss3を持つもの、privilege-escalation、final-showdown)
@@ -105,9 +110,30 @@ export type MissionCompletionListener = (mission: Mission) => void;
 export class MissionManager {
   private readonly completionListeners: MissionCompletionListener[] = [];
 
+  /** テストモード(隠しコマンド`teston`)。trueの間は受信トレイのゲーティングを素通りし、
+   *  全ミッションを表示可能扱いにする(2026-07-29新設、ユーザー要望)。MailView・TERMINALの
+   *  `missions`コマンドの双方がこのフラグ経由で挙動を揃える。 */
+  testModeUnlockAll = false;
+
   /** ミッション完了時に呼ばれるリスナーを登録する。 */
   onMissionCompleted(listener: MissionCompletionListener): void {
     this.completionListeners.push(listener);
+  }
+
+  /**
+   * 受信トレイのゲーティング判定(2026-09-06新設)。`requiresMissionId`の前提ミッションが
+   * 未完了なら「まだプレイヤーの目に触れていない」ものとしてfalseを返す。
+   * MailView(受信トレイの表示)とTERMINALの`missions`/`mail`コマンドが同じ判定を共有し、
+   * 「MAILは1通ずつ見せるのにTERMINALで`missions`と打つと全部見える」というズレ
+   * (fixメモ D-2)を防ぐための単一の判定元。
+   */
+  isInboxVisible(missionId: string): boolean {
+    const mission = this.missions.find((m) => m.id === missionId);
+    if (!mission) return false;
+    if (this.testModeUnlockAll) return true;
+    if (!mission.requiresMissionId) return true;
+    const prerequisite = this.missions.find((m) => m.id === mission.requiresMissionId);
+    return prerequisite?.completed ?? false;
   }
 
   private notifyCompleted(mission: Mission): void {
@@ -321,6 +347,10 @@ export class MissionManager {
       read: false,
       timelineOrder: 3,
       requiresMissionId: "log-analysis",
+      // このミッションはsubmitではなくsudo成功(completeRootEscalation)で完了するため、
+      // 報酬はsubmit.rewardではなくMission直下のrewardで持つ。nmap→hydra→ssh→sudoの
+      // 複合手順を要する序盤ミッションのため、ログ直読み系(£300〜£450)より上に置く。
+      reward: { amount: 500, label: "ミッション2報酬(特権昇格)" },
       // 完了直後にmain.ts側でtriggerMemoryGlitch(記憶グリッチ演出)が発生するため、
       // Mission Clear演出とは共存させない(design memo参照)。
       skipCompletionFx: true,
@@ -1208,12 +1238,18 @@ export class MissionManager {
     return { status: "incorrect", mission: target };
   }
 
-  completeRootEscalation(print: MissionPrintFn): void {
+  /**
+   * ミッション2(privilege-escalation)をsudo成功経路で完了させる。
+   * 報酬入金・CHAT通知はコマンド層(呼び出し元)が判断できるよう、完了させたミッションを返す。
+   * 既に完了済み・未定義なら副作用なしでundefinedを返す(冪等)。
+   */
+  completeRootEscalation(print: MissionPrintFn): Mission | undefined {
     const mission = this.missions.find((m) => m.id === "privilege-escalation");
-    if (!mission || mission.completed) return;
+    if (!mission || mission.completed) return undefined;
     mission.completed = true;
     print("root権限を奪取した！ ミッション2クリア。");
     this.notifyCompleted(mission);
+    return mission;
   }
 
   /** 防御コンソール等、TERMINAL以外のUIから完了フラグを立てるための汎用メソッド。 */
