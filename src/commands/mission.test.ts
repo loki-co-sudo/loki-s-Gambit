@@ -165,3 +165,25 @@ describe("Chapter 1 M02 OPEN PORT / M03 FIRST REPORT (Phase 5 Step 5 unit 1)", (
     expect(m(env, "m02-open-port")?.requiresMissionId).toBe("log-analysis");
   });
 });
+
+describe("Chapter 1 の依頼者は Maya チャンネル (Phase 5 Step 5 unit 2a)", () => {
+  it("log-analysis の成否 CHAT は maya チャンネルへ流れる", () => {
+    const mgr = new MissionManager();
+    const s = mgr.missions.find((x) => x.id === "log-analysis")?.submit;
+    expect(s?.successChat?.channelId).toBe("maya");
+    expect(s?.incorrectChat?.("1.2.3.4").channelId).toBe("maya");
+  });
+
+  it("onboarding の成功 CHAT も maya チャンネルへ流れる", () => {
+    const mgr = new MissionManager();
+    expect(mgr.missions.find((x) => x.id === "onboarding")?.submit?.successChat?.channelId).toBe("maya");
+  });
+
+  it("ChatManager は maya / jack チャンネルを持ち、jack が maya と security-team の間にある", () => {
+    const ids = new ChatManager().channels.map((c) => c.id);
+    expect(ids).toContain("maya");
+    expect(ids).toContain("jack");
+    expect(ids.indexOf("jack")).toBeGreaterThan(ids.indexOf("maya"));
+    expect(ids.indexOf("jack")).toBeLessThan(ids.indexOf("security-team"));
+  });
+});

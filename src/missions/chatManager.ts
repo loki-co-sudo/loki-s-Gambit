@@ -23,8 +23,35 @@ export class ChatManager {
       messages: [
         {
           fromName: "Maya Whitmore",
-          text: "Maya です。連絡はこのチャンネルで。急ぎでなければメールの方に依頼を送ります。",
-          timestamp: "07/13 09:00",
+          text: "はじめまして。ARGUS の Maya です。今回はよろしくお願いします。急ぎでない連絡はメールに送ります。何かあればこのチャンネルで。",
+          timestamp: "07/09 17:00",
+        },
+      ],
+      hasUnread: false,
+    },
+    {
+      // Jack Mercer(映像編集者、セキュリティとは無関係の古い友人)。
+      // `docs/14_Character_Bible/01_Jack_Mercer.md` 1.7-1.8: 主人公に何も求めない。
+      // 自分のくだらない用事で連絡する。物語進行のためだけには連絡しない。
+      // ゲーム開始前からの付き合いを保証する「友人枠」(旧・オリヴァーの役割を引き継ぐ)。
+      id: "jack",
+      name: "Jack Mercer",
+      fromName: "Jack Mercer",
+      messages: [
+        {
+          fromName: "Jack Mercer",
+          text: "おい、寝坊してないだろうな。今日から新しい仕事なんだろ。",
+          timestamp: "07/10 07:38",
+        },
+        {
+          fromName: "Jack Mercer",
+          text: "あと、こないだ立て替えた £30 の件、まだ忘れてないからな。",
+          timestamp: "07/10 07:39",
+        },
+        {
+          fromName: "Jack Mercer",
+          text: "まあいい。落ち着いたら飲みに行くか。",
+          timestamp: "07/10 07:39",
         },
       ],
       hasUnread: false,

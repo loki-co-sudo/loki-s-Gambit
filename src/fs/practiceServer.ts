@@ -1,20 +1,17 @@
 import { dir, file, VirtualFileSystem } from "./vfs";
 
-const WELCOME_TEXT = `よう、オリヴァーだ。
-このサーバーはまだ誰にも公開していない、副業サイトの練習用サーバーだ。
-壊れても実害はないから、気軽に触ってくれて構わない。
+const WELCOME_TEXT = `テスト環境。本番公開前なので外部からはまだ見えない。データは全部ダミー。
 
-基本の使い方:
+基本の使い方(引き継ぎ用メモ):
   ls          今いる場所にあるファイル・フォルダの一覧を見る
   cd <名前>   フォルダに移動する(cd .. で1つ上に戻れる)
   cat <名前>  ファイルの中身を表示する
 
-config フォルダの中に設定ファイルを置いてある。
-気になる点があれば教えてくれ。
+サイトの設定は config フォルダに入れてある。
 `;
 
-const SITE_CONF = `# Oliver's Corner Shop - ネット販売サイト 設定ファイル(テスト環境)
-site_name = olivers-corner-shop
+const SITE_CONF = `# Harbourside Goods - ネット販売サイト 設定ファイル(テスト環境)
+site_name = harbourside-goods
 admin_user = admin
 admin_password = letmein123
 maintenance_mode = off
