@@ -3,6 +3,7 @@ import { GameState } from "./gameState";
 import {
   lockContractor,
   lockRoute,
+  openGarethFinalOffer,
   recordGarethCompletion,
   recordGarethSkip,
 } from "./routeDecision";
@@ -102,10 +103,28 @@ describe("Gareth chain(docs/13)", () => {
     expect(gs.data.garethChainStatus).toBe("active");
   });
 
-  it("G_KEY 完遂で contractor lock", () => {
+  it("旧Gareth連鎖から直接 lockContractor を呼んでも contractor にならない", () => {
     const gs = new GameState();
     recordGarethCompletion(gs);
-    lockContractor(gs);
+    expect(lockContractor(gs)).toBe(false);
+    expect(gs.data.garethChainStatus).toBe("active");
+  });
+
+  it("AEGIS Final直前の final_offer を経た G_KEY 完遂だけ contractor lock", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    expect(openGarethFinalOffer(gs)).toBe(true);
+    expect(gs.data.garethChainStatus).toBe("final_offer");
+    expect(lockContractor(gs)).toBe(true);
     expect(gs.data.garethChainStatus).toBe("contractor");
+  });
+
+  it("arrest_pending から final_offer には戻せない", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    recordGarethSkip(gs);
+    recordGarethSkip(gs);
+    expect(openGarethFinalOffer(gs)).toBe(false);
+    expect(gs.data.garethChainStatus).toBe("arrest_pending");
   });
 });
