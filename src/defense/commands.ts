@@ -1,3 +1,5 @@
+import { GameState } from "../state/gameState";
+import { allTrueEvidence, lockRoute } from "../state/routeDecision";
 import { DefenseEngine } from "./engine";
 
 export type DefensePrintFn = (line?: string) => void;
@@ -6,6 +8,9 @@ export interface DefenseCommandContext {
   engine: DefenseEngine;
   print: DefensePrintFn;
   printError: DefensePrintFn;
+  /** AEGIS Final でのみ設定される。`trace` / `connect` がルート確定に使う。
+   *  ボス1〜3・訓練では undefined。 */
+  gameState?: GameState;
 }
 
 /**
@@ -31,6 +36,9 @@ export interface DefenseCommand {
    *  コマンドか」を学びながら進めたい、というユーザー要望への対応。表示のタイミング判定・
    *  一度きりの管理はUI層(`DefenseConsole`)が行う。 */
   tutorialNote?: string[];
+  /** trueの場合、AEGIS Final(`DefenseScenario.routeActions`)でのみ使える(2026-09-06新設、
+   *  Phase 5)。それ以外のシナリオではコマンド一覧にもパーツにも出さず、実行しても command not found。 */
+  finalOnly?: boolean;
 }
 
 export const ps: DefenseCommand = {
@@ -199,7 +207,61 @@ export const remove: DefenseCommand = {
   },
 };
 
-const ALL_DEFENSE_COMMANDS: DefenseCommand[] = [ps, ss, crontab, kill, block, remove];
+/**
+ * AEGIS Final 専用。Loki session を BLOCK する通常勝利(→ NORMAL)から「外れて」、
+ * 物理的位置を実時間 TRACE で解決する(`docs/05` `docs/10`)。`successorTrace` 4要素が
+ * すべて揃っていなければ解決できない——揃っていないプレイヤーがこれを試すことで
+ * 「その手があること」に気づける(Successor が Normal の次に見つかりやすい理由、`docs/05`)。
+ */
+export const trace: DefenseCommand = {
+  name: "trace",
+  summary: "侵入元の物理的位置を実時間で解決する(AEGIS Final)",
+  usage: "trace",
+  finalOnly: true,
+  run(_args, ctx) {
+    if (!ctx.gameState) {
+      ctx.printError("trace: この状況では実行できない");
+      return;
+    }
+    if (lockRoute(ctx.gameState, "trace")) {
+      ctx.print("TRACE 実行中... 中継とタイミングの相関から発信元を遡っている。");
+      ctx.print("物理的位置を解決した。");
+      ctx.engine.resolveExternally();
+    } else {
+      ctx.printError(
+        "trace: 物理的位置を解決できない(fingerprint / infrastructure / timing のいずれかが不足)。",
+      );
+    }
+  },
+};
+
+/**
+ * AEGIS Final 専用。Live Session 中だけ現れる hidden target `HOST` へ接続する
+ * (`docs/07`)。`trueEvidence` 4条件がすべて揃っていなければ `HOST` は存在しない
+ * (パーツ選択に出ず、手打ちしても "no such target")。この CONNECT の成功が TRUE を確定する。
+ */
+export const connect: DefenseCommand = {
+  name: "connect",
+  summary: "出現した hidden target へ接続する(AEGIS Final)",
+  usage: "connect HOST",
+  finalOnly: true,
+  parts: [
+    {
+      label: "接続先",
+      getChoices: (ctx) => (ctx.gameState && allTrueEvidence(ctx.gameState) ? ["HOST"] : []),
+    },
+  ],
+  run(args, ctx) {
+    if (args[0] === "HOST" && ctx.gameState && lockRoute(ctx.gameState, "connect")) {
+      ctx.print("CONNECT -> HOST : established.");
+      ctx.engine.resolveExternally();
+      return;
+    }
+    ctx.printError("connect: no such target");
+  },
+};
+
+const ALL_DEFENSE_COMMANDS: DefenseCommand[] = [ps, ss, crontab, kill, block, remove, trace, connect];
 
 export const DEFENSE_COMMANDS: Map<string, DefenseCommand> = new Map(
   ALL_DEFENSE_COMMANDS.map((c) => [c.name, c]),
@@ -212,18 +274,25 @@ export const help: DefenseCommand = {
     ctx.print("使用できるコマンド:");
     for (const name of [...DEFENSE_COMMANDS.keys(), "help"].sort()) {
       const cmd = DEFENSE_COMMANDS.get(name);
+      // finalOnly コマンドは AEGIS Final(routeActions)でのみ一覧に出す。
+      if (cmd?.finalOnly && !ctx.engine.routeActions) continue;
       ctx.print(`  ${name.padEnd(10)} ${cmd?.summary ?? "コマンド一覧を表示する"}`);
     }
   },
 };
 DEFENSE_COMMANDS.set(help.name, help);
 
+/** `routeActions` でないシナリオでは finalOnly コマンドは存在しないものとして扱う。 */
+export function isDefenseCommandAvailable(cmd: DefenseCommand, ctx: DefenseCommandContext): boolean {
+  return !cmd.finalOnly || ctx.engine.routeActions;
+}
+
 export function runDefenseLine(input: string, ctx: DefenseCommandContext): void {
   const tokens = input.trim().split(/\s+/).filter((t) => t.length > 0);
   if (tokens.length === 0) return;
   const [name, ...args] = tokens;
   const command = DEFENSE_COMMANDS.get(name);
-  if (!command) {
+  if (!command || !isDefenseCommandAvailable(command, ctx)) {
     ctx.printError(`${name}: command not found`);
     return;
   }

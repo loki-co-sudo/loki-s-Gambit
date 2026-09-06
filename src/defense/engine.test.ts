@@ -2,11 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DefenseEngine,
   KILL_CHAIN_STAGES,
+  createAegisFinalScenario,
   createBoss1Scenario,
   createBoss2Scenario,
   createBoss3Scenario,
-  createFinalGovForcesScenario,
-  createFinalLokiScenario,
 } from "./engine";
 
 describe("DefenseEngine", () => {
@@ -192,10 +191,10 @@ describe("DefenseEngine", () => {
     });
   });
 
-  describe("final boss (決着)", () => {
-    it("wins the Loki route after clearing both rsync-daemon PIDs, the disguised nginx worker, both C2 connections, and all three malicious persistence entries", () => {
+  describe("AEGIS Final", () => {
+    it("wins after clearing both rsync-daemon PIDs, the disguised nginx worker, both C2 connections, and all three malicious persistence entries (通常勝利 = BLOCK)", () => {
       const onWin = vi.fn();
-      const engine = new DefenseEngine(createFinalLokiScenario, { onWin });
+      const engine = new DefenseEngine(createAegisFinalScenario, { onWin });
       engine.investigateProcesses();
       engine.investigateConnections();
       engine.investigatePersistence();
@@ -214,23 +213,19 @@ describe("DefenseEngine", () => {
       expect(engine.currentOutcome).toBe("won");
     });
 
-    it("wins the government-forces route after clearing both endpoint-agent PIDs, both connections, and both malicious persistence entries", () => {
+    it("exposes routeActions only for the AEGIS Final scenario", () => {
+      expect(new DefenseEngine(createAegisFinalScenario).routeActions).toBe(true);
+      expect(new DefenseEngine(createBoss1Scenario).routeActions).toBe(false);
+    });
+
+    it("resolveExternally() ends the fight as won without clearing the kill chain (trace / connect の決着)", () => {
       const onWin = vi.fn();
-      const engine = new DefenseEngine(createFinalGovForcesScenario, { onWin });
-      engine.investigateProcesses();
-      engine.investigateConnections();
-      engine.investigatePersistence();
-
-      expect(engine.killProcess(5501)).toMatchObject({ ok: true, malicious: true });
-      expect(engine.killProcess(5502)).toMatchObject({ ok: true, malicious: true });
-      expect(engine.blockConnection("conn-1")).toMatchObject({ ok: true, malicious: true });
-      expect(engine.blockConnection("conn-2")).toMatchObject({ ok: true, malicious: true });
-      expect(engine.removePersistence("pers-2")).toMatchObject({ ok: true, malicious: true });
-      expect(onWin).not.toHaveBeenCalled();
-      expect(engine.removePersistence("pers-3")).toMatchObject({ ok: true, malicious: true });
-
+      const engine = new DefenseEngine(createAegisFinalScenario, { onWin });
+      engine.resolveExternally();
       expect(onWin).toHaveBeenCalledTimes(1);
       expect(engine.currentOutcome).toBe("won");
+      // 悪性対象は手つかずのまま(勝手に処理済みへ書き換えていない)。
+      expect(engine.processes.some((p) => p.malicious && !p.killed)).toBe(true);
     });
   });
 });

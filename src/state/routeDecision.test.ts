@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { GameState } from "./gameState";
+import {
+  lockContractor,
+  lockRoute,
+  recordGarethCompletion,
+  recordGarethSkip,
+} from "./routeDecision";
+
+function withAllEvidence(gs: GameState): GameState {
+  gs.data.trueEvidence = { residual: true, control: true, bridge: true, window: true };
+  return gs;
+}
+function withAllTraces(gs: GameState): GameState {
+  gs.data.successorTrace = {
+    fingerprint: true,
+    infrastructure: true,
+    timingPattern: true,
+    liveTraceResolved: true,
+  };
+  return gs;
+}
+
+describe("lockRoute — AEGIS Final の行動でルート確定(docs/10 受け入れ基準)", () => {
+  it("connect: trueEvidence 4条件が揃っていれば true へ確定", () => {
+    const gs = withAllEvidence(new GameState());
+    expect(lockRoute(gs, "connect")).toBe(true);
+    expect(gs.data.routeLock).toBe("true");
+  });
+
+  it("connect: trueEvidence が3つでは確定できず none のまま", () => {
+    const gs = new GameState();
+    gs.data.trueEvidence = { residual: true, control: true, bridge: true, window: false };
+    expect(lockRoute(gs, "connect")).toBe(false);
+    expect(gs.data.routeLock).toBe("none");
+  });
+
+  it("trace: successorTrace 4要素が揃っていれば successor へ確定", () => {
+    const gs = withAllTraces(new GameState());
+    expect(lockRoute(gs, "trace")).toBe(true);
+    expect(gs.data.routeLock).toBe("successor");
+  });
+
+  it("trace: successorTrace が3つでは確定できず none のまま(TRACE開始だけでは lock しない)", () => {
+    const gs = new GameState();
+    gs.data.successorTrace = {
+      fingerprint: true,
+      infrastructure: true,
+      timingPattern: false,
+      liveTraceResolved: true,
+    };
+    expect(lockRoute(gs, "trace")).toBe(false);
+    expect(gs.data.routeLock).toBe("none");
+  });
+
+  it("知識 ≠ 選択: trueEvidence 4条件が揃っていても block すれば normal(docs/09)", () => {
+    const gs = withAllEvidence(withAllTraces(new GameState()));
+    expect(lockRoute(gs, "block")).toBe(true);
+    expect(gs.data.routeLock).toBe("normal");
+  });
+
+  it("block は前提なしで常に normal へ確定", () => {
+    const gs = new GameState();
+    expect(lockRoute(gs, "block")).toBe(true);
+    expect(gs.data.routeLock).toBe("normal");
+  });
+
+  it("一度確定したら lockRoute は no-op(二重確定を防ぐ)", () => {
+    const gs = withAllEvidence(new GameState());
+    expect(lockRoute(gs, "block")).toBe(true);
+    expect(gs.data.routeLock).toBe("normal");
+    expect(lockRoute(gs, "connect")).toBe(false);
+    expect(gs.data.routeLock).toBe("normal");
+  });
+});
+
+describe("Gareth chain(docs/13)", () => {
+  it("案件完遂で inactive → active、連続スルーカウンタは0", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    expect(gs.data.garethChainStatus).toBe("active");
+    expect(gs.data.garethConsecutiveSkips).toBe(0);
+  });
+
+  it("2回連続スルーで arrest_pending", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    recordGarethSkip(gs);
+    expect(gs.data.garethChainStatus).toBe("active");
+    expect(gs.data.garethConsecutiveSkips).toBe(1);
+    recordGarethSkip(gs);
+    expect(gs.data.garethChainStatus).toBe("arrest_pending");
+  });
+
+  it("1回スルー後に案件完遂すればカウンタが0へ戻り active のまま", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    recordGarethSkip(gs);
+    expect(gs.data.garethConsecutiveSkips).toBe(1);
+    recordGarethCompletion(gs);
+    expect(gs.data.garethConsecutiveSkips).toBe(0);
+    expect(gs.data.garethChainStatus).toBe("active");
+  });
+
+  it("G_KEY 完遂で contractor lock", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    lockContractor(gs);
+    expect(gs.data.garethChainStatus).toBe("contractor");
+  });
+});

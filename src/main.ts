@@ -1,13 +1,12 @@
 import { BgmEngine } from "./audio/bgm";
 import { COMMANDS } from "./commands";
 import {
+  createAegisFinalScenario,
   createBoss2Scenario,
   createBoss2StoryScenario,
   createBoss3Scenario,
   createBoss3StoryScenario,
   createDefenseTutorialScenario,
-  createFinalGovForcesScenario,
-  createFinalLokiScenario,
   createShockBossScenario,
   DefenseScenario,
 } from "./defense/engine";
@@ -19,6 +18,7 @@ import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
 import { decayDetectionGauge, GameState, resolveEnding } from "./state/gameState";
+import { lockRoute } from "./state/routeDecision";
 import { sleep } from "./util/sleep";
 import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
@@ -654,8 +654,11 @@ async function playMemoryHintSequence(thoughts: ThoughtWindow): Promise<void> {
  * ラスボス勝利直後、到達エンディングを判定して短いエピローグ独白を流す。
  * 判定は `resolveEnding()`(`src/state/gameState.ts`、v2 `docs/10`「Final優先」)に一本化:
  *   CONTRACTOR > TRUE > SUCCESSOR > NORMAL。
- * Phase 2 時点で実際に立つのは NORMAL のみ(CONTRACTOR は Phase 5 の Gareth 状態機械、
- * TRUE は Phase 4 の Evidence + Phase 5 の Final 行動、SUCCESSOR は Phase 5 の Trace 完遂が必要)。
+ * Phase 5 Step 1 時点: AEGIS Final 中の `block` / `trace` / `connect`(`src/defense/commands.ts`)が
+ * `lockRoute` を通して `routeLock` を立てる。`trace`(successor)/`connect`(true)は4条件が揃った
+ * プレイヤーだけが成功する = **play では NORMAL のみ到達可能**(Trace 観測点・Evidence 配線の
+ * 実装は後続 Step)。テストではルート判定を全経路検証済み。CONTRACTOR は G_KEY ミッション
+ * (後続 Step)で `garethChainStatus` が立つ。
  * エピローグ専用ビューは設けず ThoughtWindow で完結させる。旧実装にあった
  * `unlockPartsMode()` / `enableFusedMode()`(入力方式によるエンディング演出)は Phase 3 で撤去し、
  * 入力支援は `assistanceMode`(guided / independent)へ一本化した。
@@ -696,6 +699,21 @@ async function playEndingSequence(
   await sleep(900);
   thoughts.hide();
   return ending;
+}
+
+/**
+ * エンディング独白の後、ルート固有の締め演出を出す(2026-09-06、Phase 5 Step 1 で配線点を集約)。
+ * 現状はいずれも骨組みの placeholder。Final から到達する2経路(通常勝利・CONTRACTOR スキップ)の
+ * どちらからも同じ関数を通す。
+ */
+function runEndingEpilogue(ending: "normal" | "contractor" | "successor" | "true"): void {
+  if (ending === "contractor") {
+    // Phase 5: CONTRACTOR 固有の演出(残金振込 → Gareth「次の仕事だ」、`docs/13`)。
+  } else if (ending === "true") {
+    // Phase 5: TRUE 固有の演出(MAIL/CHAT/BANK/NEWS/OBJECTIVE と Insight Notification が消える、`docs/08`)。
+  } else if (ending === "successor") {
+    // Phase 5: SUCCESSOR 固有の演出(扉の前でノック → 暗転 → `LOKI'S GAMBIT / SUCCESSOR`、`docs/05`)。
+  }
 }
 
 function main(): void {
@@ -873,7 +891,8 @@ function main(): void {
     resultOverlayEl: defenseResult,
     mobileExecBtn: defenseMobileExecBtn,
     mobileClearBtn: defenseMobileClearBtn,
-  });
+    // gameState は AEGIS Final の trace / connect がルート確定に使う(Phase 5)。
+  }, gameState);
 
   const terminal = new Terminal(screen, input, prompt, session, missions, chatManager, bankManager, {
     modeToggleEl: modeToggle,
@@ -1117,41 +1136,41 @@ function main(): void {
     missions.accept(missionId);
 
     if (mission.kind === "defense") {
+      const isFinalShowdown = mission.id === "final-showdown";
+
+      // CONTRACTOR は AEGIS Final へ進まない(`docs/10` `docs/13`)。G_KEY 完遂で
+      // `garethChainStatus === "contractor"` が立っていたら、Final をスキップして
+      // そのままエンディング分岐へ(`resolveEnding` が contractor を最優先で拾う)。
+      // NOTE: G_KEY ミッション自体と前金演出は Phase 5 の後続 Step。現状 contractor を
+      // 立てる導線が無いため、この分岐は当面デッドだが先に配線しておく。
+      if (isFinalShowdown && gameState.data.garethChainStatus === "contractor") {
+        missions.markCompleted(mission.id);
+        showView("mail");
+        void playEndingSequence(gameState, thoughts).then((ending) => runEndingEpilogue(ending));
+        return;
+      }
+
       showView("defense");
       if (NAV_MISSION_IDS.has(mission.id) && !mission.completed) {
         missionNav.show(mission);
       } else {
         missionNav.hide();
       }
-      // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化。
-      // 入門編チュートリアル追加を機にRecordへ整理し、三項演算子のネストを解消した)。
+      // 訓練用の防御ミッションはmission.id別にシナリオを出し分ける(2026-07-28、ボス2訓練追加に伴い一般化)。
       // 未定義のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、DefenseConsole.start既定値)のまま。
-      // ラスボス(final-showdown)だけは受注(=挑戦)時点の状態を見る動的分岐が必要なため、
-      // Recordには含めず特別扱いのままにする。Phase 2で `garethChainStatus === "contractor"` 判定に
-      // 置き換えたが、CONTRACTORはPhase 5まで立たないため当面は常にロキ側シナリオになる
-      // (v2ではそもそも政府側戦力シナリオは存在しない。`createFinalGovForcesScenario` はPhase 5で撤去候補)。
-      const isFinalShowdown = mission.id === "final-showdown";
+      // AEGIS Final(final-showdown)は `routeActions` 付きの専用シナリオを使う(Phase 5)。
       const scenarioFactory: (() => DefenseScenario) | undefined = isFinalShowdown
-        ? gameState.data.garethChainStatus === "contractor"
-          ? createFinalGovForcesScenario
-          : createFinalLokiScenario
+        ? createAegisFinalScenario
         : DEFENSE_SCENARIOS_BY_MISSION_ID[mission.id];
       defenseConsole.start((won) => {
         if (won) {
           missions.markCompleted(mission.id);
           if (isFinalShowdown) {
+            // trace / connect でルートが確定していなければ = BLOCK で通常勝利した = NORMAL
+            // (知識 ≠ 選択。`trueEvidence` が揃っていても block すれば normal、`docs/09`)。
+            if (gameState.data.routeLock === "none") lockRoute(gameState, "block");
             showView("mail");
-            void playEndingSequence(gameState, thoughts).then((ending) => {
-              // 入力方式による演出(旧: バッドエンドで unlockPartsMode、trueエンドで fused)は
-              // Phase 3 で撤去。v2 の各ルート固有の演出は Phase 5 でここに実装する。
-              if (ending === "contractor") {
-                // Phase 5: CONTRACTOR 固有の演出をここへ。
-              } else if (ending === "true") {
-                // Phase 5: TRUE 固有の演出(Insight Notification を含む UI が消える 等)をここへ。
-              } else if (ending === "successor") {
-                // Phase 5: SUCCESSOR 固有の演出(扉の前でノック → 暗転)をここへ。
-              }
-            });
+            void playEndingSequence(gameState, thoughts).then((ending) => runEndingEpilogue(ending));
             return;
           }
         }

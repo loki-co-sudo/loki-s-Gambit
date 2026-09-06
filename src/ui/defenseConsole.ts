@@ -1,5 +1,11 @@
-import { DefenseCommandContext, DEFENSE_COMMANDS, runDefenseLine } from "../defense/commands";
+import {
+  DefenseCommandContext,
+  DEFENSE_COMMANDS,
+  isDefenseCommandAvailable,
+  runDefenseLine,
+} from "../defense/commands";
 import { createBoss1Scenario, DefenseEngine, DefenseScenario, KILL_CHAIN_STAGES } from "../defense/engine";
+import { GameState } from "../state/gameState";
 import { BuilderCommand } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements } from "./consoleBase";
 
@@ -25,9 +31,14 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   /** 時間制限なしのチュートリアルで、どのコマンド名の解説(`DefenseCommand.tutorialNote`)を
    *  既に表示したか(2026-07-28新設)。コマンド名ごとに一度だけ表示するための管理。 */
   private explainedCommands = new Set<string>();
+  /** AEGIS Final の `trace` / `connect` がルート確定に使う。ボス1〜3では渡さない(undefined)。 */
+  private readonly gameState?: GameState;
+  /** TRUST PROPAGATION(`docs/04`)の仮組み表示に使う、まだ COMPROMISED になっていない地域。 */
+  private trustRegionsRemaining: string[] = [];
 
-  constructor(el: DefenseConsoleElements) {
+  constructor(el: DefenseConsoleElements, gameState?: GameState) {
     super(el);
+    this.gameState = gameState;
     this.setPrompt(PROMPT);
   }
 
@@ -47,6 +58,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       onStageAdvance: () => {
         this.renderStageBar();
         this.printError("--- 侵攻が一段階進行した ---");
+        this.advanceTrustPropagation();
       },
       onWin: () => this.finish(true),
       onLose: () => this.finish(false),
@@ -55,11 +67,18 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       engine: this.engine,
       print: (line = "") => this.print(line),
       printError: (line = "") => this.printError(line),
+      // AEGIS Final のシナリオでのみ gameState を渡す(trace / connect のルート確定用)。
+      gameState: this.engine.routeActions ? this.gameState : undefined,
     };
 
     this.print(`インシデント発生: ${this.engine.title}`);
     this.print("ps / ss / crontab -l で調査し、kill / block / remove で対応せよ。");
     this.print("キルチェーンが最終段階に達する前に、悪性のプロセス・通信・永続化を全て断つこと。");
+    if (this.engine.routeActions) {
+      this.print("");
+      this.print("[AEGIS] TRUST PROPAGATION: UK COMPROMISED / EU PENDING / US PENDING / CLOUD PENDING / TELCO PENDING / ENERGY PENDING");
+      this.trustRegionsRemaining = ["EU", "US", "CLOUD", "TELCO", "ENERGY"];
+    }
     this.print("");
     this.renderStageBar();
     this.applyMode("typed", { silent: true });
@@ -100,23 +119,31 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     }
   }
 
+  /** TRUST PROPAGATION(`docs/04`)の仮組み。侵攻が一段進むごとに地域を1つ COMPROMISED にする。 */
+  private advanceTrustPropagation(): void {
+    const region = this.trustRegionsRemaining.shift();
+    if (region) this.printError(`[AEGIS] TRUST PROPAGATION: ${region} COMPROMISED`);
+  }
+
   protected buildCommandSpecs(): BuilderCommand[] {
     if (!this.ctx) return [];
     const ctx = this.ctx;
-    return [...DEFENSE_COMMANDS.values()].map((cmd) => ({
-      name: cmd.name,
-      summary: cmd.summary,
-      usage: cmd.usage,
-      // 防御コマンドは少数の一体化した対応セットのため、標準/ツールに分けずタブは出さない。
-      category: "コマンド",
-      slots: (cmd.parts ?? []).map((slot) => ({
-        label: slot.label,
-        choices: slot.getChoices(ctx),
-        allowFreeText: slot.allowFreeText,
-        freeTextPlaceholder: slot.freeTextPlaceholder,
-        optional: slot.optional,
-      })),
-    }));
+    return [...DEFENSE_COMMANDS.values()]
+      .filter((cmd) => isDefenseCommandAvailable(cmd, ctx))
+      .map((cmd) => ({
+        name: cmd.name,
+        summary: cmd.summary,
+        usage: cmd.usage,
+        // 防御コマンドは少数の一体化した対応セットのため、標準/ツールに分けずタブは出さない。
+        category: "コマンド",
+        slots: (cmd.parts ?? []).map((slot) => ({
+          label: slot.label,
+          choices: slot.getChoices(ctx),
+          allowFreeText: slot.allowFreeText,
+          freeTextPlaceholder: slot.freeTextPlaceholder,
+          optional: slot.optional,
+        })),
+      }));
   }
 
   protected submitLine(value: string): void {

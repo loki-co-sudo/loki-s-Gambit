@@ -229,15 +229,25 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 
 ## ラスボスと3エンディング(2026-07-28新設、プロトタイプ)
 
-> **設計資料v2への移行中(2026-09-06〜、Phase 2完了時点)**: v2では **4ルート**(`RouteLock = normal / successor / true / contractor`)で、Gareth Ending(旧「バッドエンド」)は BAD END とは呼ばない。エンディング判定は `resolveEnding()`(`src/state/gameState.ts`)に一本化した(優先順位 CONTRACTOR > TRUE > SUCCESSOR > NORMAL、`docs/10`)。**Phase 2 時点で実際に到達できるのは NORMAL のみ**——CONTRACTOR は Phase 5 の Gareth 状態機械、TRUE は Phase 4 の Evidence Observation + Phase 5 の AEGIS Final での能動的行動、SUCCESSOR は Phase 5 の必須Trace完遂が前提。以下の記述は旧プロトタイプの実装で、`docs/15_実装ロードマップ.md` の Phase 4・5 で作り替える。
+> **設計資料v2への移行中(2026-09-06〜、Phase 5 Step 1完了時点)**: v2では **4ルート**(`RouteLock = normal / successor / true / contractor`)で、Gareth Ending(旧「バッドエンド」)は BAD END とは呼ばない。エンディング判定は `resolveEnding()`(`src/state/gameState.ts`)に一本化(優先順位 CONTRACTOR > TRUE > SUCCESSOR > NORMAL、`docs/10`)。ルート確定は `src/state/routeDecision.ts` の `lockRoute()` が一元管理する(下記)。**play で実際に到達できるのは当面 NORMAL のみ**——`trace`(SUCCESSOR)は `successorTrace` 4要素、`connect HOST`(TRUE)は `trueEvidence` 4条件が前提で、観測点の実装は `docs/15` Phase 5 の後続 Step。CONTRACTOR は G_KEY ミッション(後続 Step)で `garethChainStatus` が立つ。テストではルート判定を全経路検証済み。
+
+### AEGIS Final のルート確定(2026-09-06、Phase 5 Step 1、`docs/04` `docs/05` `docs/07` `docs/10`)
+
+- **最終局面ミッション(`final-showdown`、`missions/missionManager.ts`)**: `kind: "defense"`。メールを開くと防御コンソールで **AEGIS Final**(`createAegisFinalScenario`、`src/defense/engine.ts`、`DefenseScenario.routeActions: true`)が起動する。前提は `repeat-offender`(ショック)の完了のみ。シナリオ内容は旧 `createFinalLokiScenario` を踏襲(`nginx: worker process` の偽装 + `rsync-daemon` の重複PID)。旧 `createFinalGovForcesScenario`(政府側戦力)は v2 に無いため撤去。
+- **CONTRACTOR は AEGIS Final へ進まない**(`docs/10` `docs/13`): G_KEY 完遂で `garethChainStatus === "contractor"` が立っていたら、`main.ts` の `onStartMission` が Final をスキップして直接エンディング分岐へ。
+- **Final 中の3つの帰結**(防御コマンド `src/defense/commands.ts`、`finalOnly: true` で AEGIS Final のシナリオでのみ有効。ボス1〜3では一覧・パーツ・実行すべて不可):
+  - `block`(既存コマンド): 悪性のプロセス・通信・永続化をすべて断って通常勝利 → **NORMAL**。`main.ts` が勝利時に `routeLock === "none"` なら `lockRoute(gs, "block")` を呼ぶ。
+  - `trace`: `successorTrace` 4要素(fingerprint / infrastructure / timing / liveTrace)がすべて揃っていれば物理的位置を解決 → **SUCCESSOR**。欠けていれば `docs/05` 相当の失敗メッセージを出し fight は継続(「その手があること」に気づける = Successor が Normal の次に見つかりやすい理由)。
+  - `connect HOST`: `trueEvidence` 4条件がすべて揃っていれば hidden target `HOST` がパーツ選択に出現し、接続で **TRUE** 確定。揃っていなければ `HOST` は存在しない。
+  - `trace` / `connect` の成功は `DefenseEngine.resolveExternally()` で全キルチェーンを潰さずに勝利判定する(悪性対象は書き換えない)。
+- **ルート確定は `lockRoute(gs, action)`(`src/state/routeDecision.ts`)に一元化**: 一度確定したら no-op(冪等)。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取らない限り NORMAL のまま(**知識 ≠ 選択**、`docs/09`)。`recordGarethCompletion` / `recordGarethSkip`(2回連続スルー → `arrest_pending`)/ `lockContractor` も同ファイルの純粋関数。
+- **TRUST PROPAGATION**(`docs/04`): AEGIS Final では侵攻が一段進むごとに地域を1つ `COMPROMISED` 表示する仮組み(`DefenseConsole.advanceTrustPropagation`、`onStageAdvance` に相乗り)。
+- **`connect` の前段**(`p960-ctrl LIVE` の観測 → telemetry コンポーネントを stage → 次の sync で `HOST` 出現、`docs/07`)は後続 Step。現状は 4 Evidence を前提に直接 `connect` できる骨組み。
+
+以下は旧プロトタイプの記述で、`docs/15_実装ロードマップ.md` Phase 5 の後続 Step で作り替える。
 
 design memo「第4幕・クライマックス」のラスボス戦・エンディング分岐をプロトタイプ実装した。新規のエンディング専用ビューは設けず(advisor提案: プロトタイプ段階ではペイロードに見合わない)、既存のThoughtWindowで完結させている。
 
-- **最終局面ミッション(`final-showdown`、`missions/missionManager.ts`)**: `kind: "defense"`のミッションで、社内セキュリティチームからの「決着をつける」メールを開くとそのまま防御コンソールが起動する。**前提は`repeat-offender`(ショック)の完了のみ**——バイト連鎖の進行度やボス2・3の勝敗に関わらず到達できる(advisor指摘: ボス戦は敗退・退出が可能なため、`bossesCleared`に依存すると特定のボスを取りこぼしたプレイヤーが詰む)。依頼文自体は相手がロキか政府側の戦力かに関わらず矛盾しない中立的な書き方にしてある(下記参照)。
-- **2種類のシナリオ(`src/defense/engine.ts`)**: 受注(=挑戦)時点の`gameState.data.garethChainStatus === "contractor"`を見て出し分ける(Phase 2でこの判定に変更。CONTRACTORはPhase 5まで立たないため当面は常にロキ側)。
-  - **`createFinalLokiScenario`(通常エンド/trueエンドのルート)**: 「決着 — ロキ、最後の抵抗」。ボス2の偽装(`nginx: worker process`という無害なWebワーカー名に化けた本物の足場)とボス3の重複PID(`rsync-daemon`が2つ)を組み合わせた集大成の構成。C2ポートはボス3の53に加え8443(HTTPS偽装のさらに一段深い変種)を新設。
-  - **`createFinalGovForcesScenario`(バッドエンドのルート)**: 「決着 — 追跡者たち」。design memo段階7の通り、バイト連鎖の最終段階まで進めていた場合は対峙する相手がロキから政府側の戦力に切り替わる。ロキの巧妙な偽装と違い、物量と正面突破が持ち味という差別化(`endpoint-agent`という露骨な監視ツールが2重に常駐)。
-  - 新規エンジン機構は追加せず、ボス1〜3と同じ静的シナリオの仕組みのみで表現している(既定パターンの踏襲)。
 - **エンディング分岐の優先順位(`playEndingSequence`、`main.ts` → `resolveEnding()`、`src/state/gameState.ts`)**: CONTRACTOR → TRUE → SUCCESSOR → NORMAL の順(`docs/10`「Final優先」)。CONTRACTOR が最優先なのは、AEGIS Final の前に確定するため(G_KEY完遂 = Final に進まない)。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取って `routeLock` が立たなければ NORMAL(知識 != 選択、`docs/09`)。
 - **エピローグ独白**: ラスボス勝利直後、ThoughtWindowで短い独白を流す(`resolveEnding()`の4値に対応、SUCCESSORはPhase 5で本実装するまでの仮独白)。
   - **CONTRACTOR**(旧「バッドエンド」): 「……気づけば、いつの間にか元通りだった」。旧実装ではここで入力方式の"滑らかさ"を戻す演出(`unlockPartsMode()`)を入れていたが、Phase 3で撤去。ルート固有の演出はPhase 5でつけ直す。
@@ -265,7 +275,7 @@ True End の知識条件は、旧実装の「特定コマンド・特定パス�
 - **配線**: `CommandContext` に `printContent(line)` を新設。`cat` と `grep` のヒット行だけがこれを通り、Terminal 側で `print` + `observeEvidence` を実行する。`echo` や「一致する行なし」等のエラーメッセージは素の `print` のままで、ユーザーが打った文字列が画面に出ても観測にはならない(`docs/10` が禁じるのは「コマンド名で固定した判定」で、内容ベースは可)。将来 `less` / `head` / `strings` を足したら `printContent` を使えば自動で qualify する。`ls` はファイル名しか出さないので立たない。
 - **4つの証拠(スケルトン配置、`docs/07`)**: RESIDUAL=`/mnt/runtime/.cache/71/.text`(前 Subject 71 の残骸)、BRIDGE=`/root/memory/.route`(`source=p960-ctrl` の制御経路)、WINDOW=`/root/memory/next/.frag`(Subject 71 の断片)、CONTROL=`/root/memory/.session.log`。**CONTROL だけは `shockOccurred` が立つまで存在しない**(ショックの制御側の記録なので、序盤に `ls -a` で見えると中央ギミックのリークになる。`main.ts` の shock ハンドラが `VirtualFileSystem.writeFile` で動的に追加し、`toJSON` で永続化される)。
 - **観測時の演出**: 初めて観測した証拠に応じて、主人公の一言解釈を Insight Notification(上記)で出す(仮テキスト)。
-- **これが揃っても自動で True にはならない**(`docs/09` 知識 != 選択)。AEGIS Final 中に `CONNECT -> HOST` を能動的に選んで初めて `routeLock = "true"` になる(Phase 5)。証拠の各章ホストへの再配置、BRIDGE の2段階化(別探索で `p960-ctrl` を発見)、CONTROL の「K04後に再探索」の文脈付けも Phase 5。
+- **これが揃っても自動で True にはならない**(`docs/09` 知識 != 選択)。AEGIS Final 中に防御コマンド `connect HOST` を能動的に実行して初めて `routeLock = "true"` になる(`lockRoute`、Phase 5 Step 1で配線済み。上記「AEGIS Final のルート確定」)。4条件が揃っていなければ `HOST` はパーツ選択に出ない。証拠の各章ホストへの再配置、BRIDGE の2段階化(別探索で `p960-ctrl` を発見)、CONTROL の「K04後に再探索」の文脈付け、`connect` の前段(telemetry stage → `HOST` 出現)は Phase 5 の後続 Step。
 - **検証**(`src/state/evidence.test.ts`): マーカー判定・大小文字無視・冪等・`cat`/`grep` 配線・`echo` では立たないこと・grep 空振りでは立たないこと。さらに `docs/11` 明記の**統合ウォーク**——初期VFS(+shock後のCONTROL)の証拠4ファイル以外を全て `cat` して `trueEvidence` が全 false のまま、を検証。
 
 `submit`は現在、受注済み・未完了・かつ解答判定つきのミッション(ミッション0・1・4)の中から、入力値と一致する解答を持つものを探して完了させる汎用実装(`MissionManager.submit`)になっている。成功時の演出(装飾ログ・CHATメッセージ・BANK報酬)は各ミッション定義の`submit`設定(`missions/missionManager.ts`)にひもづく。
@@ -330,7 +340,7 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 - **対応の途中でも「リタイア」ボタン(ヘッダー右上)でMAILへ戻れる**(`DefenseConsole.retire`)。ミッションは未完了のままになり、後でメールを開き直せば最初からやり直せる。MAIL/TERMINALタブで直接離脱した場合も、バックグラウンドでキルチェーンが進み続けないよう自動的に停止する(`showView`内の安全策)。
 - **入門編(`defense-tutorial`)は時間制限なし・解説付き(2026-07-28新設)**: `DefenseScenario.untimed`をtrueにすると、時間経過によるキルチェーンの自動進行も、無害な対象への誤操作によるペナルティ進行も発生しない(`DefenseEngine.advanceStage`が早期returnする)。ヘッダーの残り時間表示も「時間制限なし」になる。加えて、`ps`/`ss`/`crontab -l`/`kill`/`block`/`remove`のそれぞれについて、初めて実行した時だけ「何を分析して/何を実行するコマンドか」の解説(`DefenseCommand.tutorialNote`)が1回表示される(`DefenseConsole`がコマンド名ごとに表示済みを管理)。他の(時間制限ありの)シナリオでは一切表示されない。
 
-**現時点でのプロトタイプ上の簡略化・要煮詰め**: シナリオはボス1「侵入検知」・ボス2「なりすまし」・ボス3「幾重の永続化」の3種類を実装済み(3つのボス戦への割り当てはこれで出揃った)・MAILの文面はストーリー上の位置づけを固定しない中立的な「訓練」の体裁にしてある（`ストーリー・ゲームシステム設計メモ.md` の「防御パートの設計」参照）。
+**現時点でのプロトタイプ上の簡略化・要煮詰め**: シナリオはボス1「侵入検知」・ボス2「なりすまし」・ボス3「幾重の永続化」+ **AEGIS Final**(`routeActions` 付き、上記「AEGIS Final のルート確定」)を実装済み・MAILの文面はストーリー上の位置づけを固定しない中立的な「訓練」の体裁にしてある（`ストーリー・ゲームシステム設計メモ.md` の「防御パートの設計」参照）。
 
 ## ビジュアルデザイン
 

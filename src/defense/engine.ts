@@ -54,6 +54,9 @@ export interface DefenseScenario {
    *  発生しない(2026-07-28新設、時間制限なしのチュートリアル向け)。誤操作時のエラー
    *  メッセージ("これは正規のプロセスだった"等)自体は変えず、それ自体を学びとして提示する。 */
   untimed?: boolean;
+  /** trueの場合、AEGIS Final 専用の `trace` / `connect` コマンドが使える(2026-09-06新設、
+   *  Phase 5)。ボス1〜3では未使用。ルート確定(successor / true)はこのシナリオでのみ起きる。 */
+  routeActions?: boolean;
 }
 
 export function createBoss1Scenario(): DefenseScenario {
@@ -281,19 +284,23 @@ export function createBoss3StoryScenario(): DefenseScenario {
 }
 
 /**
- * ラスボス戦(design memo「第4幕・クライマックス」)。`garethChainStatus !== "contractor"` の
- * ルート、つまり最後まで対峙する相手がロキ本人のケース(v2ではこれがAEGIS Final。Phase 5で
- * TRUST PROPAGATION表示 + BLOCK/TRACE/CONNECT HOST の3帰結へ作り替える)。ボス2(なりすまし)の偽装と
- * ボス3(幾重の永続化)の多重根絶を組み合わせ、これまでの学びを総動員させる構成にした
- * (新規エンジン機構は追加せず、ボス1〜3と同じ静的シナリオの仕組みのみで表現する既定パターンを踏襲)。
- * `nginx: worker process`という一見無害なWebワーカー名で偽装した本物の足場(ボス2型の
- * トリック)と、`rsync-daemon`の重複PID(ボス3型のトリック)を同時に仕込んである。
- * C2ポートは53(ボス3から継続)に加え、8443(HTTPS偽装のさらに一段深い変種)を新設。
+ * AEGIS Final(`docs/03` Chapter 7、`docs/04`)。対峙する相手はロキ本人 = AEGIS Trust Network
+ * への攻撃。ボス2(なりすまし)の偽装とボス3(幾重の永続化)の多重根絶を組み合わせた総力戦の
+ * 静的シナリオに、Phase 5 で `routeActions: true` を付けた。
+ * - `block`(既存)で悪性のプロセス・通信・永続化をすべて断てば通常勝利 → NORMAL。
+ * - `trace`(`successorTrace` 4要素が必要)で物理的位置を解決 → SUCCESSOR。
+ * - `connect HOST`(`trueEvidence` 4条件が必要)で hidden target へ接続 → TRUE。
+ * ルート確定は `src/state/routeDecision.ts` の `lockRoute` が一元管理する(知識 ≠ 選択)。
+ * `nginx: worker process`(ボス2型の偽装)と `rsync-daemon` の重複PID(ボス3型)を仕込んである。
+ * NOTE: 骨組み段階。TRUST PROPAGATION 表示は DefenseConsole 側で `onStageAdvance` に相乗り
+ * させた仮組み。`docs/07` の「telemetry コンポーネントを stage → 次の sync で HOST 出現」の
+ * 段取りは後続 Step で `connect` の前段として作る(現状は 4 Evidence を前提に直接 `connect`)。
  */
-export function createFinalLokiScenario(): DefenseScenario {
+export function createAegisFinalScenario(): DefenseScenario {
   return {
-    title: "決着 — ロキ、最後の抵抗",
+    title: "AEGIS TRUST NETWORK — 緊急対応",
     stageDurationMs: 110_000,
+    routeActions: true,
     processes: [
       { pid: 210, name: "sshd", malicious: false, killed: false, discovered: false },
       { pid: 512, name: "systemd-journald", malicious: false, killed: false, discovered: false },
@@ -331,54 +338,6 @@ export function createFinalLokiScenario(): DefenseScenario {
       {
         id: "pers-4",
         description: "systemctl enable nginx-helper.service",
-        malicious: true,
-        removed: false,
-        discovered: false,
-      },
-    ],
-  };
-}
-
-/**
- * ラスボス戦、`garethChainStatus === "contractor"` のルート(旧: バイト連鎖段階7)。
- * 対峙する相手がロキから政府側の戦力に切り替わる。
- * NOTE: v2にはこの政府側戦力シナリオは存在しない(Final相手は常にロキ = AEGIS攻撃)。
- * Phase 5でこのシナリオごと撤去する候補。ロキの手口(巧妙な
- * 偽装)と違い、物量と正面突破が持ち味の相手という差別化にしてある(偽装の凝った罠は減らし、
- * その分Kill-chain上の破壊力そのもので押してくる)。
- */
-export function createFinalGovForcesScenario(): DefenseScenario {
-  return {
-    title: "決着 — 追跡者たち",
-    stageDurationMs: 100_000,
-    processes: [
-      { pid: 300, name: "sshd", malicious: false, killed: false, discovered: false },
-      { pid: 900, name: "auditd", malicious: false, killed: false, discovered: false },
-      { pid: 5501, name: "endpoint-agent", malicious: true, killed: false, discovered: false },
-      { pid: 5502, name: "endpoint-agent", malicious: true, killed: false, discovered: false },
-    ],
-    connections: [
-      { id: "conn-1", remoteIp: "51.15.0.20", port: 443, malicious: true, blocked: false, discovered: false },
-      { id: "conn-2", remoteIp: "51.15.0.21", port: 22, malicious: true, blocked: false, discovered: false },
-    ],
-    persistence: [
-      {
-        id: "pers-1",
-        description: "0 3 * * * /usr/sbin/logrotate",
-        malicious: false,
-        removed: false,
-        discovered: false,
-      },
-      {
-        id: "pers-2",
-        description: "*/2 * * * * /opt/endpoint-agent/sync --covert",
-        malicious: true,
-        removed: false,
-        discovered: false,
-      },
-      {
-        id: "pers-3",
-        description: "@reboot /opt/endpoint-agent/persist.sh",
         malicious: true,
         removed: false,
         discovered: false,
@@ -490,6 +449,20 @@ export class DefenseEngine {
 
   get isUntimed(): boolean {
     return this.scenario.untimed ?? false;
+  }
+
+  /** AEGIS Final(`routeActions`)か。`trace` / `connect` の可否判定に使う。 */
+  get routeActions(): boolean {
+    return this.scenario.routeActions ?? false;
+  }
+
+  /**
+   * `trace` / `connect` が Final を解決した場合に呼ぶ(2026-09-06新設、Phase 5)。
+   * キルチェーンを全部潰さなくても、その1手で決着 = 通常勝利と同じ扱いにする
+   * (悪性対象を勝手に処理済みへ書き換えたりはしない)。
+   */
+  resolveExternally(): void {
+    this.win();
   }
 
   /** キルチェーンを1段階進める。通常は時間切れで、過剰反応時はペナルティとして呼ばれる。
