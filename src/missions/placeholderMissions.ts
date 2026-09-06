@@ -109,7 +109,7 @@ function defensePlaceholder(opts: PlaceholderOpts & { skipCompletionFx?: boolean
 /**
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
- * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts` で本実装済み):
+ * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 は `chapter3.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -124,13 +124,9 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // (M05 EASY MONEY = gig-osint-intake / M06 PRIVILEGE = privilege-escalation /
   //  Ch2 practice = persistence-check / K01 CLEAN TRACE = repeat-offender は既存ミッション)
   // --- Chapter 3 SHADOW ---
-  defensePlaceholder({
-    id: "m08-incident-response",
-    slot: "M08 INCIDENT RESPONSE",
-    requiresMissionId: "repeat-offender",
-    displayOrder: 30,
-    timestamp: "07/19 10:00",
-  }),
+  // M08 INCIDENT RESPONSE は Phase 5 Step 5 unit 4 で本実装へ差し替え済み
+  // (`chapter3.ts` の CHAPTER3_MISSIONS、kind: "defense")。前提チェーンの1つ前は
+  // repeat-offender のまま。防御シナリオは main.ts の DEFENSE_SCENARIOS_BY_MISSION_ID。
   // (C01 NADIA / M09 SHADOW CONTACT = shadow-contact は既存ミッションが兼ねる)
   terminalPlaceholder({
     id: "k02-loki",

@@ -33,6 +33,8 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   private explainedCommands = new Set<string>();
   /** AEGIS Final の `trace` / `connect` がルート確定に使う。ボス1〜3では渡さない(undefined)。 */
   private readonly gameState?: GameState;
+  /** 勝利時、`>>> 対応完了` の直後に添える1行(報酬の [BANK] 行など)。省略時は何も足さない。 */
+  private winNotice: string | null = null;
   /** TRUST PROPAGATION(`docs/04`)の仮組み表示に使う、まだ COMPROMISED になっていない地域。 */
   private trustRegionsRemaining: string[] = [];
 
@@ -44,9 +46,14 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
 
   /** scenarioFactory省略時は訓練用のcreateBoss1Scenarioのまま。ストーリー上のボス戦
    *  (ショック演出後のボス1、今後のボス2・3)は個別のシナリオを渡す(2026-07-27新設)。 */
-  start(onFinish: (won: boolean) => void, scenarioFactory: () => DefenseScenario = createBoss1Scenario): void {
+  start(
+    onFinish: (won: boolean) => void,
+    scenarioFactory: () => DefenseScenario = createBoss1Scenario,
+    winNotice: string | null = null,
+  ): void {
     this.onFinish = onFinish;
     this.scenarioFactory = scenarioFactory;
+    this.winNotice = winNotice;
     this.explainedCommands.clear();
     // 入力行は画面(screenEl)の子要素として常駐しているため、それ以外の出力行だけを消す。
     this.el.screenEl.querySelectorAll(".line").forEach((el) => el.remove());
@@ -169,6 +176,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     this.print("");
     if (won) {
       this.print(">>> 対応完了。侵入を排除した。");
+      if (this.winNotice) this.print(this.winNotice);
     } else {
       this.printError(">>> 対応失敗。目標を奪われた。");
     }
@@ -197,7 +205,9 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       retryBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         const onFinish = this.onFinish;
-        if (onFinish) this.start(onFinish, this.scenarioFactory);
+        // winNotice(報酬の [BANK] 行など)もリトライ後まで引き継ぐ。3引数目を省略すると
+        // start が null で上書きし、リトライで勝ったときに勝利ログの [BANK] 行が消える。
+        if (onFinish) this.start(onFinish, this.scenarioFactory, this.winNotice);
       });
       actions.appendChild(retryBtn);
     }

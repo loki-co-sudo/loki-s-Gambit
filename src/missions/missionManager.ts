@@ -1,5 +1,6 @@
 import { CHAPTER1_MISSIONS } from "./chapter1";
 import { CHAPTER2_MISSIONS } from "./chapter2";
+import { CHAPTER3_MISSIONS } from "./chapter3";
 import { FLAVOR_MAILS } from "./flavorMails";
 import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
@@ -97,6 +98,10 @@ export interface Mission {
    *  True では別人格のログ行として再読される、という docs/12 の建て付けを壊さないため)。
    *  発火は main.ts の2本目の onMissionCompleted リスナー(skipCompletionFx と独立)。 */
   insightOnComplete?: string;
+  /** kind: "defense" のミッションをクリアしたとき CHAT へ届ける1通(2026-09-06新設、Phase 5 Step 5 unit 4)。
+   *  submit ミッションの `submit.successChat` にあたるもの。防御ミッションは submit を持たないため
+   *  Mission 直下に置き、main.ts の防御コンソール onFinish(勝利)から `reward` と一緒に発火する。 */
+  completionChat?: { channelId: string; text: string };
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -338,6 +343,9 @@ export class MissionManager {
     // Chapter 2 SIDE JOBS の M04 EXPOSED REPOSITORY(依頼者 Maya)。
     // Phase 5 Step 5 unit 3 で仮ミッションから差し替えた。詳細は `chapter2.ts` 参照。
     ...CHAPTER2_MISSIONS.map((m) => ({ ...m })),
+    // Chapter 3 SHADOW の M08 INCIDENT RESPONSE(kind: "defense"、依頼者 社内セキュリティチーム)。
+    // Phase 5 Step 5 unit 4 で仮ミッションから差し替えた。詳細は `chapter3.ts` 参照。
+    ...CHAPTER3_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",
       title: "ミッション2: 特権昇格",

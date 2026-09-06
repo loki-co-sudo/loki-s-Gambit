@@ -1132,6 +1132,13 @@ function main(): void {
         ? createAegisFinalScenario
         : DEFENSE_SCENARIOS_BY_MISSION_ID[mission.id];
       const isTheGambit = mission.id === "k04-the-gambit";
+      // ストーリー防御ミッション(M08 / M12 等)がクリア時に払う報酬(`Mission.reward`)。
+      // submit ミッションと違い防御にはターミナル出力が無いため、勝利ログに [BANK] 行を添える
+      // (実入金は onFinish の勝利分岐で行う)。final-showdown / k04 は reward を持たない。
+      const defenseReward = mission.kind === "defense" ? mission.reward : undefined;
+      const winNotice = defenseReward
+        ? `[BANK] 報酬 +£${defenseReward.amount.toLocaleString("en-GB")}が振り込まれた。`
+        : null;
       defenseConsole.start((won) => {
         // 勝利時の後処理は一度だけ。K04 ショック / エンディング演出は数秒走る間も
         // 「対応成功 / 退出する」オーバーレイが生きているため、二度タップで playShockSequence や
@@ -1166,9 +1173,17 @@ function main(): void {
             });
             return;
           }
+          // 通常のストーリー防御ミッション(M08 INCIDENT RESPONSE 等)。報酬入金と、
+          // 依頼者からのクリア CHAT(submit ミッションの successChat にあたるもの)。
+          if (defenseReward) {
+            bankManager.deposit(defenseReward.label, defenseReward.amount);
+          }
+          if (mission.completionChat) {
+            chatManager.addMessage(mission.completionChat.channelId, mission.completionChat.text);
+          }
         }
         showView("mail");
-      }, scenarioFactory);
+      }, scenarioFactory, winNotice);
       return;
     }
 

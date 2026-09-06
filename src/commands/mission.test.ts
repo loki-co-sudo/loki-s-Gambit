@@ -233,6 +233,33 @@ describe("Chapter 2 M04 EXPOSED REPOSITORY (Phase 5 Step 5 unit 3)", () => {
   });
 });
 
+describe("Chapter 3 M08 INCIDENT RESPONSE (Phase 5 Step 5 unit 4)", () => {
+  const m08 = () => new MissionManager().missions.find((x) => x.id === "m08-incident-response");
+
+  it("kind: defense / 前提 repeat-offender / スパインの id・表示順を維持、submit は持たない", () => {
+    const mission = m08();
+    expect(mission?.kind).toBe("defense");
+    expect(mission?.requiresMissionId).toBe("repeat-offender");
+    expect(mission?.mail.displayOrder).toBe(30);
+    expect(mission?.submit).toBeUndefined();
+  });
+
+  it("依頼者は社内セキュリティチーム、クリア報酬と completionChat を持つ", () => {
+    const mission = m08();
+    expect(mission?.mail.from).toBe("root@corpsec.co.uk");
+    expect(mission?.reward?.amount).toBe(600);
+    expect(mission?.completionChat?.channelId).toBe("security-team");
+    expect(mission?.completionChat?.text).toBeTruthy();
+  });
+
+  it("仮ミッション一覧から外れ、依頼メールにプレースホルダー文言を含まない", () => {
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m08-incident-response")).toBe(false);
+    const body = (m08()?.mail.body ?? []).join("\n");
+    expect(body).not.toContain("プレースホルダー");
+    expect(body).not.toContain("未実装");
+  });
+});
+
 describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
   const onboarding = () => new MissionManager().missions.find((m) => m.id === "onboarding");
 
