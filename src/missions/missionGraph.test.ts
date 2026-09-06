@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MissionManager } from "./missionManager";
+import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 
 /**
  * Phase 5 Step 2+3(章立て再構成)のグラフ検証。
@@ -146,10 +147,9 @@ describe("mission graph (Phase 5 Step 2+3 章立て再構成)", () => {
     // ショック後の independent モード(コマンドビルダー)は discoveredAnswers にある値しか
     // 解答候補に出せない。仮ミッションの解答 "done" が画面に出ないと先へ進めなくなるため、
     // 開始時に briefing を出力する設定(revealBriefingInTerminal)と、briefing 文言に解答が
-    // 含まれることの両方を保証する。
-    const placeholders = mgr.missions.filter(
-      (m) => m.id.match(/^(m0[234]|m1[0-6]|k0[234]|c0[234])/) && m.submit,
-    );
+    // 含まれることの両方を保証する。本実装済みのミッション(chapter1.ts 等)は対象外。
+    const placeholderIds = new Set(PLACEHOLDER_MISSIONS.map((m) => m.id));
+    const placeholders = mgr.missions.filter((m) => placeholderIds.has(m.id) && m.submit);
     expect(placeholders.length).toBeGreaterThan(0);
     for (const m of placeholders) {
       expect(m.revealBriefingInTerminal, `${m.id} は revealBriefingInTerminal を持つべき`).toBe(true);

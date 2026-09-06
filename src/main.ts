@@ -12,6 +12,7 @@ import {
 } from "./defense/engine";
 import { CONTROL_LOG_PATH, CONTROL_SESSION_LOG, createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
+import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "./missions/chapter1";
 import { ChatManager } from "./missions/chatManager";
 import { MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
@@ -851,6 +852,14 @@ function main(): void {
       // 元のTERMINAL画面のまま、2026-07-31新設、ユーザー要望3)。
       if (choice === "mail") showView("mail");
     })();
+  });
+  // ミッション完了に紐づくコンテンツ副作用(Mission Clear 演出とは別系統。skipCompletionFx に
+  // 関係なく走らせる)。M02 完了で M03 が読む所見の下書きをローカルへ書き出す。初期 VFS に
+  // 置くと M02 を解く前に所見が読めてしまうため、ここで動的生成する。
+  missions.onMissionCompleted((mission) => {
+    if (mission.id === "m02-open-port") {
+      session.baseVfs.writeFile(INCIDENT_DRAFT_PATH, INCIDENT_DRAFT);
+    }
   });
   const missionNav = new MissionNav({
     overlayEl: missionNavOverlay,

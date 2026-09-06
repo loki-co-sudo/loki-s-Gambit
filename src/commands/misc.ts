@@ -26,19 +26,36 @@ export const ps: Command = {
   },
 };
 
+// サービス名 → LISTEN 行に出すプログラム名(root のときだけ表示)。未知のサービスは "-"。
+const NETSTAT_PROGRAMS: Record<string, string> = {
+  ssh: "842/sshd",
+  http: "910/nginx",
+  mysql: "1180/mariadbd",
+  ftp: "760/vsftpd",
+  redis: "990/redis-server",
+};
+
 export const netstat: Command = {
   name: "netstat",
   summary: "ネットワーク接続状態を表示する",
   usage: "netstat -tulpn",
   run(_args, ctx) {
+    // 接続中ホストの待ち受けポートを反映する(nmap で見えたポートと矛盾しないように)。
+    // ローカル(kali)や未知ホストは従来どおり 22/80 のフォールバック。
+    const { isRoot, hostname } = ctx.session.current;
+    const host = findHostByIp(hostname);
+    const ports = host?.ports ?? [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+    ];
     // 実際のnetstat同様、PID/Program名の列はroot権限がないと "-" になる。
-    const { isRoot } = ctx.session.current;
-    const sshProgram = isRoot ? "842/sshd" : "-";
-    const httpProgram = isRoot ? "910/nginx" : "-";
     ctx.print("Active Internet connections (only servers)");
     ctx.print("Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name");
-    ctx.print(`tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      ${sshProgram}`);
-    ctx.print(`tcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      ${httpProgram}`);
+    for (const { port, service } of ports) {
+      const program = isRoot ? NETSTAT_PROGRAMS[service] ?? "-" : "-";
+      const local = `0.0.0.0:${port}`.padEnd(23);
+      ctx.print(`tcp        0      0 ${local} 0.0.0.0:*               LISTEN      ${program}`);
+    }
     if (!isRoot) {
       ctx.print("(Not all processes could be identified, non-owned process info will not be shown, you would");
       ctx.print(" have to be root to see it all.)");

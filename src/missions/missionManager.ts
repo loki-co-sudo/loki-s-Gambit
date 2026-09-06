@@ -1,3 +1,4 @@
+import { CHAPTER1_MISSIONS } from "./chapter1";
 import { FLAVOR_MAILS } from "./flavorMails";
 import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
@@ -311,6 +312,11 @@ export class MissionManager {
         }),
       },
     },
+    // Chapter 1 ROOKIE の M02 OPEN PORT / M03 FIRST REPORT(依頼者 Maya)。
+    // Phase 5 Step 5 unit 1 で仮ミッションから差し替えた。詳細は `chapter1.ts` 参照。
+    // モジュール定数を直接広げると accepted/completed の可変フラグが MissionManager
+    // インスタンス間で共有されてしまうため、浅いコピーを取る(NEW GAME・テストの独立性)。
+    ...CHAPTER1_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",
       title: "ミッション2: 特権昇格",
@@ -1176,11 +1182,12 @@ export class MissionManager {
     // `requiresMissionId` グラフのノードとして置く仮ミッション。詳細は`placeholderMissions.ts`参照。
     // 配列末尾に置くのは、`submit` 誤答時の incorrectMessage が定義順で先勝ちのため
     // (既存ミッション優先。仮ミッションは answer="done" 固定なので実害はないが方針を踏襲)。
-    ...PLACEHOLDER_MISSIONS,
+    // 浅いコピーを取る理由は CHAPTER1_MISSIONS と同じ(可変フラグの共有回避)。
+    ...PLACEHOLDER_MISSIONS.map((m) => ({ ...m })),
     // ゲーム開始前からのメールのやり取りがあった、という生活感を出すための読み物メール
     // (flavor mail、2026-07-28新設)。前提なし・既読で登録し、displayOrderが負のため
     // 受信トレイの一番下にまとまって表示される。詳細は`flavorMails.ts`参照。
-    ...FLAVOR_MAILS,
+    ...FLAVOR_MAILS.map((m) => ({ ...m })),
   ];
 
   accept(missionId: string): Mission | undefined {

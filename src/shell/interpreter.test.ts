@@ -150,4 +150,24 @@ describe("runLine", () => {
     );
     expect(env.lines.some((l) => l.includes("password: Summer2024!"))).toBe(true);
   });
+
+  it("netstat が接続中ホストの待ち受けポートを反映する(acme-web は 3306 が見える)", async () => {
+    // ローカル(kali)では従来どおり 22/80 のみ。
+    await runLine("netstat -tulpn", env.ctx);
+    const local = env.lines.join("\n");
+    expect(local).toContain("0.0.0.0:22");
+    expect(local).toContain("0.0.0.0:80");
+    expect(local).not.toContain("0.0.0.0:3306");
+
+    // acme-web(M02 の標的)に入ると 3306 が LISTEN で見える(nmap の結果と矛盾しない)。
+    env.session.pushHost({
+      hostname: "acme-web",
+      user: "user",
+      isRoot: false,
+      vfs: createInitialFileSystem(),
+    });
+    env.lines.length = 0;
+    await runLine("netstat -tulpn", env.ctx);
+    expect(env.lines.join("\n")).toContain("0.0.0.0:3306");
+  });
 });

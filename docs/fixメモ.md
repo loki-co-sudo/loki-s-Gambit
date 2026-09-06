@@ -261,6 +261,12 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
 - 対処: dev で動作確認する時は、コード変更のたびに**ブラウザを明示的にハードリロード**する
   (URL に `?v=N` を付け替える等)。`await import('/src/....ts?t=' + Date.now())` で
   モジュール単体を新規ロードして中身を確認するのも有効。
+- 関連(2026-09-06、Phase 5 Step 5 unit 1 の smoke で判明): タイトル画面の隠しコマンド
+  `teston` を CDP のキーボード入力(ブラウザ自動化の `type`)で送っても `document` の
+  keydown リスナーに届かず**発火しないことが多い**(何度か撃つと稀に通る程度)。
+  コンソールから `for (const ch of 'teston') document.dispatchEvent(new KeyboardEvent('keydown', {key: ch, bubbles: true}))` を実行すると毎回確実に有効化される
+  (`.title-heading--test-mode` が付き、タイトル文字が赤くなる)。ENTER ボタンの
+  クリックも自動化の座標クリックだと空振りしやすいので、`[...document.querySelectorAll('button')].find(b => /ENTER/i.test(b.textContent)).click()` が確実。
 
 ## C. 明示依頼で対応する項目
 

@@ -193,6 +193,9 @@ export function createInitialFileSystem(): VirtualFileSystem {
             file("wordlist-legacy.txt", GIG_WORDLIST_LEGACY),
           ]),
         ]),
+        // 報告書の下書き置き場。M03 FIRST REPORT の incident-draft.md は M02 完了時に
+        // main.ts が動的に書き込む(初期配置すると M02 の所見が先に読めてしまうため)。
+        dir("reports", []),
       ]),
     ]),
     dir("var", [

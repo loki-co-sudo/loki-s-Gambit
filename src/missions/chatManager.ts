@@ -15,6 +15,21 @@ export interface ChatChannel {
 export class ChatManager {
   readonly channels: ChatChannel[] = [
     {
+      // Maya Whitmore(ARGUS のアナリスト)。Chapter 1 以降の業務依頼の主担当
+      // (`docs/14_Character_Bible/02_Maya_Whitmore.md`)。ミッションの成否連絡もここへ流れる。
+      id: "maya",
+      name: "Maya Whitmore",
+      fromName: "Maya Whitmore",
+      messages: [
+        {
+          fromName: "Maya Whitmore",
+          text: "Maya です。連絡はこのチャンネルで。急ぎでなければメールの方に依頼を送ります。",
+          timestamp: "07/13 09:00",
+        },
+      ],
+      hasUnread: false,
+    },
+    {
       id: "security-team",
       name: "# security-team",
       fromName: "社内セキュリティチーム",

@@ -3,6 +3,7 @@ import { createInitialFileSystem } from "../fs/world";
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
+import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "../missions/chapter1";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -120,5 +121,47 @@ describe("completeRootEscalation — 報酬と冪等性 (fixメモ D-3)", () => 
     await runLine("sudo su", env.ctx);
     expect(env.bank.balance).toBe(balanceBefore + 500);
     expect(env.lines.join("\n")).toContain("+£500");
+  });
+});
+
+describe("Chapter 1 M02 OPEN PORT / M03 FIRST REPORT (Phase 5 Step 5 unit 1)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+
+  it("M02: submit 3306 で完了、不要でないポート(22)・非数値は不正解", async () => {
+    const env = createTestContext();
+    env.missions.accept("m02-open-port");
+    await runLine("submit 22", env.ctx);
+    expect(m(env, "m02-open-port")?.completed).toBe(false);
+    await runLine("submit mysql", env.ctx);
+    expect(m(env, "m02-open-port")?.completed).toBe(false);
+    // 非数値の誤答には「ポート番号で報告」と返す(「mysql は運用に必要」と言わない)。
+    expect(env.lines.join("\n")).toContain("ポート番号で行う");
+    await runLine("submit 3306", env.ctx);
+    expect(m(env, "m02-open-port")?.completed).toBe(true);
+  });
+
+  it("M03: submit F-02(進行中の不正アクセス)で完了、F-01 は不正解", async () => {
+    const env = createTestContext();
+    env.missions.accept("m03-first-report");
+    await runLine("submit F-01", env.ctx);
+    expect(m(env, "m03-first-report")?.completed).toBe(false);
+    await runLine("submit F-02", env.ctx);
+    expect(m(env, "m03-first-report")?.completed).toBe(true);
+  });
+
+  it("M02/M03 は本実装なので revealBriefingInTerminal を持たない(briefing は自動表示しない)", () => {
+    const env = createTestContext();
+    expect(m(env, "m02-open-port")?.revealBriefingInTerminal).toBeUndefined();
+    expect(m(env, "m03-first-report")?.revealBriefingInTerminal).toBeUndefined();
+  });
+
+  it("M03 の下書きは finding ID を両方含み、M02 の前提として繋がっている", () => {
+    const env = createTestContext();
+    expect(INCIDENT_DRAFT_PATH).toBe("/home/user/reports/incident-draft.md");
+    expect(INCIDENT_DRAFT).toContain("F-01");
+    expect(INCIDENT_DRAFT).toContain("F-02");
+    expect(m(env, "m03-first-report")?.requiresMissionId).toBe("m02-open-port");
+    expect(m(env, "m02-open-port")?.requiresMissionId).toBe("log-analysis");
   });
 });

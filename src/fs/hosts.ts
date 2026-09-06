@@ -1,5 +1,6 @@
 import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
+import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createMeridianHrFileSystem } from "./meridianHr";
 import { createOliverArchiveFileSystem } from "./oliverArchive";
@@ -47,6 +48,29 @@ export const HOSTS: HostDef[] = [
     sshUser: "user",
     sshPassword: "OldBoxes2021",
     buildFs: createOliverArchiveFileSystem,
+  },
+  {
+    // M02 OPEN PORT。3306 は「不要なのに晒されているサービス」。open port != vulnerability。
+    ip: "10.0.2.45",
+    hostname: "acme-web",
+    ports: [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+      { port: 3306, service: "mysql" },
+    ],
+    sshUser: "user",
+    sshPassword: "Inventory2026",
+    buildFs: createAcmeWebFileSystem,
+    httpPages: {
+      "/": [
+        "<!DOCTYPE html>",
+        "<html><body>",
+        "<h1>ACME Inventory</h1>",
+        "<p>社内在庫管理システム。ログインしてください。</p>",
+        "<!-- backend: MariaDB on localhost:3306 (app-internal only) -->",
+        "</body></html>",
+      ],
+    },
   },
   {
     ip: "10.0.2.15",
