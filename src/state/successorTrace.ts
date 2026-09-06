@@ -31,7 +31,7 @@ interface TraceElement {
  * 各Trace要素の観測マーカーと記録トークン。unit ごとに1要素ずつ追加する:
  * - fingerprint  : M10 MALWARE TRACE(unit 7)= 攻撃者の「後始末の癖」。
  * - infrastructure: M11 CAT AND MOUSE(unit 9)= 出口を総入れ替えしても不変の中継点。
- * - timingPattern : K03 前後(予定)= relay 変更を跨ぐ相関。
+ * - timingPattern : K03 OLD HABITS(unit 10)= 中継組み替えを跨いで固定された活動の位相。
  * 未実装の要素はキーごと省略する(その要素は観測も記録もできない状態)。
  */
 export const TRACE_ELEMENTS: Partial<Record<TraceId, TraceElement>> = {
@@ -42,6 +42,10 @@ export const TRACE_ELEMENTS: Partial<Record<TraceId, TraceElement>> = {
   infrastructure: {
     markers: ["static-second-hop"],
     token: "static-second-hop",
+  },
+  timingPattern: {
+    markers: ["phase-locked"],
+    token: "phase-locked",
   },
 };
 

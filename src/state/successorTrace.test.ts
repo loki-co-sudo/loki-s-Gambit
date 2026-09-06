@@ -20,6 +20,8 @@ const FINGERPRINT_TOKEN = TRACE_ELEMENTS.fingerprint!.token;
 const FINGERPRINT_MARKER = TRACE_ELEMENTS.fingerprint!.markers[0];
 const INFRA_TOKEN = TRACE_ELEMENTS.infrastructure!.token;
 const INFRA_MARKER = TRACE_ELEMENTS.infrastructure!.markers[0];
+const TIMING_TOKEN = TRACE_ELEMENTS.timingPattern!.token;
+const TIMING_MARKER = TRACE_ELEMENTS.timingPattern!.markers[0];
 
 function createTestContext() {
   const lines: string[] = [];
@@ -81,11 +83,19 @@ describe("observeTrace — 観測(記録ではない)", () => {
     expect(gs.data.successorTrace.infrastructure).toBe(false);
   });
 
-  it("fingerprint と infrastructure は独立に観測される", () => {
+  it("マーカー行で timingPattern を観測: observedTraceArtifacts に載るが successorTrace は立たない", () => {
+    const gs = new GameState();
+    expect(observeTrace(gs, `... ${TIMING_MARKER} ...`)).toBe("timingPattern");
+    expect(gs.data.observedTraceArtifacts).toContain(TIMING_TOKEN);
+    expect(gs.data.successorTrace.timingPattern).toBe(false);
+  });
+
+  it("fingerprint / infrastructure / timingPattern は独立に観測される", () => {
     const gs = new GameState();
     expect(observeTrace(gs, FINGERPRINT_MARKER)).toBe("fingerprint");
     expect(observeTrace(gs, INFRA_MARKER)).toBe("infrastructure");
-    expect(gs.data.observedTraceArtifacts).toEqual([FINGERPRINT_TOKEN, INFRA_TOKEN]);
+    expect(observeTrace(gs, TIMING_MARKER)).toBe("timingPattern");
+    expect(gs.data.observedTraceArtifacts).toEqual([FINGERPRINT_TOKEN, INFRA_TOKEN, TIMING_TOKEN]);
   });
 });
 
@@ -120,6 +130,17 @@ describe("recordTrace — trace <トークン> の判定", () => {
     expect(recordTrace(gs, INFRA_TOKEN).status).toBe("already");
     // fingerprint は別要素なので影響を受けない
     expect(gs.data.successorTrace.fingerprint).toBe(false);
+  });
+
+  it("timingPattern: 観測前は not-observed、観測後は recorded で timingPattern が立つ、2回目は already", () => {
+    const gs = new GameState();
+    expect(recordTrace(gs, TIMING_TOKEN).status).toBe("not-observed");
+    observeTrace(gs, TIMING_MARKER);
+    expect(recordTrace(gs, TIMING_TOKEN)).toEqual({ status: "recorded", id: "timingPattern" });
+    expect(gs.data.successorTrace.timingPattern).toBe(true);
+    expect(recordTrace(gs, TIMING_TOKEN).status).toBe("already");
+    expect(gs.data.successorTrace.fingerprint).toBe(false);
+    expect(gs.data.successorTrace.infrastructure).toBe(false);
   });
 });
 
@@ -175,6 +196,24 @@ describe("trace コマンドの配線", () => {
     expect(env.lines.join("\n")).toContain("控えた");
   });
 
+  it("alignment.md を cat すると timingPattern を観測 → trace で記録できる", async () => {
+    const env = createTestContext();
+    env.session.pushHost({
+      hostname: "met-timeline",
+      user: "guest",
+      isRoot: false,
+      vfs: HOSTS.find((h) => h.hostname === "met-timeline")!.buildFs(),
+    });
+    await runLine("cat /srv/timeline/loki/alignment.md", env.ctx);
+    expect(env.gameState.data.observedTraceArtifacts).toContain(TIMING_TOKEN);
+    expect(env.gameState.data.successorTrace.timingPattern).toBe(false);
+    expect(env.lines).toContain("[insight:timingPattern]");
+
+    await runLine(`trace ${TIMING_TOKEN}`, env.ctx);
+    expect(env.gameState.data.successorTrace.timingPattern).toBe(true);
+    expect(env.lines.join("\n")).toContain("控えた");
+  });
+
   it("観測前に trace を打っても記録されない", async () => {
     const env = createTestContext();
     await runLine(`trace ${FINGERPRINT_TOKEN}`, env.ctx);
@@ -211,6 +250,7 @@ describe("Trace マーカーは所定の On-path ファイルにしか無い(不
       new Set([
         "corpsec-lab:/srv/samples/INC-2026-014/report.txt", // fingerprint (unit 7)
         "corpsec-netint:/srv/netint/loki/relay-path.md", // infrastructure (unit 9)
+        "met-timeline:/srv/timeline/loki/alignment.md", // timingPattern (unit 10)
       ]),
     );
   });

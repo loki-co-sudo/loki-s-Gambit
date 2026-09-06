@@ -110,7 +110,7 @@ function defensePlaceholder(opts: PlaceholderOpts & { skipCompletionFx?: boolean
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
  * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 / shadow-contact / k02 は
- *  `chapter3.ts`、m10 / c02 / m11 は `chapter4.ts` で本実装済み):
+ *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -141,13 +141,9 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // M11 CAT AND MOUSE = m11-cat-and-mouse も Phase 5 Step 5 unit 9 で本実装へ差し替え済み
   // (`chapter4.ts`、新規ホスト corpsec-netint 10.0.2.22、submit greyferry。Successor 必須Trace の
   //  Infrastructure 観測点をここで配置)。前提チェーンの1つ前は c02-owen-shaw のまま。
-  terminalPlaceholder({
-    id: "k03-old-habits",
-    slot: "K03 OLD HABITS",
-    requiresMissionId: "m11-cat-and-mouse",
-    displayOrder: 43,
-    timestamp: "07/25 09:00",
-  }),
+  // K03 OLD HABITS = k03-old-habits も Phase 5 Step 5 unit 10 で本実装へ差し替え済み
+  // (`chapter4.ts`、依頼者 Owen、新規ホスト met-timeline 10.0.3.11、submit nightjar。Successor 必須
+  //  Trace の Timing Pattern 観測点をここで配置)。前提チェーンの1つ前は m11-cat-and-mouse のまま。
   // --- Chapter 5 GAMBIT ---
   defensePlaceholder({
     id: "m12-defense",

@@ -653,6 +653,90 @@ describe("Chapter 4 M11 CAT AND MOUSE (Phase 5 Step 5 unit 9)", () => {
   });
 });
 
+describe("Chapter 4 K03 OLD HABITS (Phase 5 Step 5 unit 10)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const k03 = () => new MissionManager().missions.find((x) => x.id === "k03-old-habits");
+
+  it("submit nightjar で完了、棄却済み仮説(kingfisher)は不正解、報酬行は出ない", async () => {
+    const env = createTestContext();
+    env.missions.accept("k03-old-habits");
+    await runLine("submit kingfisher", env.ctx);
+    expect(m(env, "k03-old-habits")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("棄却された仮説");
+    await runLine("submit nightjar", env.ctx);
+    expect(m(env, "k03-old-habits")?.completed).toBe(true);
+    // Owen は協力者を買収しない(docs/14 4.9)。reward:0 なので BANK 行は出ない。
+    expect(env.lines.join("\n")).not.toContain("[BANK]");
+    expect(env.bank.balance).toBe(0);
+  });
+
+  it("壁時計の時刻(15:33 = sessions.csv の生の値)を submit すると「壁時計の時刻」と補正して未完了のまま", async () => {
+    const env = createTestContext();
+    env.missions.accept("k03-old-habits");
+    await runLine("submit 15:33", env.ctx);
+    expect(m(env, "k03-old-habits")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("壁時計の時刻");
+  });
+
+  it("依頼者は Owen Shaw、前提は m11-cat-and-mouse、id/表示順を維持し仮ミッション一覧から外れている", () => {
+    const mission = k03();
+    expect(mission?.mail.fromName).toBe("Owen Shaw");
+    expect(mission?.mail.from).toContain(".example");
+    expect(mission?.mail.from).not.toContain("police");
+    expect(mission?.requiresMissionId).toBe("m11-cat-and-mouse");
+    expect(mission?.mail.displayOrder).toBe(43);
+    expect(mission?.submit?.answer).toBe("nightjar");
+    expect(mission?.submit?.reward).toBe(0);
+    expect(mission?.submit?.successChat?.channelId).toBe("owen");
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "k03-old-habits")).toBe(false);
+    // K03 の payload = Owen verbatim「そのやり方を、どこで覚えた?」。successChat に一度だけ。
+    expect(mission?.submit?.successChat?.text).toContain("そのやり方を、どこで覚えた");
+    // スロット符牒・Trace マーカーは本文に出さない。
+    const text = [...mission!.briefing, ...mission!.mail.body, mission!.mail.subject].join("\n");
+    for (const w of ["K03", "M11", "phase-locked"]) {
+      expect(text.includes(w), `K03 の本文に "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("met-timeline ホストと alignment.md が K03 の前提(submit 候補 + Timing マーカー)を満たす", () => {
+    const host = HOSTS.find((h) => h.hostname === "met-timeline");
+    expect(host?.ip).toBe("10.0.3.11");
+    const vfs = host!.buildFs();
+    const al = vfs.readFile("/srv/timeline/loki/alignment.md");
+    expect(al.ok).toBe(true);
+    const alignment = al.ok ? al.content : "";
+    expect(alignment).toContain("nightjar");
+    expect(alignment).toContain("phase-locked");
+    for (const decoy of ["kingfisher", "redwing"]) expect(alignment).toContain(decoy);
+
+    // submit 解答 / Timing トークンが他ミッションの解答/decoy(+ 既存 Trace トークン)と
+    // 部分文字列衝突しない(両方向、docs/15 unit 6 のルール)。
+    const mine = ["nightjar", "phase-locked"];
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "k03-old-habits" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of mine) {
+      for (const b of [...others, "keep-reversible", "static-second-hop"]) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+    // met-timeline の全ファイルが他ミッションの解答/decoy(+ 既存 Trace トークン)を含まない。
+    const allFiles = ["alignment.md", "sessions.csv", "relay-firstseen.md", "README.txt"]
+      .map((f) => {
+        const r = vfs.readFile(`/srv/timeline/loki/${f}`);
+        return r.ok ? r.content : "";
+      })
+      .join("\n");
+    for (const value of [...others, "keep-reversible", "static-second-hop"]) {
+      expect(allFiles.includes(value), `met-timeline のファイルが "${value}" を含む`).toBe(false);
+    }
+  });
+});
+
 describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
   const onboarding = () => new MissionManager().missions.find((m) => m.id === "onboarding");
 
@@ -734,6 +818,7 @@ describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
       "m10-malware-trace",
       "c02-owen-shaw",
       "m11-cat-and-mouse",
+      "k03-old-habits",
     ];
     const byId = new Map(new MissionManager().missions.map((m) => [m.id, m]));
     for (const id of ids) {

@@ -57,6 +57,28 @@ import type { Mission } from "./missionManager";
  * - submit 解答 `greyferry` と Trace トークン `static-second-hop` は別物(unit 7 のルール)。
  *   両者・および他ミッションの解答/decoy と部分文字列衝突なし(両方向)。
  * - Hidden マーカー(RESIDUAL 等)は Ch4・ショック前なので置かない(`docs/15` T3)。
+ *
+ * K03 OLD HABITS(Phase 5 Step 5 unit 10):
+ * - 仮ミッション `k03-old-habits`(`terminalPlaceholder`)を差し替え。依頼者は **Owen Shaw**
+ *   (C02 の「また連絡する」を回収。`docs/14` 4.6 の K03「そのやり方を、どこで覚えた?」を
+ *   verbatim で出す unit)。
+ * - 目的(submit): 新規ホスト `met-timeline` (10.0.3.11、`src/fs/metTimeline.ts`)で、
+ *   4事案のセッション開始時刻を「その事案の中継チェーンが初出した時刻」からの経過へ正規化し、
+ *   中継の組み替えを跨いで崩れないパターンの追跡符牒 `nightjar` を報告する(`docs/05`
+ *   Timing / Routing Pattern「relay 変更を跨ぐ相関パターン」)。デコイは Met が棄却した
+ *   仮説 `kingfisher` / `redwing` と、壁時計の時刻そのもの `0314`。
+ * - **Successor 必須Trace の Timing Pattern 観測点**(`docs/05` の3件目、`docs/15` T3。
+ *   unit 7 / unit 9 の「観測 → `trace` で記録」メカニクスを踏襲)。同じ `alignment.md`
+ *   (On-path)の「特記」節に、この位相固定が2023年以降の複数回の中継組み替えを跨いでも
+ *   変わっていない、と書いてあり、Met が `phase-locked` として符牒化している。読むと
+ *   Insight(「壁の時計じゃない。回線を替えた——その瞬間から数えると、いつも同じ間隔だ。」)
+ *   が出る(観測)が、`trace phase-locked` を打つまで `successorTrace.timingPattern` は
+ *   立たない(記録)。submit 解答 `nightjar` と Trace トークン `phase-locked` は別物。
+ * - **報酬なし**(`reward: 0`)。Owen は協力者を買収しない(`docs/14` 4.9。C02 と同じ)。
+ *   Nadia への `successChatExtra` も付けない(K03 の payload は Owen の verbatim 質問。
+ *   2連続の Nadia side-comment は 5.18)。Owen–Nadia friction は C04 に固有の置き場がある。
+ * - Owen の successChat は疑いと証拠を分ける(`docs/14` 4.6 / 4.12): 分析が正しいことを
+ *   認めた上で「そのやり方を、どこで覚えた?」を一度だけ。断定・立件はしない。
  */
 
 const M10_MALWARE_TRACE: Mission = {
@@ -282,4 +304,86 @@ const M11_CAT_AND_MOUSE: Mission = {
   },
 };
 
-export const CHAPTER4_MISSIONS: Mission[] = [M10_MALWARE_TRACE, C02_OWEN_SHAW, M11_CAT_AND_MOUSE];
+const K03_OLD_HABITS: Mission = {
+  id: "k03-old-habits",
+  title: "時系列相関: 崩れないパターン",
+  briefing: [
+    "ロンドン警視庁の Owen Shaw から時系列相関の依頼。met-timeline (10.0.3.11) に SSH 接続せよ(認証情報は依頼メール本文)。",
+    "/srv/timeline/loki/ の sessions.csv(事案別のセッション開始時刻)と relay-firstseen.md(中継チェーンの初出時刻)を読め(cat / grep が使える)。",
+    "壁時計ではバラバラに見えるセッション時刻を、中継チェーンの初出時刻からの経過へ正規化せよ。中継の組み替えを跨いで崩れないパターンが1つある。",
+    "alignment.md に当方の作業メモがある。崩れなかったパターンの追跡符牒を `submit <符牒>` で報告せよ(例: submit nightjar)。",
+  ],
+  mail: {
+    fromName: "Owen Shaw",
+    from: "o.shaw@met-cyber.example",
+    subject: "時刻の相関を1件見てほしい — 中継を替えても残るもの",
+    preview: "前回の礼はまた。今度は時系列の話だ。中継の組み替えを跨いで崩れない相関が1つあると踏んでいる。うちの見立てが正しいか、外の目で確認してほしい。",
+    timestamp: "07/25 09:00",
+    displayOrder: 43,
+    body: [
+      "また連絡した。ロンドン警視庁の Owen Shaw。",
+      "",
+      "「ロキ」と見て照合している事案から、セッションの開始時刻を",
+      "4件ぶん抜き出した。壁時計で並べるとバラバラだ——出口の国が",
+      "毎回違うからな。",
+      "",
+      "俺の見立てはこうだ。中継チェーンを立てた時刻を起点に測り直すと、",
+      "この時刻はどの事案でも同じスケジュールに乗る。中継を組み替えても、",
+      "その測り方だけは変わっていない。",
+      "",
+      "正しいかどうか、外の目で確認してほしい。中継の初出時刻は",
+      "relay-firstseen.md に入れてある。崩れなかったパターンの符牒を",
+      "submit で教えてくれ。",
+      "",
+      "アクセスは met-timeline (10.0.3.11)。",
+      "ssh guest@10.0.3.11 (パスワード: Met-Timeline-2026)。読み取り専用だ。",
+      "",
+      "- O. Shaw",
+    ],
+  },
+  accepted: false,
+  completed: false,
+  read: false,
+  requiresMissionId: "m11-cat-and-mouse",
+  submit: {
+    answer: "nightjar",
+    decoys: ["kingfisher", "redwing"],
+    successMessage:
+      "報告を受理。中継の組み替えを跨いで崩れないパターンは nightjar のみ(位相が provisioning に固定)。",
+    successBanner: [
+      "finding : セッション開始時刻を中継チェーン初出からの経過へ正規化すると、4事案すべてで +71h → 以降 24h 間隔 40 分幅に一致",
+      "note    : 位相は暦ではなく provisioning に固定。2023 年以降の複数回の中継組み替えを跨いで不変(Met 符牒 nightjar)",
+      "basis   : kingfisher / redwing は relay 切り替えを跨ぐと崩れ棄却。壁時計の時刻は出口の地理で揺れる",
+      "status  : accepted",
+    ],
+    incorrectMessage: (flag) => {
+      const p = flag.trim().toLowerCase();
+      if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(p)) {
+        return `不正解: ${flag} は壁時計の時刻そのものだ。出口の地理で揺れる。中継チェーンが初出した時刻からの経過で正規化し直せ。`;
+      }
+      if (p === "kingfisher" || p === "redwing") {
+        return `不正解: ${flag} は alignment.md で棄却された仮説だ(中継の組み替えを跨ぐと崩れる)。4事案すべてで崩れなかったパターンの符牒を submit せよ。`;
+      }
+      return "不正解: /srv/timeline/loki/alignment.md の作業メモを読み、正規化後に4事案すべてで一致したパターンの追跡符牒を submit せよ。";
+    },
+    reward: 0,
+    rewardLabel: "",
+    // Owen は協力者を買収しない(4.9)。分析の正しさは認めるが、疑いは証拠と分ける(4.6 / 4.12)。
+    // K03 の payload = 「そのやり方を、どこで覚えた?」を一度だけ。断定・立件はしない。
+    successChat: {
+      channelId: "owen",
+      text: "nightjar で合ってる。中継初出を起点に測り直す——うちの班がそこに辿り着くのに三年かかった。君は最初からそこを見ていた。……一つだけ訊いていいか。そのやり方を、どこで覚えた? 答えたくないなら、それでいい。ただ、覚えておく。",
+    },
+    incorrectChat: (flag) => ({
+      channelId: "owen",
+      text: `${flag} じゃない。壁時計や事案間の間隔は、中継を替えると崩れる。崩れなかったのは1つだけだ。alignment.md をもう一度。`,
+    }),
+  },
+};
+
+export const CHAPTER4_MISSIONS: Mission[] = [
+  M10_MALWARE_TRACE,
+  C02_OWEN_SHAW,
+  M11_CAT_AND_MOUSE,
+  K03_OLD_HABITS,
+];

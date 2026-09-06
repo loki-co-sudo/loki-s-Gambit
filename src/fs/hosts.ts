@@ -8,6 +8,7 @@ import { createDropzoneFileSystem } from "./dropzone";
 import { createHarboursideAdminFileSystem } from "./harboursideAdmin";
 import { createMeridianHrFileSystem } from "./meridianHr";
 import { createMetCaseShareFileSystem } from "./metCaseShare";
+import { createMetTimelineFileSystem } from "./metTimeline";
 import { createClientArchiveFileSystem } from "./clientArchive";
 import { createOutpostRelayFileSystem } from "./outpostRelay";
 import { createPracticeServerFileSystem } from "./practiceServer";
@@ -222,6 +223,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "guest",
     sshPassword: "Met-CaseShare-2026",
     buildFs: createMetCaseShareFileSystem,
+  },
+  {
+    // K03 OLD HABITS 用。Met の時系列相関ワークスペース(met-case-share の別系統、同じ 10.0.3.x)。
+    // SSH 認証情報は依頼メール本文。
+    ip: "10.0.3.11",
+    hostname: "met-timeline",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "guest",
+    sshPassword: "Met-Timeline-2026",
+    buildFs: createMetTimelineFileSystem,
   },
   {
     ip: "10.0.4.12",
