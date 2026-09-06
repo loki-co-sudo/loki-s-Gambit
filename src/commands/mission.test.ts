@@ -9,6 +9,7 @@ import { PLACEHOLDER_MISSIONS } from "../missions/placeholderMissions";
 import { HOSTS } from "../fs/hosts";
 import { createDropzoneFileSystem } from "../fs/dropzone";
 import { createCorpsecIntelFileSystem } from "../fs/corpsecIntel";
+import { GameState } from "../state/gameState";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -287,6 +288,94 @@ describe("Chapter 5 M12 DEFENSE (Phase 5 Step 5 unit 11)", () => {
     const text = [...(m12()?.briefing ?? []), ...(m12()?.mail.body ?? []), m12()?.mail.subject ?? ""].join("\n");
     for (const w of ["プレースホルダー", "未実装", "M12", "K03", "K04"]) {
       expect(text.includes(w), `M12 の本文に "${w}" が混入`).toBe(false);
+    }
+  });
+});
+
+describe("Chapter 5 M13 CORRELATION (Phase 5 Step 5 unit 12)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const m13 = () => new MissionManager().missions.find((x) => x.id === "m13-correlation");
+
+  it("submit TA-0019 で完了、棄却済みの仮説 ID(TA-0022)は不正解で理由を返す", async () => {
+    const env = createTestContext();
+    env.missions.accept("m13-correlation");
+    await runLine("submit TA-0022", env.ctx);
+    expect(m(env, "m13-correlation")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("棄却");
+    await runLine("submit TA-0019", env.ctx);
+    expect(m(env, "m13-correlation")?.completed).toBe(true);
+  });
+
+  it("no-gate: successorTrace が全 false でも TA-0019 で完了する(docs/09 knowledge != selection)", async () => {
+    // createTestContext の ctx には gameState を渡していない = trace を一度も打っていない状態と同じ。
+    // MissionManager.submit は successorTrace を一切読まないので、これで無ゲートが担保される。
+    const env = createTestContext();
+    const gs = new GameState();
+    expect(Object.values(gs.data.successorTrace).every((v) => v === false)).toBe(true);
+    env.missions.accept("m13-correlation");
+    await runLine("submit TA-0019", env.ctx);
+    expect(m(env, "m13-correlation")?.completed).toBe(true);
+  });
+
+  it("大文字小文字違い(ta-0019)は未完了のまま「大文字のまま」と促す", async () => {
+    const env = createTestContext();
+    env.missions.accept("m13-correlation");
+    await runLine("submit ta-0019", env.ctx);
+    expect(m(env, "m13-correlation")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("大文字のまま");
+  });
+
+  it("依頼者は corpsec、前提は m12-defense、id/表示順を維持し仮ミッション一覧から外れている", () => {
+    const mission = m13();
+    expect(mission?.mail.from).toBe("root@corpsec.co.uk");
+    expect(mission?.requiresMissionId).toBe("m12-defense");
+    expect(mission?.mail.displayOrder).toBe(51);
+    expect(mission?.submit?.answer).toBe("TA-0019");
+    expect(mission?.submit?.reward).toBe(500);
+    expect(mission?.submit?.successChat?.channelId).toBe("security-team");
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m13-correlation")).toBe(false);
+    // completionChat / mail / banner は「あなた」「あなたのプロファイル」や出典の種を繰り返さない。
+    const outward = [
+      mission?.submit?.successChat?.text ?? "",
+      ...(mission?.mail.body ?? []),
+      ...(mission?.submit?.successBanner ?? []),
+    ].join("\n");
+    for (const w of ["外部協力者", "あなたのプロファイル", "M13", "K04"]) {
+      expect(outward.includes(w), `M13 の外向きテキストに "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("corpsec-fusion ホストと VFS が M13 の前提を満たす(Trace マーカーは描かない)", () => {
+    const host = HOSTS.find((h) => h.hostname === "corpsec-fusion");
+    expect(host?.ip).toBe("10.0.2.23");
+    const vfs = host!.buildFs();
+    const allFiles = ["README.txt", "matrix.md", "assessment.md", "incidents.csv"]
+      .map((f) => {
+        const r = vfs.readFile(`/srv/fusion/loki/${f}`);
+        return r.ok ? r.content : "";
+      })
+      .join("\n");
+    // assessment.md に3仮説 ID と判定、matrix.md に共起の記述がある。
+    for (const id of ["TA-0019", "TA-0022", "TA-0023"]) expect(allFiles).toContain(id);
+    // 「describe, don't quote」= Trace マーカー文字列は VFS に一切出さない(observeTrace 誤発火防止)。
+    for (const marker of ["keep-reversible", "static-second-hop", "phase-locked"]) {
+      expect(allFiles.includes(marker), `corpsec-fusion に Trace マーカー "${marker}" が混入`).toBe(false);
+    }
+    // 他ミッションの submit 解答/decoy を部分文字列として含まない(両方向)。
+    const mine = ["TA-0019", "TA-0022", "TA-0023"];
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "m13-correlation" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of mine) {
+      for (const b of others) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+    for (const value of others) {
+      expect(allFiles.includes(value), `corpsec-fusion のファイルが "${value}" を含む`).toBe(false);
     }
   });
 });
@@ -847,6 +936,7 @@ describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
       "c02-owen-shaw",
       "m11-cat-and-mouse",
       "k03-old-habits",
+      "m13-correlation",
     ];
     const byId = new Map(new MissionManager().missions.map((m) => [m.id, m]));
     for (const id of ids) {

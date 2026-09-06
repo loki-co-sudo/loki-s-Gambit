@@ -2,6 +2,7 @@ import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
+import { createCorpsecFusionFileSystem } from "./corpsecFusion";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
 import { createCorpsecNetintFileSystem } from "./corpsecNetint";
 import { createDropzoneFileSystem } from "./dropzone";
@@ -213,6 +214,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "analyst",
     sshPassword: "Corpsec-NetInt-2026",
     buildFs: createCorpsecNetintFileSystem,
+  },
+  {
+    // M13 CORRELATION 用。corpsec の fusion cell(複数の照合結果を1つの脅威プロファイルへ統合する
+    // 作業場)。SSH 認証情報は依頼メール本文。hydra は使わない。
+    ip: "10.0.2.23",
+    hostname: "corpsec-fusion",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "analyst",
+    sshPassword: "Corpsec-Fusion-2026",
+    buildFs: createCorpsecFusionFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。

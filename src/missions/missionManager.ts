@@ -359,9 +359,9 @@ export class MissionManager {
     // Infrastructure 観測点、submit greyferry)、K03 OLD HABITS(`k03-old-habits`、unit 10。依頼者 Owen、
     // Timing Pattern 観測点、submit nightjar、報酬なし)。詳細は `chapter4.ts`。
     ...CHAPTER4_MISSIONS.map((m) => ({ ...m })),
-    // Chapter 5 GAMBIT: M12 DEFENSE(`m12-defense`、kind: "defense"、unit 11。防御シナリオ
-    // createBoss3StoryScenario は main.ts で配線済み。差し替えは包装 + reward + completionChat のみ)。
-    // 詳細は `chapter5.ts`。
+    // Chapter 5 GAMBIT: M12 DEFENSE(`m12-defense`、kind: "defense"、unit 11)、
+    // M13 CORRELATION(`m13-correlation`、unit 12。新規ホスト corpsec-fusion、submit TA-0019。
+    // 3指標の相関 = K04 の餌。successorTrace 非依存)。詳細は `chapter5.ts`。
     ...CHAPTER5_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",

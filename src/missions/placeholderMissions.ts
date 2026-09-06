@@ -110,7 +110,7 @@ function defensePlaceholder(opts: PlaceholderOpts & { skipCompletionFx?: boolean
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
  * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 / shadow-contact / k02 は
- *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts`、m12 は `chapter5.ts` で本実装済み):
+ *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts`、m12 / m13 は `chapter5.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -147,14 +147,9 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // --- Chapter 5 GAMBIT ---
   // M12 DEFENSE = m12-defense も Phase 5 Step 5 unit 11 で本実装へ差し替え済み
   // (`chapter5.ts`、kind: "defense"、依頼者 corpsec、createBoss3StoryScenario は配線済み)。
-  // 前提チェーンの1つ前は k03-old-habits のまま。
-  terminalPlaceholder({
-    id: "m13-correlation",
-    slot: "M13 CORRELATION",
-    requiresMissionId: "m12-defense",
-    displayOrder: 51,
-    timestamp: "07/27 09:00",
-  }),
+  // M13 CORRELATION = m13-correlation も Phase 5 Step 5 unit 12 で本実装へ差し替え済み
+  // (`chapter5.ts`、依頼者 corpsec、新規ホスト corpsec-fusion 10.0.2.23、submit TA-0019。
+  //  3指標の相関 = K04 の餌。successorTrace 非依存)。前提チェーンの1つ前は k03-old-habits / m12-defense のまま。
   defensePlaceholder({
     id: "k04-the-gambit",
     slot: "K04 THE GAMBIT",
