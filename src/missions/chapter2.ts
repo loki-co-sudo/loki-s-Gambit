@@ -1,20 +1,9 @@
 import type { Mission } from "./missionManager";
 
 /**
- * Chapter 2 SIDE JOBS の本編ミッション本実装(Phase 5 Step 5 unit 3)。
- * `docs/03` の M04 EXPOSED REPOSITORY(`/.git` exposure)。仮ミッション
- * (`placeholderMissions.ts`)から差し替えた。
- *
- * - 依頼者は Maya Whitmore(同章の K01 CLEAN TRACE も Maya 案件、M05 EASY MONEY が
- *   Gareth の初仕事)。CHAT は `maya` チャンネル。
- * - プレイヤーは自分の端末(kali)から gobuster / curl で Web だけを調べる。SSH は使わない。
- *   本編スパインで gobuster / curl を主役に使う最初のミッション。
- * - 教材上の点: 「/.git が公開されている」ことを報告する。危険なのは今のソースではなく、
- *   変更履歴ごと外から読めること。logs/HEAD に「config.php からパスワードを削除」という
- *   コミットが残っており、削除済みの認証情報も履歴から復元できる。TRAINING の
- *   gobuster No.3(`submit /.git`)の本編版にあたる。
- * - Successor Trace / Hidden(RESIDUAL 等)の観測点はここには置かない。`docs/15` T3 の
- *   とおり Trace 4 要素は Ch4〜7 のミッション、Hidden はショック後(Ch5〜)が中心。
+ * Chapter 2 SIDE JOBS の M04 EXPOSED REPOSITORY。
+ * 技術的な攻略内容はそのままに、Maya の依頼文は「教える人」ではなく
+ * 実務の担当者として必要な範囲だけ伝えるトーンに寄せる。
  */
 
 const M04_EXPOSED_REPO: Mission = {
@@ -30,24 +19,23 @@ const M04_EXPOSED_REPO: Mission = {
   mail: {
     fromName: "Maya Whitmore",
     from: "maya.whitmore@argus-sec.example",
-    subject: "公開前チェックのお願い — 管理画面",
-    preview: "Harbourside の管理画面です。gobuster に見慣れないパスが出たので、公開前に中身を確認してください。",
+    subject: "Harbourside 管理画面 — 公開前確認",
+    preview: "制作会社側の管理画面です。公開前に、外から見えている範囲だけ一度確認をお願いします。",
     timestamp: "07/15 09:00",
     displayOrder: 20,
     body: [
-      "お疲れ様です。Maya です。",
+      "お疲れ様です。",
       "",
-      "Harbourside の管理画面を、サイト本体とは別の制作会社(Pemberton Digital)が",
-      "作っています。近く公開予定なので、その前に外から見える範囲を確認してください。",
+      "Harbourside の管理画面が近く公開になります。サイト本体とは別の制作会社が作っているものです。",
+      "公開前に、外から見えている範囲だけ一度確認をお願いします。",
       "",
-      "こちらで gobuster をかけたところ、見慣れないパスがいくつか出ました。",
-      "中身を確認して、公開されたままだとまずいものがあれば報告してください。",
-      "",
-      "調査対象:",
+      "対象:",
       "  http://10.0.2.46/   (harbourside-admin)",
       "",
-      "SSH のアカウントは預かっていません。今回は外から見えているものの話なので、",
-      "gobuster と curl だけで大丈夫です。問題のあるパスを submit で教えてください。",
+      "こちらのスキャンでは、通常の画面以外にもいくつかパスが返っています。",
+      "SSH のアカウントは預かっていないので、Web 側だけ見れば大丈夫です。",
+      "",
+      "公開したままだとまずいものがあれば、そのパスを送ってください。",
       "",
       "- Maya",
     ],
@@ -80,11 +68,11 @@ const M04_EXPOSED_REPO: Mission = {
     rewardLabel: "公開前チェック報酬(harbourside-admin)",
     successChat: {
       channelId: "maya",
-      text: "/.git ですね。確認しました。logs/HEAD に「config.php からパスワードを削除」というコミットが残っているので、あの管理画面の DB パスワードは一度平文でコミットされています。……消しても履歴には残るので、漏れたものとして扱います。Pemberton にリポジトリの非公開化とパスワードのローテーションを依頼します。",
+      text: "/.git、確認しました。履歴に削除前の認証情報が残っているので、パスワードは漏えい済みとして扱います。制作会社には公開設定の修正とローテーションを出します。",
     },
     incorrectChat: (flag) => ({
       channelId: "maya",
-      text: `${flag} が見えていること自体は問題ないです。今回まずいのは、サイトのソースコードの変更履歴が丸ごと外から読めることです。gobuster の結果をもう一度見てください。`,
+      text: `${flag} は今のところ問題なさそうです。今回気にしているのは、公開画面そのものより、その裏側の履歴まで読める状態です。`,
     }),
   },
 };
