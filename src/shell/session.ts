@@ -22,6 +22,11 @@ export class SessionState {
     return this.current.vfs;
   }
 
+  /** ローカル(kali、スタックの底)のVFS。リモート接続中でも自分のマシンを指す。 */
+  get baseVfs(): VirtualFileSystem {
+    return this.stack[0].vfs;
+  }
+
   get isRemote(): boolean {
     return this.stack.length > 1;
   }

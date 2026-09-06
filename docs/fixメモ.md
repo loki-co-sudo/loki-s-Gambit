@@ -52,6 +52,20 @@ READMEの記述と実装を突き合わせて見つかった「想定とのズ�
 
 ---
 
+### A-4. `recordDiscoveredAnswers` にコマンド出力の偽造穴がある 〔優先度: 低〕〔未対応〕
+
+- 該当: `src/state/gameState.ts` `recordDiscoveredAnswers` + `src/ui/terminal.ts` の `print` 配線。
+- 画面に出た行を無差別にスキャンして「発見済み回答」に記録するため、`grep <答え> <外れファイル>`
+  の "見つからなかった" メッセージや `echo <答え>` でも、その文字列が画面に出れば発見済みになる。
+  本来は「ファイル内容として観測した」ときだけ記録されるべき。
+- Phase 4 で True End の証拠観測(`observeEvidence`)は同じ穴を避けるため `ctx.printContent()`
+  (= `cat` と `grep` ヒット行だけ)に配線した。`recordDiscoveredIps` / `recordDiscoveredAnswers`
+  も同様に `printContent` 側へ寄せれば塞げるが、こちらは実害が小さい(答えチップが少し早く
+  出るだけ)ため今回のスコープ外。着手時は `terminal.ts` の `scanLine` 呼び出しを
+  `print`/`printError` から外し `printContent` へ移すだけで済む。
+
+---
+
 ## B. リファクタリング候補
 
 ### B-1. wordlist(rockyou-mini)の内容が2箇所に重複 〔優先度: 中〕〔対応済み〕

@@ -18,7 +18,8 @@ export type RouteLock = "none" | "normal" | "successor" | "true" | "contractor";
 
 /**
  * True End の4つの知識条件(設計資料v2 `docs/07`)。目的外の能動探索で、証拠内容を実際に
- * 観測(cat以外のviewerでも可)したときだけ立つ。Phase 4で `observeEvidence()` から配線する。
+ * 観測(cat以外のviewerでも可)したときだけ立つ。Phase 4で `observeEvidence()`
+ * (`src/state/evidence.ts`、`ctx.printContent` 経由)から配線済み。
  * これが揃っても自動でTrueにはならない(`docs/09`)。Final中の能動的な境界越えが必要。
  */
 export interface TrueEvidence {
@@ -112,7 +113,7 @@ export interface GameStateData {
   assistanceMode: AssistanceMode;
   /** 到達ルート。AEGIS Final中の能動的行動で true / successor が入る(Phase 5)。 */
   routeLock: RouteLock;
-  /** True End の4知識条件(Phase 4で `observeEvidence()` から立てる)。 */
+  /** True End の4知識条件(`observeEvidence()` が `ctx.printContent` 経由で立てる)。 */
   trueEvidence: TrueEvidence;
   /** Successor の必須Trace(Phase 5で本編ミッション中に立てる)。 */
   successorTrace: SuccessorTrace;

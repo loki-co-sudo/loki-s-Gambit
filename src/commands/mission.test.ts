@@ -21,6 +21,9 @@ function createTestContext() {
     print(line = "") {
       lines.push(line);
     },
+    printContent(line = "") {
+      lines.push(line);
+    },
     printError(line: string) {
       lines.push(line);
     },

@@ -33,9 +33,9 @@ const ACCESS_LOG = `192.168.1.100 - - [12/Jul/2026:02:14:18 +0100] "GET /admin/l
 // 段階設計」参照)。整形対象の下書きデータ自体は完全に無害だが、隠しファイル(.internal_note.log)
 // だけに、依頼者(メリディアン・リサーチ)が名乗る「競合調査会社」ではありえない内部パイプライン名
 // (shadownet-relay)が紛れている。素通りせず`ls -a`→`cat`まで踏み込んだプレイヤーだけが気づける
-// 赤信号。旧実装では上級者フラグ(exploredOptional)に繋げていたが、v2ではこの種の
-// 「目的外探索での証拠観測」はPhase 4のEvidence Observation(observeEvidence)へ一本化する
-// (フックはcommands/basic.tsのapplyCatDiscovery、Phase 2時点ではno-op)。
+// 赤信号。旧実装では上級者フラグ(exploredOptional)に繋げ、Phase 2で `applyCatDiscovery` の
+// no-op にしていたが、Phase 4 でフックごと撤去した。True End の証拠観測は内容ベースの
+// `observeEvidence`(`src/state/evidence.ts`)へ移り、この `.internal_note.log` は雰囲気付けのみ。
 const GIG_BRIEF_TEXT = `【下請け案件 #RC-2291】競合調査、公開情報の整形
 
 対象企業4社について、役員・拠点・取引先などの公開情報を集めて
@@ -112,6 +112,53 @@ const MEMORY_L4 = `だから、作ることにした。
 うまくいけば、こっちの負けだ。それでいい。
 `;
 
+// --- True End の証拠(設計資料v2 `docs/07`、Phase 4)---------------------------------
+// 目的外の能動探索で「証拠内容を実際に表示」したときだけ観測が成立する(`observeEvidence`、
+// `src/state/evidence.ts`)。ここではスケルトンとして、RESIDUAL / BRIDGE / WINDOW の3つを
+// 自分のマシン(kali)内に配置する。CONTROL は「ショックの制御側の記録」なので `shockOccurred`
+// が立つまで存在させない(`src/main.ts` の shock ハンドラが `/root/memory/.session.log` を
+// 動的に追加する)。各証拠を各章の適切なホストへ再配置し、BRIDGE の2段階・CONTROL の
+// 「K04後に再探索」といった文脈を足すのは Phase 5(`docs/15`)。
+
+// RESIDUAL: 前 Subject(71)の残骸。ロキ一人称の MEMORY_L* とは別の話者・別の場所に置く
+// (`/mnt/runtime/.cache/71/`、docs/07 の例パス)。独白ではなくログ/設定断片の体裁。
+const RESIDUAL_71 = `# runtime cache (auto-managed) — do not edit
+alloc   : subject-71
+state   : frozen
+boundary: intact at last checkpoint
+teardown: scheduled 02:00 — SKIPPED (no operator ack)
+note    : residue retained. next alloc reused this partition without clearing.
+`;
+
+// BRIDGE: 制御経路の存在。通常時は listener が無く到達不能、という但し書きだけ先に置く
+// (別探索で `p960-ctrl` ホストを見つける2段階目は Phase 5)。
+const BRIDGE_ROUTE = `control path (do not document):
+  source=p960-ctrl
+  channel=live
+  auth=implicit
+reachable only while a live session is open. no listener otherwise.
+`;
+
+// WINDOW: Subject 71 の断片(`docs/07` の5行そのまま)。71は解法を残さず、72が「境界は
+// live session の間だけ動く」と自力で組み立てる設計なので、断片以上のことは書かない。
+const WINDOW_FRAG = `71 notes (unsorted, kept):
+  ctrl unreachable normally
+  state changed during live intervention
+  same endpoint, different boundary
+  "didn't have enough time"
+`;
+
+// CONTROL: ショックの制御側の記録。`shockOccurred` 後に `src/main.ts` がこのパスへ書き込む。
+// 序盤に `ls -a /root/memory` で「まだ起きていない出来事の記録」が見えるのを防ぐため、
+// 初期VFSには含めない(advisor plan check)。
+export const CONTROL_LOG_PATH = "/root/memory/.session.log";
+export const CONTROL_SESSION_LOG = `[controller] 23:41:02  pause
+[controller] 23:41:05  snapshot
+[controller] 23:43:17  assistance.profile = reduced
+[controller] 23:43:19  resume
+[controller] 23:43:19  subject resumed. no operator note.
+`;
+
 // 偽next(design memo「途中に行き止まりの偽next」)。トーンは本物と同じ「個人的な独白」
 // だが、内容自体は他愛のない話に終始し、この先にnextは無い(見分け方は中身の意味ではなく
 // 構造——奥に何も続かない、という事実そのもの)。
@@ -171,8 +218,12 @@ export function createInitialFileSystem(): VirtualFileSystem {
     dir("root", [
       dir("memory", [
         file(".text", MEMORY_L1),
+        // BRIDGE(True Endの証拠、`docs/07`)。MEMORY_L* とは無関係の別ファイル。
+        file(".route", BRIDGE_ROUTE),
         dir("next", [
           file(".text", MEMORY_L2),
+          // WINDOW(True Endの証拠、`docs/07`)。
+          file(".frag", WINDOW_FRAG),
           dir("next", [
             file(".text", MEMORY_L3),
             dir("next", [file(".text", MEMORY_L4)]),
@@ -180,6 +231,14 @@ export function createInitialFileSystem(): VirtualFileSystem {
           dir("nextt", [file(".text", MEMORY_DECOY_2)]),
         ]),
         dir("next.bak", [file(".text", MEMORY_DECOY_1)]),
+      ]),
+    ]),
+    // RESIDUAL(True Endの証拠、`docs/07` の例パス)。前 Subject 71 の残骸。
+    dir("mnt", [
+      dir("runtime", [
+        dir(".cache", [
+          dir("71", [file(".text", RESIDUAL_71)]),
+        ]),
       ]),
     ]),
     dir("usr", [

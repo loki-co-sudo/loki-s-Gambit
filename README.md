@@ -162,11 +162,11 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 
 - **見た目の区別はしない(2026-07-29変更)**: `Mission.isGig`フラグ自体は他の依頼と区別するためのデータとして残しているが、MAIL上で「これは裏バイトです」と分かる装飾(バッジ・特別な枠線・注記バナー)はあえて付けていない。他の依頼メールに紛れ込んで見分けがつかない状態こそが狙いであるため(ユーザー指摘: 「わからないよう紛れ込んでるのがいい」)。**受けなければそのままメール未受諾で放置でき、既存の`accepted`フローがそのまま「降りる(off-ramp)」を表現する**ため、専用の「辞退」導線は設けていない。
 - **依頼者の正体(2026-07-28確定)**: 表向きは「メリディアン・リサーチ」という仲介業者(`gig-broker`チャンネル)だが、design memo「バイト連鎖ミッションの段階設計」の通り**実はロキに繋がる存在**という裏設定。隠しファイル発見時のみ滲ませてある(正式なTier1実装は下記「二面性の示唆」参照)。
-- **裏バイト①「競合調査、下請けの下請け」(`gig-osint-intake`、前提: ミッション4)**: ホームディレクトリの`gigs/meridian/`にある`brief.txt`の指示で公開情報を整形し、`brief.txt`記載の納品確認コード(`RELAY-4471`)を`submit`する誰でもクリアできる軽作業。**隠しファイル`.internal_note.log`(`ls -a`が必要)だけに、「競合調査会社」の下請けが持っているはずのない内部パイプライン名(`shadownet-relay`)が紛れており**、これを`cat`で開くフック(`commands/basic.ts`の`applyCatDiscovery`)がある(素通りしても`submit`自体はクリアできる)。旧実装では上級者フラグ`exploredOptional`を立てていたが、Phase 2でフックはno-opにし、Phase 4で Evidence Observation(`observeEvidence`)へ置き換える。
+- **裏バイト①「競合調査、下請けの下請け」(`gig-osint-intake`、前提: ミッション4)**: ホームディレクトリの`gigs/meridian/`にある`brief.txt`の指示で公開情報を整形し、`brief.txt`記載の納品確認コード(`RELAY-4471`)を`submit`する誰でもクリアできる軽作業。**隠しファイル`.internal_note.log`(`ls -a`が必要)だけに、「競合調査会社」の下請けが持っているはずのない内部パイプライン名(`shadownet-relay`)が紛れている**(素通りしても`submit`自体はクリアできる)。旧実装ではこの`cat`に上級者フラグ`exploredOptional`を直結させ、Phase 2で`applyCatDiscovery`という no-op フックにしていたが、**Phase 4 でフックごと撤去した**。v2の「目的外探索で証拠を観測した」判定は Evidence Observation(下記「True Endの証拠観測」)へ一本化し、この`.internal_note.log`はストーリーの雰囲気付けのみを担う(True Endには関与しない)。
 - **裏バイト②「クライアントの外形調査」(`gig-recon-sweep`、前提: 裏バイト①)**: 新規ホスト`outpost-relay (10.0.4.12)`を`nmap`で下調べし、`http://10.0.4.12/`に`gobuster`をかけて`webPaths`の中から場違いなパス(`/vpn-portal`)を`submit`で報告する。スコープ同意書への言及がない依頼文自体が、design memoの言う「引き返しの兆し」に相当する。
 - **裏バイト③「従業員台帳の移行作業」(`gig-directory-pull`、前提: 裏バイト②、2026-07-28新設)**: design memo段階3「従業員ディレクトリ/認証情報の取得」に対応。新規ホスト`meridian-hr (10.0.5.30)`に対し、ブローカーが「効率のため」と称して用意した辞書(`gigs/meridian/wordlist-legacy.txt`)を使って`hydra`でSSHパスワードを割り出し、ログイン後`export/staff_directory.csv`から`outpost-relay`の管理者権限を持つ人物(`t.abara`)を`submit`する。**このホストのパスワードは裏バイト②の標的`outpost-relay`と使い回されている**(組織のパスワード使い回しという現実の脆弱性そのものを表現)。ブローカーが最初から的中率の高い辞書を用意している点も、Tier1の「手口が妙に鮮やか」という違和感の伏線の一部。
 - **裏バイト④「VPNゲートウェイへの疎通確認」(`gig-vpn-foothold`、前提: 裏バイト③、2026-07-28新設)**: design memo段階4「VPN/踏み台へのアクセス確立」に対応。裏バイト③で割り出したパスワードを使い回して`outpost-relay`に`ssh`し(新規のhydraクラックは不要)、`network/routes.txt`から制限区画のサブネット(`10.0.9.0/24`)を`submit`する。この区画がdesign memo段階7で明かされる「政府系/防衛関連の資産」への足がかり(モザイクの一片)。
-- **裏バイト⑤「設定バックアップの持ち出し」(`gig-config-exfil`、前提: 裏バイト④、2026-07-28新設)**: design memo段階5に対応。`outpost-relay`のホームディレクトリに残る消し忘れメモ(`vault/access-note.txt`)から、制限区画内の新規ホスト`tds-vault (10.0.9.5)`のアカウント(`custodian`)を割り出し、`ssh`で接続。`vault/`以下の構成一式(`configs/`/`certs/`/`backups/`)を確認し、`firewall.conf`記載のasset tagを`submit`する。**trueエンドのキーアイテムはここに配置**: `vault/backups/`には`.archive_notes`という隠しファイル(`ls -a`が必要)があり、`cat`で開くと「project "GAMBIT"(subject 04)」という断片が読める。design memo125行目「運ぶ中身を盲目的に転送せず自分で検めるプレイヤーだけが発見できる」を字義通り満たすため、閲覧判定は`submit`の正解ではなく`cat`そのものに紐づく設計。旧実装では`endingFlags.trueEndKeyItemObtained`を立てていたが、Phase 2で撤去。v2では True End の知識条件は RESIDUAL/CONTROL/BRIDGE/WINDOW の Evidence Observation(`trueEvidence`、Phase 4)へ移す(`docs/07`)。
+- **裏バイト⑤「設定バックアップの持ち出し」(`gig-config-exfil`、前提: 裏バイト④、2026-07-28新設)**: design memo段階5に対応。`outpost-relay`のホームディレクトリに残る消し忘れメモ(`vault/access-note.txt`)から、制限区画内の新規ホスト`tds-vault (10.0.9.5)`のアカウント(`custodian`)を割り出し、`ssh`で接続。`vault/`以下の構成一式(`configs/`/`certs/`/`backups/`)を確認し、`firewall.conf`記載のasset tagを`submit`する。`vault/backups/`には`.archive_notes`という隠しファイル(`ls -a`が必要)があり、`cat`で開くと「project "GAMBIT"(subject 04)」という断片が読める(雰囲気付け)。旧実装ではこの`cat`が`endingFlags.trueEndKeyItemObtained`を立てていたが、Phase 2で撤去。**v2の True End の知識条件は RESIDUAL / CONTROL / BRIDGE / WINDOW の Evidence Observation(`trueEvidence`、Phase 4実装)へ移った**(`docs/07`、下記「True Endの証拠観測」)。この`.archive_notes`はTrue Endに関与しない。
 - **裏バイト⑥「監視エージェントの設置」(`gig-agent-install`、前提: 裏バイト⑤、2026-07-28新設)**: design memo段階6に対応。同じ`tds-vault`に再接続し、`vault/agent-brief.txt`に記載のインストールトークンを`submit`で報告する。防御パートで根絶する側だった永続化(cron常駐)を、今度は自分が仕込む側になる回。
 - **裏バイト⑦「最終依頼、パッケージの統合・受け渡し」(`gig-final-handoff`、前提: 裏バイト⑥、2026-07-28新設)**: design memo段階7に対応。`vault/final-manifest.txt`にThornbury Defence Systems(政府系防衛関連企業)への恒久アクセス一式である旨が明示され、記載のパッケージコードを`submit`する。**この正解時に`garethChainStatus = "active"`が立つ**(Phase 2で `endingFlags.badEndTriggered` から変更。CONTRACTOR route lock は Phase 5 で G_KEY 完遂に紐づける)。
 - **`MissionSubmitConfig.onCorrect`フック**: `triggersShock`と同種の「正解時のGameState副作用」を汎用化したもので、`commands/mission.ts`の`submit`コマンドから呼ばれる。旧実装の `baitChainProgress.currentStage` 更新はPhase 2で撤去し、現在使っているのは裏バイト⑦の `garethChainStatus` のみ。
@@ -193,6 +193,14 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 - **既存の「タイプライター演出は画面タップでスキップできる」契約をこの窓にも適用**: `Terminal.skipTypewriters()`をオーバーライドし、TERMINAL画面タップ時に独白窓の文字送りも一緒にスキップする(`ThoughtWindow.skip()`)。スキップ後、同じシーケンス内の残りの行も文字送りせず即座に全文表示する(`ConsoleBase.skipQueuedTypewriters`と同じ考え方)。
 - **`prefers-reduced-motion`設定時は文字送りせず即座に全文表示する**(タイトル画面の演出と同じ配慮)。
 - ユニットテスト(`src/ui/thoughtWindow.test.ts`)でスキップ・reduced-motion・表示/非表示の切り替えを検証済み。
+
+### Insight Notification(2026-09-06新設、Phase 4、`docs/08`)
+
+`ThoughtWindow` が担うのは「ショック / ボス2・3導入 / エンディング」の**全画面の長い独白**だけ。それとは別に、**主人公のごく短い内的解釈**は MAIL/CHAT 新着と同じ通知ビジュアルで一瞬だけ出す(`src/ui/insightNotification.ts` の `InsightNotificationView`)。設計資料v2 `docs/08` の「主人公の内的解釈は CHAT/MAIL 新着と同じ通知ビジュアルで表示する。画面上に MONOLOGUE / THOUGHT とラベルしない」に沿う。表層では「初心者支援と演出」に見せ、True で「なぜ思考が OS 通知として render されるのか」が伏線になる。
+
+- Phase 4 時点での発火点は **True Endの証拠を初めて観測したとき**(下記「True Endの証拠観測」)。観測した証拠に応じた一言(仮テキスト)を右上に5秒表示して自動で消える。
+- `mail-toast` を再利用せず別クラスにしたのは、あちらが `.mail-toast__header`(「✉ 新着メール」の見出し)を持つため——思考に「MAIL」ラベルが付くのは「THOUGHT」ラベルと同じ種類の誤り。位置も右上にして、右下の `mail-toast` と同時に出ても被らないようにしている。
+- `ThoughtWindow` の完全な通知型への統合と、「True 脱出後に MAIL/CHAT/BANK/NEWS/OBJECTIVE とあわせて Insight Notification も消える」挙動(`docs/08`)は Phase 5(True 脱出シーケンスの実装とセット)。
 
 ## ボス2「なりすまし」(2026-07-28新設)
 
@@ -248,6 +256,17 @@ design memo「二面性の示唆タイミング・強度」の4段階ラダー�
   - **構造**: `.text`(ドットファイルなので`ls -a`が必要)+`next/`が4段深まる連結リスト状のツリー。`cd`/`ls -a`/`cat`という通常の攻撃コマンドだけで奥へ進める。深まるほど記録の調子が業務的な引き継ぎメモ→痕跡を読み返してしまう独白→孤独への言及→「だから、作ることにした」という創造への言及、と個人的になる(ロキの裏の動機を台詞にせず滲ませる、design memo244行目の規則に沿う)。
   - **偽`next`**: `next.bak`(1段目)・`nextt`(2段目)が本物と同じトーンの独白で紛れている。見分け方は内容ではなく構造(その先に`next`が続かない)のみ——`cd ..`で引き返す一手のコストだけを払わせる設計。
   - **ミッション化していない**: 専用ミッション・メール通知は設けていない(advisor指摘: 差出人を捏造することになり伏線ではなく案内板になってしまうため撤回)。常時到達可能で、遭遇はプレイヤー自身の初動(自分のマシンの`/root/`を覗く)に委ねている。
+  - **Tier3 の独白と True Endの証拠(下記)は場所を共有する**: `MEMORY_L1〜L4` はロキ一人称の独白のまま(Phase 4 で編集していない)。True Endの証拠 BRIDGE(`/root/memory/.route`)・WINDOW(`/root/memory/next/.frag`)は同じツリーに**別ファイル**として同居させ、RESIDUAL は別の場所(`/mnt/runtime/.cache/71/`)へ置いた。
+
+## True Endの証拠観測(Evidence Observation、2026-09-06 Phase 4、`docs/07` `docs/10`)
+
+True End の知識条件は、旧実装の「特定コマンド・特定パスへの直結」を廃し、**「証拠の内容が画面に表示された」というイベント**で判定する(`src/state/evidence.ts` の `observeEvidence`、`GameState.data.trueEvidence` の4フラグ `residual` / `control` / `bridge` / `window`)。
+
+- **配線**: `CommandContext` に `printContent(line)` を新設。`cat` と `grep` のヒット行だけがこれを通り、Terminal 側で `print` + `observeEvidence` を実行する。`echo` や「一致する行なし」等のエラーメッセージは素の `print` のままで、ユーザーが打った文字列が画面に出ても観測にはならない(`docs/10` が禁じるのは「コマンド名で固定した判定」で、内容ベースは可)。将来 `less` / `head` / `strings` を足したら `printContent` を使えば自動で qualify する。`ls` はファイル名しか出さないので立たない。
+- **4つの証拠(スケルトン配置、`docs/07`)**: RESIDUAL=`/mnt/runtime/.cache/71/.text`(前 Subject 71 の残骸)、BRIDGE=`/root/memory/.route`(`source=p960-ctrl` の制御経路)、WINDOW=`/root/memory/next/.frag`(Subject 71 の断片)、CONTROL=`/root/memory/.session.log`。**CONTROL だけは `shockOccurred` が立つまで存在しない**(ショックの制御側の記録なので、序盤に `ls -a` で見えると中央ギミックのリークになる。`main.ts` の shock ハンドラが `VirtualFileSystem.writeFile` で動的に追加し、`toJSON` で永続化される)。
+- **観測時の演出**: 初めて観測した証拠に応じて、主人公の一言解釈を Insight Notification(上記)で出す(仮テキスト)。
+- **これが揃っても自動で True にはならない**(`docs/09` 知識 != 選択)。AEGIS Final 中に `CONNECT -> HOST` を能動的に選んで初めて `routeLock = "true"` になる(Phase 5)。証拠の各章ホストへの再配置、BRIDGE の2段階化(別探索で `p960-ctrl` を発見)、CONTROL の「K04後に再探索」の文脈付けも Phase 5。
+- **検証**(`src/state/evidence.test.ts`): マーカー判定・大小文字無視・冪等・`cat`/`grep` 配線・`echo` では立たないこと・grep 空振りでは立たないこと。さらに `docs/11` 明記の**統合ウォーク**——初期VFS(+shock後のCONTROL)の証拠4ファイル以外を全て `cat` して `trueEvidence` が全 false のまま、を検証。
 
 `submit`は現在、受注済み・未完了・かつ解答判定つきのミッション(ミッション0・1・4)の中から、入力値と一致する解答を持つものを探して完了させる汎用実装(`MissionManager.submit`)になっている。成功時の演出(装飾ログ・CHATメッセージ・BANK報酬)は各ミッション定義の`submit`設定(`missions/missionManager.ts`)にひもづく。
 
@@ -354,9 +373,9 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 ## 状態管理
 
 - **`GameState`(`src/state/gameState.ts`)**: 1プレイ分(Current Run)の動的状態を集約する。NEW GAMEでリセットされる。`CommandContext.gameState`経由でストーリーのコマンド実装から参照・更新できる(TRAININGモードはストーリーと独立のため対象外)。`version` は 2(2026-09-06、Phase 2で設計資料v2の状態へ移行。非互換セーブは新規扱いで作り直す)。
-  - **v2の状態(`docs/10`)**: `assistanceMode`(guided / independent、入力支援。Phase 3でUI配線済み。下記「入力方式」参照)、`routeLock`(none / normal / successor / true / contractor)、`trueEvidence`(True Endの4知識条件、Phase 4で`observeEvidence`から配線)、`successorTrace`(Successorの必須Trace、Phase 5)、`garethChainStatus` + `garethConsecutiveSkips`(Gareth chain、遷移はPhase 5)。到達エンディングは `resolveEnding()` が `routeLock` / `garethChainStatus` から判定する(旧 `isTrueEndReachable()` は撤去)。
+  - **v2の状態(`docs/10`)**: `assistanceMode`(guided / independent、入力支援。Phase 3でUI配線済み。下記「入力方式」参照)、`routeLock`(none / normal / successor / true / contractor)、`trueEvidence`(True Endの4知識条件。Phase 4で`observeEvidence`から配線済み。上記「True Endの証拠観測」)、`successorTrace`(Successorの必須Trace、Phase 5)、`garethChainStatus` + `garethConsecutiveSkips`(Gareth chain、遷移はPhase 5)。到達エンディングは `resolveEnding()` が `routeLock` / `garethChainStatus` から判定する(旧 `isTrueEndReachable()` は撤去)。
   - **検知ゲージ(`detectionGauge`)**: フェーズ2.5(2026-07-28)実装済み(詳細は上記「検知ゲージ」)。Phase 2で旧 `advancedPlayerFlags`(quietApproach 等)は撤去した。
-  - **撤去した旧フラグ(Phase 2、2026-09-06)**: `AdvancedPlayerFlags`(exploredOptional / coveredTracks / quietApproach / demonstratedQuietApproach)、`EndingFlags`(trueEndKeyItemObtained / badEndTriggered)、`BaitChainProgress`。いずれも旧True End判定・旧「バッドエンド」判定のためのもので、v2では Evidence Observation / Gareth状態機械 に置き換わる(`docs/10`「Old True End stateは廃止対象」)。隠しファイル `cat` のフック(`applyCatDiscovery`、`src/commands/basic.ts`)は配線だけ残した no-op で、Phase 4 で `observeEvidence()` に置き換える。
+  - **撤去した旧フラグ(Phase 2、2026-09-06)**: `AdvancedPlayerFlags`(exploredOptional / coveredTracks / quietApproach / demonstratedQuietApproach)、`EndingFlags`(trueEndKeyItemObtained / badEndTriggered)、`BaitChainProgress`。いずれも旧True End判定・旧「バッドエンド」判定のためのもので、v2では Evidence Observation / Gareth状態機械 に置き換わる(`docs/10`「Old True End stateは廃止対象」)。隠しファイル `cat` のフック(`applyCatDiscovery`、`src/commands/basic.ts`)は **Phase 4 でフックごと撤去**し、内容ベースの `observeEvidence()`(`ctx.printContent` 経由)へ置き換えた。
   - `SessionState`・`MissionManager`・`BankManager`・`ChatManager`・`NewsManager`は現状`GameState`に含めず、`main.ts`で個別にインスタンス化したままにしてある。「静的な提示テキスト」と「動的な進捗フラグ」が未分離のため、含めた完全な集約・セーブ対応はPhase 6。
 - **`MetaProgress`(`src/state/metaProgress.ts`、2026-09-06新設)**: 周回をまたいで残る情報(過去のエンディング・重要選択など、`docs/06`)。`GameState`と明確に分離する。Phase 2 時点では型と器のみで、`main.ts`からのインスタンス化・localStorage永続化・archive表示への反映はPhase 6。
 - **`VirtualFileSystem.toJSON`/`fromJSON`(`src/fs/vfs.ts`)**: プレイヤーの改変(ファイル作成・削除等)を含めVFS全体とカレントディレクトリをまるごと直列化・復元できる。内部で`Map`を配列に変換している。

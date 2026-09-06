@@ -11,7 +11,7 @@ import {
   createShockBossScenario,
   DefenseScenario,
 } from "./defense/engine";
-import { createInitialFileSystem } from "./fs/world";
+import { CONTROL_LOG_PATH, CONTROL_SESSION_LOG, createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { ChatManager } from "./missions/chatManager";
 import { MissionManager } from "./missions/missionManager";
@@ -26,6 +26,7 @@ import { DefenseConsole } from "./ui/defenseConsole";
 import { DesktopView } from "./ui/desktopView";
 import { HelpView } from "./ui/helpView";
 import { MailView } from "./ui/mailView";
+import { InsightNotificationView } from "./ui/insightNotification";
 import { MailToastView } from "./ui/mailToast";
 import { MatrixRain } from "./ui/matrixRain";
 import { NewsView } from "./ui/newsView";
@@ -161,6 +162,8 @@ interface AppLayout {
   missionClearMailBtn: HTMLButtonElement;
   mailToast: HTMLElement;
   mailToastBody: HTMLElement;
+  insightToast: HTMLElement;
+  insightToastBody: HTMLElement;
 }
 
 function buildLayout(root: HTMLElement): AppLayout {
@@ -356,6 +359,9 @@ function buildLayout(root: HTMLElement): AppLayout {
         </div>
         <div id="mail-toast-body"></div>
       </div>
+      <div id="insight-toast" class="insight-toast hidden">
+        <div id="insight-toast-body"></div>
+      </div>
     </div>
   `;
   const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
@@ -445,6 +451,8 @@ function buildLayout(root: HTMLElement): AppLayout {
     missionClearMailBtn: root.querySelector("#mission-clear-mail-btn") as HTMLButtonElement,
     mailToast: root.querySelector("#mail-toast") as HTMLElement,
     mailToastBody: root.querySelector("#mail-toast-body") as HTMLElement,
+    insightToast: root.querySelector("#insight-toast") as HTMLElement,
+    insightToastBody: root.querySelector("#insight-toast-body") as HTMLElement,
   };
 }
 
@@ -784,6 +792,8 @@ function main(): void {
     missionClearMailBtn,
     mailToast,
     mailToastBody,
+    insightToast,
+    insightToastBody,
   } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
@@ -805,6 +815,8 @@ function main(): void {
     mailBtnEl: missionClearMailBtn,
   });
   const mailToastView = new MailToastView({ toastEl: mailToast, bodyEl: mailToastBody });
+  // True Endの証拠を初めて観測したときの一言解釈(`docs/08` Insight Notification、Phase 4)。
+  const insightView = new InsightNotificationView({ toastEl: insightToast, bodyEl: insightToastBody });
   // ミッション完了時のMission Clear演出→次ミッション受信ポップ(2026-07-28新設、
   // ユーザー要望4/6対応)。submit()/completeRootEscalation()/markCompleted()の
   // 3経路すべてがこの1箇所に集約される(design memo参照)。ショック演出・ボス戦突入・
@@ -881,6 +893,9 @@ function main(): void {
     // (Phase 5 でこのトリガー自体を K04 THE GAMBIT へ移動する。)
     gameState.data.shockOccurred = true;
     gameState.data.assistanceMode = "independent";
+    // CONTROL(True Endの証拠、`docs/07`)はショックの制御側の記録なので、ここで初めて
+    // 自分のマシンに出現させる(それ以前に `ls -a /root/memory` で見えると中央ギミックのリーク)。
+    session.baseVfs.writeFile(CONTROL_LOG_PATH, CONTROL_SESSION_LOG);
     showView("defense");
     defenseConsole.start((won) => {
       if (won) {
@@ -914,7 +929,7 @@ function main(): void {
         void playMemoryHintSequence(thoughts);
       }
     }, createBoss3StoryScenario);
-  }, staticNoise);
+  }, staticNoise, insightView);
 
   const trainingConsole = new TrainingConsole({
     screenEl: trainingScreen,

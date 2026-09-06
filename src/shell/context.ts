@@ -11,6 +11,15 @@ export interface RequestLineOptions {
 
 export interface TerminalIO {
   print(line?: string): void;
+  /**
+   * 「ファイル内容の1行」を出力する(2026-09-06新設、Phase 4)。表示は `print` と同じだが、
+   * ストーリーのTERMINALでは加えて `observeEvidence()`(True Endの証拠観測、`docs/07` `docs/10`)を通す。
+   * `docs/10` が禁じるのは「コマンド名で固定した判定」であって、内容ベースの観測は可。
+   * `cat` と `grep` のヒット行だけがこれを使う。`echo`・"No such file" 等のエラーは `print` のまま
+   * (ユーザーが打った文字列がそのまま画面に出るだけで、証拠を「観測」したことにはならないため)。
+   * 未配線のコンソール(TRAINING等)では `print` と同じ挙動でよい。
+   */
+  printContent(line: string): void;
   /** エラー・失敗を表す行を出力する。画面上は赤字で表示される。 */
   printError(line: string): void;
   clear(): void;

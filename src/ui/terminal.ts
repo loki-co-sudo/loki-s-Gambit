@@ -6,13 +6,27 @@ import { Mission, MissionManager } from "../missions/missionManager";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
+import { EvidenceId, observeEvidence } from "../state/evidence";
 import { GameState, recordDiscoveredAnswers, recordDiscoveredIps } from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand, BuilderTargets } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
+import { InsightNotificationView } from "./insightNotification";
 import { StaticNoiseOverlay } from "./staticNoise";
 import { ThoughtWindow } from "./thoughtWindow";
 import { sleep } from "./typewriter";
+
+/**
+ * True Endの証拠を初めて観測したときに出す、主人公の一言解釈(`docs/08` Insight Notification)。
+ * 「見たものへの反応」の体裁に留め、正体・ネタバレには踏み込まない(骨組み段階の仮テキスト。
+ * Phase 5 で各証拠を章へ再配置する際に、その回の文脈に合わせて調整する)。
+ */
+const INSIGHT_LINES: Record<EvidenceId, string> = {
+  residual: "このキャッシュ、前の誰かの残りだ。片付けられていない。",
+  control: "pause と resume。あの発作の時刻と、ぴったり重なってる。",
+  bridge: "\"do not document\" の経路。存在そのものが伏せられてる。",
+  window: "\"live intervention の間だけ境界が変わる\" ……なんの話だ、これは。",
+};
 
 const BANNER = [
   "Loki's Gambit v0.1",
@@ -153,6 +167,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private readonly ctx: CommandContext;
   private readonly thoughts?: ThoughtWindow;
   private readonly staticNoise?: StaticNoiseOverlay;
+  private readonly insight?: InsightNotificationView;
 
   private readonly history: string[] = [];
   private historyIndex = 0;
@@ -202,6 +217,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     /** ショック演出で画面全体に一瞬走らせる砂嵐(TVノイズ)演出(2026-07-29新設、ユーザー要望)。
      *  未指定時は演出をスキップする(フォールバック)。 */
     staticNoise?: StaticNoiseOverlay,
+    /** True Endの証拠を初めて観測したときの一言解釈を出す通知(2026-09-06新設、Phase 4)。
+     *  未指定時は通知自体をスキップする(観測フラグ自体は立つ)。 */
+    insight?: InsightNotificationView,
   ) {
     super({ ...ui, screenEl, inputEl, promptEl });
     this.session = session;
@@ -210,6 +228,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.bank = bank;
     this.thoughts = thoughts;
     this.staticNoise = staticNoise;
+    this.insight = insight;
 
     this.ctx = {
       session: this.session,
@@ -219,17 +238,23 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       gameState,
       print: (line = "") => {
         this.print(line);
+        this.scanLine(gameState, line);
+      },
+      printContent: (line = "") => {
+        this.print(line);
+        this.scanLine(gameState, line);
+        // ファイル内容の行だけ、True Endの証拠観測(`docs/07` `docs/10`)を通す。
+        // `echo` やエラーメッセージ(素の `print`)は対象外——判定はコマンド名ではなく
+        // 「証拠内容が表示された」ことに紐づくが、ユーザーが打った文字列がそのまま
+        // 画面に出ただけのものは「観測」に当たらない(`docs/10`、advisor plan check)。
         if (gameState) {
-          recordDiscoveredIps(gameState, line);
-          recordDiscoveredAnswers(gameState, line, this.activeAnswerCandidates());
+          const ev = observeEvidence(gameState, line);
+          if (ev) this.insight?.show(INSIGHT_LINES[ev]);
         }
       },
       printError: (line: string) => {
         this.printError(line);
-        if (gameState) {
-          recordDiscoveredIps(gameState, line);
-          recordDiscoveredAnswers(gameState, line, this.activeAnswerCandidates());
-        }
+        this.scanLine(gameState, line);
       },
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
@@ -378,6 +403,13 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     return this.missions.missions
       .filter((m) => m.submit)
       .flatMap((m) => [m.submit!.answer, ...(m.submit!.decoys ?? [])]);
+  }
+
+  /** 画面に出た1行を、発見済みIP・発見済み回答の記録に通す(`print`/`printContent`/`printError`共通)。 */
+  private scanLine(gameState: GameState | undefined, line: string): void {
+    if (!gameState) return;
+    recordDiscoveredIps(gameState, line);
+    recordDiscoveredAnswers(gameState, line, this.activeAnswerCandidates());
   }
 
   protected onModeApplied(mode: InputMode): void {

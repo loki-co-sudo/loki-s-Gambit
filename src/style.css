@@ -3208,3 +3208,82 @@ button {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
   }
 }
+
+/* Insight Notification(`docs/08`、Phase 4): 主人公の内的解釈を MAIL/CHAT 新着と同じ */
+/* 通知ビジュアルで一瞬だけ出す。MONOLOGUE/THOUGHT のラベルは付けない(mail-toast の */
+/* ヘッダ相当を持たせない)。mail-toast と同時に出ても被らないよう画面上部に置く。 */
+.insight-toast {
+  position: fixed;
+  right: 16px;
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
+  z-index: 85;
+  width: min(320px, calc(100vw - 32px));
+  background: rgba(6, 20, 10, 0.95);
+  border: 1px solid var(--fg-dim);
+  border-radius: 6px;
+  padding: 10px 14px;
+  box-shadow: 0 0 24px rgba(57, 255, 106, 0.35);
+  pointer-events: none;
+}
+
+.insight-toast.hidden {
+  display: none;
+}
+
+.insight-toast--in {
+  animation: insight-toast-in 280ms ease-out forwards;
+}
+
+.insight-toast--out {
+  animation: insight-toast-out 280ms ease-in forwards;
+}
+
+@keyframes insight-toast-in {
+  0% {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes insight-toast-out {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+
+#insight-toast-body {
+  font-size: 13px;
+  color: var(--fg-bright);
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .insight-toast--in,
+  .insight-toast--out {
+    animation: none;
+  }
+  .insight-toast--in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .insight-toast--out {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .insight-toast {
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+}

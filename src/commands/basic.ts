@@ -1,21 +1,4 @@
 import { Command, CommandContext } from "../shell/context";
-import { GameState } from "../state/gameState";
-
-/**
- * `cat` で「証拠内容を表示した」ことを検知するためのフック(2026-09-06、Phase 2で整理)。
- *
- * 旧実装は、隠しファイルの閲覧を旧 `advancedPlayerFlags.exploredOptional` /
- * `endingFlags.trueEndKeyItemObtained` に直結させていた。設計資料v2 `docs/07` `docs/10`
- * では、この種の「目的外探索で証拠内容を実際に観測した」判定は Evidence Observation
- * (`observeEvidence(evidenceId)`)へ一本化し、cat 以外の viewer(less/grep/head/strings 等)
- * でも qualify するようにする。
- *
- * Phase 2 時点ではフック配線(cat の出力後にここへ来る導線)だけ残し、中身は no-op。
- * Phase 4 で `observeEvidence()` の呼び出しに置き換える。
- */
-function applyCatDiscovery(_absPath: string, _gameState: GameState): void {
-  // Phase 4: observeEvidence(evidenceIdFor(_absPath)) をここで呼ぶ。
-}
 
 /** ターゲットタブ(commandBuilder)からも参照するため、現在地の子ディレクトリ一覧としてexportする。 */
 export function dirNames(ctx: CommandContext): string[] {
@@ -107,11 +90,8 @@ export const cat: Command = {
         ctx.printError(result.error);
         continue;
       }
-      for (const line of result.content.split("\n")) ctx.print(line);
-      if (ctx.gameState) {
-        const absPath = ctx.session.vfs.pathToString(ctx.session.vfs.resolvePath(path));
-        applyCatDiscovery(absPath, ctx.gameState);
-      }
+      // ファイル内容の行として出す(True Endの証拠観測を通す。`docs/07` `docs/10`)。
+      for (const line of result.content.split("\n")) ctx.printContent(line);
     }
   },
 };
@@ -171,10 +151,13 @@ export const grep: Command = {
           f.content.split("\n").filter((line) => line.includes(keyword)).map((line) => `${filePath}: ${line}`),
         );
       if (hits.length === 0) {
+        // "見つからなかった" メッセージにはユーザーが打った keyword がそのまま入るため、
+        // 証拠観測を通さない素の print で出す(`docs/10`、advisor plan check)。
         ctx.print(`grep: '${keyword}' に一致する行は見つからなかった`);
         return;
       }
-      for (const hit of hits) ctx.print(hit);
+      // ヒット行はファイル内容そのものなので、証拠観測を通す printContent で出す。
+      for (const hit of hits) ctx.printContent(hit);
       return;
     }
     const result = ctx.session.vfs.readFile(path);
@@ -186,7 +169,7 @@ export const grep: Command = {
     if (matches.length === 0) {
       return;
     }
-    for (const line of matches) ctx.print(line);
+    for (const line of matches) ctx.printContent(line);
   },
 };
 

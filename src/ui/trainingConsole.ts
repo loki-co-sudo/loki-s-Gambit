@@ -61,6 +61,8 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
       chat: new ChatManager(),
       bank: new BankManager(),
       print: (line = "") => this.print(line),
+      // TRAININGはストーリーから独立(gameStateを持たない)ため、証拠観測は行わず表示のみ。
+      printContent: (line = "") => this.print(line),
       printError: (line = "") => this.printError(line),
       clear: () => this.clearScreen(),
       // TRAININGモードのコマンド(nmap/gobuster/hydra/ls/cd/cat/pwd/clear/report)は

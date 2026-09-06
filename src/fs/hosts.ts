@@ -28,7 +28,7 @@ export interface HostDef {
   httpPages?: Record<string, string[]>;
 }
 
-const HOSTS: HostDef[] = [
+export const HOSTS: HostDef[] = [
   {
     ip: "10.0.2.50",
     hostname: "oliver-test",
