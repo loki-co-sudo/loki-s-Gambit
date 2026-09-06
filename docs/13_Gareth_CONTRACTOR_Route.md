@@ -22,10 +22,12 @@ Garethは主人公を誘惑し、利用する。
 Gareth final key missionは、Garethの指定案件を継続してクリアしてきたプレイヤーにのみ発生する。
 単純な好感度/件数ポイントではなく、重要案件の完遂履歴で判定。
 
-例:
-G01 -> G02 -> G03 -> G04 -> G_KEY
+正式形:
+
+`G01 -> G02 -> G03 -> G04 -> G_KEY`
 
 案件を完遂すると `garethConsecutiveSkips = 0`。
+G01〜G04を終えても状態は `active` のままで、CONTRACTORにはならない。
 
 ## 2回連続スルー
 どの段階でも、Garethの案件を2回連続でスルーするとGareth chainを閉じる。
@@ -43,9 +45,17 @@ Owenが後からVaneについて触れることは可能。
 「スルー」はメールを閉じた瞬間ではなく、次のメイン進行等の明確なcheckpointを越えた時点で判定する。
 後で受けるつもりだったプレイヤーを誤判定しない。
 
+`arrest_pending` / `arrested` からfinal offerへ戻さない。
+
 ## Final Key Mission 発生
 AEGIS Final直前。
-G01〜G04等の必須Gareth chainを完遂している場合のみ発生。
+G01〜G04等の必須Gareth chainを完遂している場合のみ発生する。
+
+実装状態は、Ch7の正式条件を満たした時点で
+
+`active -> final_offer`
+
+へ遷移させる。コード上は `openGarethFinalOffer()` を使用する。
 
 Garethからメール:
 「面白い仕事が入った。お前にしか頼めそうにない。詳細は添付を見ろ。」
@@ -79,8 +89,12 @@ Gareth: 「知ってる。」
 - advance paid
 - mission accepted
 - mission in progress
+- G01〜G04 completed
 
-**G_KEY completed の瞬間だけ CONTRACTOR route lock。**
+**`final_offer` 状態で G_KEY completed の瞬間だけ CONTRACTOR route lock。**
+
+実装上も `lockContractor()` は `garethChainStatus === "final_offer"` のときだけ成功する。
+旧Meridian chainや旧 `gig-final-handoff` から直接呼ばれても no-op とする。
 
 途中で止めればAEGIS側へ戻れる。
 
