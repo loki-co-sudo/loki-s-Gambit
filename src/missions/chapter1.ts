@@ -87,13 +87,11 @@ const M02_OPEN_PORT: Mission = {
   submit: {
     answer: "3306",
     decoys: ["22", "80"],
-    successMessage: "報告を受理。3306/tcp (MariaDB) が不要な公開状態にあると特定した。",
+    successMessage: "報告を受理。運用に不要なまま公開されているサービスを特定。",
     successBanner: [
-      "[REVIEW COMPLETE] ---------------------------------",
-      "  所見: 3306/tcp (MariaDB) が bind-address 0.0.0.0 で公開",
-      "  補足: アプリは 127.0.0.1 経由のみ — ネットワーク露出は不要",
-      "  評価: 「開いている」で止めず用途まで確認 — CLEAR",
-      "--------------------------------------------------",
+      "finding : 3306/tcp (MariaDB) が bind-address 0.0.0.0 で公開",
+      "note    : アプリの接続先は 127.0.0.1 のみ — ネットワーク露出は不要",
+      "status  : accepted",
     ],
     incorrectMessage: (flag) =>
       /^\d+$/.test(flag)
@@ -150,11 +148,9 @@ const M03_FIRST_REPORT: Mission = {
     decoys: ["F-01"],
     successMessage: "報告を受理。F-02(進行中の不正アクセス)を最優先とした。",
     successBanner: [
-      "[REPORT FILED] -----------------------------------",
-      "  優先度 1: F-02 — 不正アクセス(影響範囲未確定・封じ込め未完了)",
-      "  優先度 2: F-01 — MariaDB の公開設定(改善対応)",
-      "  評価: 実害の緊急度で切り分けた — CLEAR",
-      "-------------------------------------------------",
+      "priority 1 : F-02 — 不正アクセス(影響範囲未確定・封じ込め未完了)",
+      "priority 2 : F-01 — MariaDB の公開設定(改善対応)",
+      "status     : accepted",
     ],
     incorrectMessage: (flag) =>
       `不正解: ${flag} は「設定を直すべき」所見だが、いまこの瞬間に悪用されているわけではない。実際に侵入され、範囲もまだ分かっていないのはどちらか、もう一度読み返せ。`,
@@ -162,7 +158,7 @@ const M03_FIRST_REPORT: Mission = {
     rewardLabel: "報告報酬(所見の整理)",
     successChat: {
       channelId: "maya",
-      text: "F-02 で合っています。ポートの件も直しますが、先に手を動かすのは侵入の方です。……こういう優先順位の付け方ができる人はあまり多くないです。次からは remediation の提案もお願いするかもしれません。",
+      text: "F-02 で合っています。ポートの件も直しますが、先に侵入対応を進めます。次からは remediation 案までお願いするかもしれません。",
     },
     incorrectChat: (flag) => ({
       channelId: "maya",

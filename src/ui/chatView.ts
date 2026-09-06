@@ -34,7 +34,8 @@ export class ChatView {
 
     const list = document.createElement("div");
     list.className = "chat-channel-list";
-    for (const channel of this.chat.channels) {
+    // `hidden` チャンネル(初回接触前の Nadia / Owen)は一覧に出さない(トーン調整パス 2026-09-07)。
+    for (const channel of this.chat.channels.filter((c) => !c.hidden)) {
       list.appendChild(this.buildChannelRow(channel));
     }
     wrapper.appendChild(list);

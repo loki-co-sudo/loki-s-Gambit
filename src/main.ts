@@ -35,7 +35,7 @@ import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
 import { ThoughtWindow } from "./ui/thoughtWindow";
 import { StaticNoiseOverlay } from "./ui/staticNoise";
-import { MissionClearOverlay } from "./ui/missionClearOverlay";
+import { MissionClearOverlay, missionClearLabelFor } from "./ui/missionClearOverlay";
 import { MissionNav } from "./ui/missionNav";
 import { TrainingConsole } from "./ui/trainingConsole";
 import { TrainingView } from "./ui/trainingView";
@@ -167,6 +167,7 @@ interface AppLayout {
   missionNavCloseBtn: HTMLButtonElement;
   missionNavCollapseBtn: HTMLButtonElement;
   missionClearOverlay: HTMLElement;
+  missionClearLabel: HTMLElement;
   missionClearTitle: HTMLElement;
   missionClearActions: HTMLElement;
   missionClearCloseBtn: HTMLButtonElement;
@@ -355,7 +356,7 @@ function buildLayout(root: HTMLElement): AppLayout {
       </div>
       <div id="mission-clear-overlay" class="mission-clear-overlay hidden">
         <div class="mission-clear-card">
-          <div class="mission-clear-card__label">MISSION CLEAR</div>
+          <div id="mission-clear-label" class="mission-clear-card__label">REPORT ACCEPTED</div>
           <div id="mission-clear-title" class="mission-clear-card__title"></div>
           <div id="mission-clear-actions" class="mission-clear-card__actions hidden">
             <button type="button" id="mission-clear-close-btn" class="cb-btn cb-btn--clear">閉じる</button>
@@ -456,6 +457,7 @@ function buildLayout(root: HTMLElement): AppLayout {
     missionNavCloseBtn: root.querySelector("#mission-nav-close-btn") as HTMLButtonElement,
     missionNavCollapseBtn: root.querySelector("#mission-nav-collapse-btn") as HTMLButtonElement,
     missionClearOverlay: root.querySelector("#mission-clear-overlay") as HTMLElement,
+    missionClearLabel: root.querySelector("#mission-clear-label") as HTMLElement,
     missionClearTitle: root.querySelector("#mission-clear-title") as HTMLElement,
     missionClearActions: root.querySelector("#mission-clear-actions") as HTMLElement,
     missionClearCloseBtn: root.querySelector("#mission-clear-close-btn") as HTMLButtonElement,
@@ -800,6 +802,7 @@ function main(): void {
     missionNavCloseBtn,
     missionNavCollapseBtn,
     missionClearOverlay,
+    missionClearLabel,
     missionClearTitle,
     missionClearActions,
     missionClearCloseBtn,
@@ -823,6 +826,7 @@ function main(): void {
   const staticNoise = new StaticNoiseOverlay(staticNoiseCanvas);
   const missionClearFx = new MissionClearOverlay({
     overlayEl: missionClearOverlay,
+    labelEl: missionClearLabel,
     titleEl: missionClearTitle,
     actionsEl: missionClearActions,
     closeBtnEl: missionClearCloseBtn,
@@ -838,7 +842,7 @@ function main(): void {
   missions.onMissionCompleted((mission) => {
     if (mission.skipCompletionFx) return;
     void (async () => {
-      const choice = await missionClearFx.show(mission.title);
+      const choice = await missionClearFx.show(mission.title, missionClearLabelFor(mission));
       const unlocked = missions.missions.filter((m) => m.requiresMissionId === mission.id);
       mailToastView.show(
         unlocked.map((m) => ({
@@ -1325,6 +1329,9 @@ function main(): void {
     titleBgm,
     () => {
       missions.testModeUnlockAll = true;
+      // 本編では初回接触まで隠れている Nadia / Owen も、テストモードでは一覧に出す
+      // (本編挙動とは分離。トーン調整パス 2026-09-07)。
+      chatManager.revealAllChannels();
     },
   );
 }

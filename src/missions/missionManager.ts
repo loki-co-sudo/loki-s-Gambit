@@ -104,6 +104,11 @@ export interface Mission {
    *  True では別人格のログ行として再読される、という docs/12 の建て付けを壊さないため)。
    *  発火は main.ts の2本目の onMissionCompleted リスナー(skipCompletionFx と独立)。 */
   insightOnComplete?: string;
+  /** Mission Clear オーバーレイのラベル(2026-09-07新設、トーン調整パス)。省略時は kind と id から
+   *  既定を決める(main.ts の `missionClearLabelFor`): defense → "CONTAINED"、C スロット(id が
+   *  `c0N-` で始まる) → "CASE CLOSED"、それ以外 → "REPORT ACCEPTED"。アーケード的な
+   *  「MISSION CLEAR」を各ミッションの文脈に沿う業務語へ置き換えるためのもの。 */
+  clearLabel?: string;
   /** kind: "defense" のミッションをクリアしたとき CHAT へ届ける1通(2026-09-06新設、Phase 5 Step 5 unit 4)。
    *  submit ミッションの `submit.successChat` にあたるもの。防御ミッションは submit を持たないため
    *  Mission 直下に置き、main.ts の防御コンソール onFinish(勝利)から `reward` と一緒に発火する。 */
@@ -197,18 +202,16 @@ export class MissionManager {
       read: false,
       tutorialOffered: false,
       // ゲーム内で初めて出す Insight Notification(`docs/08` P5)。初仕事を終えた主人公の
-      // 素の一言。断片 + 評価 + 待ちの型。表層は駆け出しの独りごと、True では淡々とした
-      // ログ行として再読される。
-      insightOnComplete: "……終わった。悪くない。次が来るまで、少し待つ。",
+      // 表層は駆け出しの、ごく普通の達成感の独りごと。True では淡々としたログ行として
+      // 再読される(初見で AI 的に見えないことを優先。トーン調整パス 2026-09-07)。
+      insightOnComplete: "……終わった。思ったよりちゃんとできたな。",
       submit: {
         answer: "letmein123",
         decoys: ["MindTheGap1", "admin", "harbourside-goods"],
-        successMessage: "正解！ 初期設定のままの管理者パスワードを発見した。ミッション0クリア。",
+        successMessage: "報告を受理。初期設定のままの管理者パスワードを確認。",
         successBanner: [
-          "[CHECK COMPLETE] -----------------------------------",
-          "  発見: 管理者パスワードが初期設定のまま(letmein123)",
-          "  評価: 基本を押さえた丁寧な確認 — ミッション0 CLEAR",
-          "-----------------------------------------------------",
+          "finding : 管理者パスワードが初期設定のまま (letmein123)",
+          "status  : accepted",
         ],
         incorrectMessage: () => "不正解: config フォルダの中身をもう一度確認せよ。",
         reward: 20,
@@ -267,12 +270,10 @@ export class MissionManager {
       submit: {
         answer: "legacy-admin-2021",
         decoys: ["OldBoxes2021"],
-        successMessage: "正解！ 引き継ぎメモに書かれていた設定値を特定した。ミッション0.5クリア。",
+        successMessage: "報告を受理。引き継ぎメモにあった設定値を確認。",
         successBanner: [
-          "[SEARCH COMPLETE] ----------------------------------",
-          "  発見: /srv/backups/2021/config/settings.txt (legacy-admin-2021)",
-          "  評価: 探索コマンドを使いこなした — ミッション0.5 CLEAR",
-          "-----------------------------------------------------",
+          "finding : /srv/backups/2021/config/settings.txt (legacy-admin-2021)",
+          "status  : accepted",
         ],
         incorrectMessage: () => "不正解: grep -r でもう一度確認せよ。",
         reward: 30,
@@ -318,12 +319,10 @@ export class MissionManager {
       submit: {
         answer: "192.168.1.100",
         decoys: ["203.0.113.55"],
-        successMessage: "正解！ 不正アクセス元IP 192.168.1.100 を特定した。ミッション1クリア。",
+        successMessage: "報告を受理。不正アクセス元の IP を特定。",
         successBanner: [
-          "[ANALYSIS COMPLETE] -------------------------------",
-          "  侵入元IP 192.168.1.100 が auth.log の Failed password 行と一致",
-          "  評価: 迅速な追跡 — ミッション1 CLEAR",
-          "---------------------------------------------------",
+          "finding : 192.168.1.100 — auth.log の Failed password 行と一致",
+          "status  : accepted",
         ],
         incorrectMessage: (flag) => `不正解: ${flag} は侵入経路のIPと一致しない。auth.log を再確認せよ。`,
         reward: 300,
@@ -434,12 +433,10 @@ export class MissionManager {
       submit: {
         answer: "/tmp/.cache/.update.sh",
         decoys: ["/usr/local/bin/backup.sh", "/usr/bin/logrotate"],
-        successMessage: "正解！ 不審な定期実行(/tmp/.cache/.update.sh)を発見した。追加調査クリア。",
+        successMessage: "報告を受理。正規の処理に紛れた不審な定期実行を特定。",
         successBanner: [
-          "[ANALYSIS COMPLETE] -------------------------------",
-          "  /tmp/.cache/.update.sh が正規のメンテナンス処理に紛れて2分おきに実行",
-          "  評価: 永続化の痕跡を発見 — 追加調査 CLEAR",
-          "---------------------------------------------------",
+          "finding : /tmp/.cache/.update.sh — メンテナンス処理に紛れ 2 分間隔で実行",
+          "status  : accepted",
         ],
         incorrectMessage: (flag) =>
           `不正解: ${flag} は場違いな処理ではない。cron.log の中身をもう一度見比べよ。`,
@@ -1216,7 +1213,7 @@ export class MissionManager {
     const mission = this.missions.find((m) => m.id === "privilege-escalation");
     if (!mission || mission.completed) return undefined;
     mission.completed = true;
-    print("root権限を奪取した！ ミッション2クリア。");
+    print("root 権限を取得。特権昇格の経路を確認した。");
     this.notifyCompleted(mission);
     return mission;
   }

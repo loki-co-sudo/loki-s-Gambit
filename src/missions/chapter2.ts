@@ -62,12 +62,9 @@ const M04_EXPOSED_REPO: Mission = {
     successMessage:
       "報告を受理。/.git が Web ルートごと公開されており、リポジトリの変更履歴が外部から読める状態と特定した。",
     successBanner: [
-      "[REVIEW COMPLETE] ---------------------------------",
-      "  所見: /.git がディレクトリ一覧付きで公開 (10.0.2.46)",
-      "  補足: logs/HEAD に「config.php からパスワード削除」の履歴",
-      "        → 削除済みの認証情報も履歴から復元可能",
-      "  評価: 「見えている」で止めず履歴の中身まで確認 — CLEAR",
-      "--------------------------------------------------",
+      "finding : /.git がディレクトリ一覧付きで公開 (10.0.2.46)",
+      "note    : logs/HEAD に「config.php からパスワード削除」の履歴 — 削除済みの認証情報も復元可能",
+      "status  : accepted",
     ],
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase().replace(/\/+$/, "");

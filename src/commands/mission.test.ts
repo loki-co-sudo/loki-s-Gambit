@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createInitialFileSystem } from "../fs/world";
 import { BankManager } from "../missions/bankManager";
-import { ChatManager } from "../missions/chatManager";
+import { ChatManager, JACK_LATER } from "../missions/chatManager";
+import { missionClearLabelFor } from "../ui/missionClearOverlay";
 import { MissionManager } from "../missions/missionManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "../missions/chapter1";
 import { PLACEHOLDER_MISSIONS } from "../missions/placeholderMissions";
@@ -595,6 +596,90 @@ describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
     const mgr = new MissionManager();
     for (const id of ["oliver-archive-hunt", "defense-tutorial", "log-analysis"]) {
       expect(mgr.missions.find((m) => m.id === id)?.insightOnComplete).toBeUndefined();
+    }
+  });
+});
+
+describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
+  it("Jack 開始CHATは正式 Opening(「起きてる?」から始まる短い応酬、退避した日常ネタを含まない)", () => {
+    const jack = new ChatManager().channels.find((c) => c.id === "jack");
+    expect(jack?.messages[0]?.text).toBe("起きてる?");
+    // 主人公の返信ターンが混ざる(fromName: "自分")。
+    expect(jack?.messages.some((m) => m.fromName === "自分")).toBe(true);
+    const joined = (jack?.messages ?? []).map((m) => m.text).join("\n");
+    for (const w of ["£30", "飲みに行くか", "充電器"]) {
+      expect(joined.includes(w), `開始CHATに日常ネタ "${w}" が残っている`).toBe(false);
+    }
+    // 退避先は存在するがまだ配線しない(参照のみ)。
+    expect(JACK_LATER.length).toBeGreaterThan(0);
+  });
+
+  it("Nadia / Owen チャンネルは初回接触前は hidden、addMessage で現れる", () => {
+    const chat = new ChatManager();
+    const visibleIds = () => chat.channels.filter((c) => !c.hidden).map((c) => c.id);
+    expect(visibleIds()).not.toContain("nadia");
+    expect(visibleIds()).not.toContain("owen");
+    // maya / jack / security-team は最初から見える。
+    expect(visibleIds()).toEqual(expect.arrayContaining(["maya", "jack", "security-team"]));
+
+    chat.addMessage("nadia", "はじめまして。");
+    expect(visibleIds()).toContain("nadia");
+    expect(visibleIds()).not.toContain("owen");
+
+    chat.revealAllChannels();
+    expect(visibleIds()).toContain("owen");
+  });
+
+  it("M00 の完了メッセージ・banner が「正解！」「評価:」「CLEAR」を含まない(進行の明確さは successMessage で担保)", () => {
+    const m00 = new MissionManager().missions.find((m) => m.id === "onboarding");
+    const banner = (m00?.submit?.successBanner ?? []).join("\n");
+    const msg = m00?.submit?.successMessage ?? "";
+    for (const w of ["正解！", "評価:", "CLEAR", "COMPLETE]"]) {
+      expect((banner + "\n" + msg).includes(w), `"${w}" が残っている`).toBe(false);
+    }
+    expect(msg).toContain("報告を受理");
+    expect(banner).toContain("status  : accepted");
+  });
+
+  it("本実装済み Chapter 1〜4 の submit banner から「評価: … CLEAR」行が消えている", () => {
+    const ids = [
+      "onboarding",
+      "oliver-archive-hunt",
+      "log-analysis",
+      "persistence-check",
+      "m02-open-port",
+      "m03-first-report",
+      "m04-exposed-repo",
+      "shadow-contact",
+      "k02-loki",
+      "m10-malware-trace",
+      "c02-owen-shaw",
+    ];
+    const byId = new Map(new MissionManager().missions.map((m) => [m.id, m]));
+    for (const id of ids) {
+      const banner = (byId.get(id)?.submit?.successBanner ?? []).join("\n");
+      expect(banner, `${id} の banner に 評価: が残っている`).not.toContain("評価:");
+      expect(banner, `${id} の banner に — CLEAR が残っている`).not.toMatch(/[—-]\s*CLEAR/);
+    }
+  });
+
+  it("M08 の依頼メールが「Loki が即反撃した」と断定しない(関連は未確定のトーン)", () => {
+    const m08 = new MissionManager().missions.find((m) => m.id === "m08-incident-response");
+    const text = [...m08!.mail.body, m08!.mail.preview, m08!.completionChat?.text ?? ""].join("\n");
+    for (const w of ["やり方を知った上で", "直後だ", "分かった上での動き"]) {
+      expect(text.includes(w), `M08 に断定表現 "${w}" が残っている`).toBe(false);
+    }
+    // タイミングが近いことには触れてよい(時系列の事実)。
+    expect(text).toContain("数日後");
+  });
+
+  it("missionClearLabelFor は kind / id から非空ラベルを返す(全ミッションで total)", () => {
+    expect(missionClearLabelFor({ id: "m10-malware-trace" })).toBe("REPORT ACCEPTED");
+    expect(missionClearLabelFor({ id: "c02-owen-shaw" })).toBe("CASE CLOSED");
+    expect(missionClearLabelFor({ id: "m08-incident-response", kind: "defense" })).toBe("CONTAINED");
+    expect(missionClearLabelFor({ id: "x", clearLabel: "DONE" })).toBe("DONE");
+    for (const m of new MissionManager().missions) {
+      expect(missionClearLabelFor(m).length, `${m.id} のラベルが空`).toBeGreaterThan(0);
     }
   });
 });

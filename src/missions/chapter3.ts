@@ -9,8 +9,10 @@ import type { Mission } from "./missionManager";
  *   対応済み。この unit で差し替えたのは依頼メール・briefing・タイトルと、クリア時の報酬 /
  *   CHAT。
  * - 依頼者は **社内セキュリティチーム**(`security-team` チャンネル、`root@corpsec.co.uk`)。
- *   直前の K01 CLEAN TRACE(`repeat-offender`)と同じ発信元。K01 で「ロキ」を追った直後に、
- *   今度はこちら側のシステムがやられる = 反撃、という筋。ロキと断定はしない(断定は K02 LOKI)。
+ *   直前の K01 CLEAN TRACE(`repeat-offender`)と同じ発信元。K01 で「ロキ」を追った数日後に
+ *   監視サーバーがやられる。**関連は断定しない**(時期が近いだけ、後から繋がって見えるかも
+ *   しれない、という見え方に留める。トーン調整パス 2026-09-07。K02 で corpsec 側が
+ *   retrospective に関連付ける)。
  *
  * M09 SHADOW CONTACT + C01 NADIA(Phase 5 Step 5 unit 5):
  * - 旧 `missionManager.ts` の `shadow-contact`(「差出人不明 / handler@shadow-net.onion」)を
@@ -59,17 +61,19 @@ const M08_INCIDENT_RESPONSE: Mission = {
     fromName: "社内セキュリティチーム",
     from: "root@corpsec.co.uk",
     subject: "インシデント発生 — 監視サーバーへの侵入",
-    preview: "先日の追加調査を報告してもらった直後だ。うちの監視サーバーが1台やられた。至急、封じ込めを頼む。",
+    preview: "うちの監視サーバーが1台やられた。相手は正規のプロセスに紛れて動いている。至急、封じ込めを頼む。",
     timestamp: "07/19 10:00",
     displayOrder: 30,
     body: [
       "お疲れ様です。緊急だ。",
       "",
-      "先日「ロキ」絡みの追加調査を報告してもらった、その数日後に、",
       "うちの監視サーバーが1台やられた。侵入自体は検知できたが、",
       "相手は正規のプロセスやサービスに紛れ込んで動いていて、",
-      "ログの一部もすでに消されている。こちらを調べていた人間が、",
-      "こちらのやり方を知った上で仕掛けてきた、という感触だ。",
+      "ログの一部もすでに消されている。",
+      "",
+      "先日「ロキ」絡みの追加調査を報告してもらった数日後、",
+      "というタイミングではある。関連があるのかは今の段階では",
+      "分からない。単発の別件という可能性も残る。",
       "",
       "キルチェーンが最終段階に達する前に封じ込めたい。防御コンソールを",
       "起動する。ps / ss / crontab -l で調査し、kill / block / remove で",
@@ -87,7 +91,7 @@ const M08_INCIDENT_RESPONSE: Mission = {
   reward: { amount: 600, label: "インシデント対応報酬(なりすましの排除)" },
   completionChat: {
     channelId: "security-team",
-    text: "封じ込め確認した。偽装していたプロセスも通信も断てている。……こちらのやり方を分かった上での動きだった。相手の狙いはまだ読めないが、報酬は今回分としてそちらの口座へ回した。引き続き警戒を頼む。",
+    text: "封じ込め確認した。偽装していたプロセスも通信も断てている。……偽装の質は高かった。先日の件と関係があるのかは、まだ何とも言えない。報酬は今回分としてそちらの口座へ回した。引き続き警戒を頼む。",
   },
 };
 
@@ -131,12 +135,10 @@ const M09_SHADOW_CONTACT: Mission = {
   submit: {
     answer: "l0ki_ghost",
     decoys: ["support", "shadowfax"],
-    successMessage: "報告を受理。不審なユーザー名 l0ki_ghost を特定した。依頼クリア。",
+    successMessage: "報告を受理。他と毛色の違うログイン記録を特定。",
     successBanner: [
-      "[ANALYSIS COMPLETE] -------------------------------",
-      "  l0ki_ghost のみ外部IP(45.77.12.30)から深夜にログイン、他は内部IPからの定常アクセス",
-      "  評価: 毛色の違いから特定 — Nadia の依頼 CLEAR",
-      "---------------------------------------------------",
+      "finding : l0ki_ghost — 外部 IP (45.77.12.30) から深夜ログイン、他は内部 IP の定常アクセス",
+      "status  : accepted",
     ],
     incorrectMessage: (flag) =>
       `不正解: ${flag} は他の利用者と同じ、いつも通りのアクセスに見える。auth.log をもう一度見比べよ。`,
@@ -200,15 +202,12 @@ const K02_LOKI: Mission = {
     answer: "l0k1",
     decoys: ["nullbyte", "m1mir"],
     successMessage:
-      "報告を受理。3件(INC-2023-114 / INC-2024-201 / INC-2025-077)に共通する署名 l0k1 を特定した。照合クリア。",
+      "報告を受理。3件(INC-2023-114 / INC-2024-201 / INC-2025-077)に共通する署名 l0k1 を特定。",
     successBanner: [
-      "[CORRELATION COMPLETE] --------------------------",
-      "  共通点: 現場に残されたメモの署名 `l0k1` と、その主張の立て方",
-      "         (「正規の手続きでは間に合わない」「戻せる状態にした」)",
-      "  手口(侵入経路)は事案ごとに違うが、署名・文体は2年以上一貫",
-      "  評価: 単発の攻撃者ではなく、年単位で活動する同一人物 — K02 CLEAR",
-      "  補足: dropzone の `l0ki_ghost` はこの `l0k1` の現行ハンドルとみられる",
-      "------------------------------------------------",
+      "finding : 現場のメモの署名 `l0k1` と主張の立て方が 2 年以上一貫(手口=侵入経路は毎回違う)",
+      "note    : 単発の攻撃者ではなく、年単位で活動する同一人物とみられる",
+      "note    : dropzone の `l0ki_ghost` はこの `l0k1` の現行ハンドルとみられる",
+      "status  : accepted",
     ],
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase().replace(/^[—\-\s]+/, "");

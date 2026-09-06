@@ -80,14 +80,11 @@ const M10_MALWARE_TRACE: Mission = {
     answer: "hollowrun",
     decoys: ["emberjack", "nullforge"],
     successMessage:
-      "報告を受理。検体は hollowrun 系ローダーと特定した。系統特定クリア。",
+      "報告を受理。検体は hollowrun 系ローダーと特定。",
     successBanner: [
-      "[ANALYSIS COMPLETE] -----------------------------",
-      "  C2 プロトコル・インポート表・文字列が hollowrun の既知検体と一致",
-      "  emberjack(C2 が別系統)/ nullforge(暗号化ルーチンが別実装)は不一致",
-      "  補足: 終了時の後始末マーカーは 2023 年以降の複数事案と同一 — 手癖",
-      "  評価: 監視サーバーへの攻撃は corpsec が「ロキ」として追う系統 — M10 CLEAR",
-      "------------------------------------------------",
+      "finding : C2 プロトコル・インポート表・文字列が hollowrun の既知検体と一致(emberjack / nullforge は不一致)",
+      "note    : 終了時の後始末マーカーは 2023 年以降の複数事案と同一 — 運用者の手癖",
+      "status  : accepted",
     ],
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase();
@@ -154,13 +151,11 @@ const C02_OWEN_SHAW: Mission = {
     answer: "OP-MAGPIE",
     decoys: ["OP-HERON", "OP-LAPWING", "OP-KESTREL"],
     successMessage:
-      "報告を受理。OP-MAGPIE のみ侵入後の行動が異なる(全件持ち出し・闇市場流通・ログ破壊・声明なし)。照合クリア。",
+      "報告を受理。OP-MAGPIE のみ侵入後の行動が異なる(全件持ち出し・闇市場流通・ログ破壊・声明なし)。",
     successBanner: [
-      "[REVIEW COMPLETE] ------------------------------",
-      "  OP-MAGPIE のみ: 顧客データを全件持ち出して闇市場に流通、ログは復元不可能な形で破壊、声明なし",
-      "  他の3件: 持ち出しは説明責任に関わる文書に限定、システムは原状復帰、短い声明を残置",
-      "  評価: OP-MAGPIE は金銭目的の別事案 — Owen の件 CLEAR",
-      "------------------------------------------------",
+      "outlier : OP-MAGPIE — 全件持ち出し → 闇市場流通、ログ破壊、声明なし(動機は金銭)",
+      "basis   : 侵入後の行動。他3件は説明責任に関わる文書のみ持ち出し・原状復帰・声明を残置",
+      "status  : accepted",
     ],
     incorrectMessage: (flag) => {
       const p = flag.trim().toUpperCase().replace(/^OP[-\s]?/, "OP-");
@@ -178,7 +173,7 @@ const C02_OWEN_SHAW: Mission = {
     // 疑いは明言せず「確認したいことは残っている」という一言だけに乗せる(K03 への布石)。
     successChat: {
       channelId: "owen",
-      text: "OP-MAGPIE か。うちの班と同じ結論だ。あれは金目当ての別口で、リストに紛れていただけだ。手口じゃなく、そのあとの動きで分けた——君もそう見たわけだ。助かった。君の報告書はどれも筋が通っている。……それはそれとして、確認したいことはいくつか残ってる。また連絡する。",
+      text: "OP-MAGPIE か。うちの班と同じだ。あれは金目当ての別口で、リストに紛れていただけだ。手口じゃなく、そのあとの動きで分けた——それでいい。……確認したいことはいくつか残ってる。また連絡する。",
     },
     incorrectChat: (flag) => ({
       channelId: "owen",

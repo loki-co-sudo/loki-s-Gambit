@@ -2,6 +2,8 @@ import { sleep } from "../util/sleep";
 
 export interface MissionClearOverlayElements {
   overlayEl: HTMLElement;
+  /** カード上部の短いラベル(既定 "REPORT ACCEPTED"、`show()` の第2引数で上書き)。 */
+  labelEl: HTMLElement;
   titleEl: HTMLElement;
   actionsEl: HTMLElement;
   closeBtnEl: HTMLButtonElement;
@@ -10,6 +12,24 @@ export interface MissionClearOverlayElements {
 
 /** `MissionClearOverlay.show()`の戻り値。呼び出し元(main.ts)がどちらへ遷移するか判断する。 */
 export type MissionClearChoice = "close" | "mail";
+
+/**
+ * Mission Clear オーバーレイのラベル(トーン調整パス 2026-09-07)。アーケード的な
+ * 「MISSION CLEAR」ではなく、各ミッションの文脈に沿う業務語を出す。
+ * `clearLabel` があればそれを使い、なければ kind / id から既定を決める:
+ * defense → "CONTAINED"、C スロット(id が `c0N-` で始まる) → "CASE CLOSED"、
+ * それ以外 → "REPORT ACCEPTED"。必ず非空を返す。
+ */
+export function missionClearLabelFor(mission: {
+  id: string;
+  kind?: string;
+  clearLabel?: string;
+}): string {
+  if (mission.clearLabel) return mission.clearLabel;
+  if (mission.kind === "defense") return "CONTAINED";
+  if (/^c0\d-/.test(mission.id)) return "CASE CLOSED";
+  return "REPORT ACCEPTED";
+}
 
 /**
  * ミッション完了時に弾けるように現れる「MISSION CLEAR」演出(2026-07-28新設、ユーザー要望4)。
@@ -23,7 +43,8 @@ export type MissionClearChoice = "close" | "mail";
 export class MissionClearOverlay {
   constructor(private readonly el: MissionClearOverlayElements) {}
 
-  async show(missionTitle: string): Promise<MissionClearChoice> {
+  async show(missionTitle: string, label = "REPORT ACCEPTED"): Promise<MissionClearChoice> {
+    this.el.labelEl.textContent = label;
     this.el.titleEl.textContent = missionTitle;
     this.el.actionsEl.classList.add("hidden");
     this.el.overlayEl.classList.remove("hidden", "mission-clear-overlay--out");
