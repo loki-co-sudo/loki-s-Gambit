@@ -45,15 +45,9 @@ export interface CommandContext extends TerminalIO {
   /** 上級者フラグ・検知ゲージ等の新規状態(2026-07-27〜)。ストーリーのTERMINAL/防御コンソールでのみ
    *  設定され、TRAININGモード(ストーリーと完全に独立)ではundefined。 */
   gameState?: GameState;
-  /** ミッションのsubmit成功でtriggersShockが立った際に呼ばれる(2026-07-27新設、フェーズ2)。
-   *  ストーリーのTERMINALでのみ設定される。 */
-  triggerShock?: () => void;
-  /** ミッションのsubmit成功でtriggersBoss2が立った際に呼ばれる(2026-07-28新設、フェーズ4)。
-   *  triggerShockと同じ配線パターンで、ボス2(なりすまし)のストーリー版を起動する。 */
-  triggerBoss2?: () => void;
-  /** ミッションのsubmit成功でtriggersBoss3が立った際に呼ばれる(2026-07-28新設、フェーズ5)。
-   *  triggerShock/triggerBoss2と同じ配線パターンで、ボス3(幾重の永続化)のストーリー版を起動する。 */
-  triggerBoss3?: () => void;
+  // (Phase 5 Step 2+3: submit フラグ経由の triggerShock / triggerBoss2 / triggerBoss3 は撤去。
+  //  ショック演出・ボス戦は K04 / M08 / M12 の防御ミッション(kind: "defense")の
+  //  クリアに紐づけ、main.ts の防御コンソール onFinish で起動する。)
 }
 
 export type CommandHandler = (args: string[], ctx: CommandContext) => void | Promise<void>;

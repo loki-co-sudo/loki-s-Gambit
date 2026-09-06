@@ -64,11 +64,21 @@ function setViewportMetrics(): void {
 
 /** final-showdown(動的分岐のため特別扱い)以外の防御ミッションの、mission.id→シナリオの対応表
  *  (2026-07-28新設)。未登録のidはdefense-drill-1が使ってきた既定(createBoss1Scenario、
- *  DefenseConsole.start既定値)のまま。 */
+ *  DefenseConsole.start既定値)のまま。
+ *
+ *  Phase 5 Step 2+3(章立て再構成): ストーリー防御戦を v2(`docs/03`)Ch5 の2枠へ整理。
+ *  旧 submit フラグ経由(triggersShock/Boss2/Boss3)をやめ、仮ミッション(kind: "defense")へ:
+ *   - K04 THE GAMBIT     = ショックボス(`createShockBossScenario`)。クリア後にショック演出。
+ *   - M08 INCIDENT RESPONSE = ボス2ストーリー版を re-home。
+ *   - M12 DEFENSE           = ボス3ストーリー版を re-home。
+ *  訓練ドリル(defense-drill-2/3)は従来どおり非ストーリー版のまま。 */
 const DEFENSE_SCENARIOS_BY_MISSION_ID: Record<string, () => DefenseScenario> = {
   "defense-tutorial": createDefenseTutorialScenario,
   "defense-drill-2": createBoss2Scenario,
   "defense-drill-3": createBoss3Scenario,
+  "m08-incident-response": createBoss2StoryScenario,
+  "m12-defense": createBoss3StoryScenario,
+  "k04-the-gambit": createShockBossScenario,
 };
 
 const MOBILE_ACTIONS_HTML = `
@@ -630,25 +640,10 @@ function setupTitleScreen(
   );
 }
 
-/**
- * ボス3クリア直後、二面性の示唆Tier3(`/root/memory/`記憶探索、design memo「クライマックス
- * 直前: ロキの記憶を辿るミッション」参照)への唯一の手がかりとなる短い独白(2026-07-28新設)。
- * ミッション化・メール通知はしていない(advisor指摘: 差出人が説明できないため)。ThoughtWindowは
- * Boss3導入モノローグの「……あれは、本当に自分だったのか？」を受けて「自分の中を見たことが
- * なかった」という着想へ繋げるだけに留め、パス(`/root/memory/`)は明かさない——気づいた人だけが
- * 自分のマシン(kali)の`/root/`を覗きにいく、という初動そのものが発見の一部になる設計。
- */
-async function playMemoryHintSequence(thoughts: ThoughtWindow): Promise<void> {
-  thoughts.clear();
-  await sleep(1000);
-  await thoughts.playLine("……終わった、か。");
-  await sleep(1000);
-  await thoughts.playLine("……そういえば、自分の中を、まともに見たことがなかった。");
-  await sleep(1200);
-  await thoughts.playLine("試しに、覗いてみるか。");
-  await sleep(900);
-  thoughts.hide();
-}
+// (Phase 5 Step 2+3: playMemoryHintSequence(旧ボス3クリア直後の /root/memory 探索への
+//  唯一の手がかり独白)は、ボス3ストーリートリガーの撤去に伴い呼び出し元が消えたため削除。
+//  /root/memory の BRIDGE / WINDOW 証拠(Phase 4)へのナッジは現状ゲーム内に無い。
+//  「K04 後に再探索」の文脈づけ(`docs/15` Phase 5 送り)で作り直す。)
 
 /**
  * ラスボス勝利直後、到達エンディングを判定して短いエピローグ独白を流す。
@@ -904,51 +899,11 @@ function main(): void {
     inputRowEl: inputRow,
     mobileExecBtn,
     mobileClearBtn,
-  }, gameState, () => helpView.open(), () => {
-    // ショック演出の直後: ボス1(ストーリー版)を起動する。
-    // `shockOccurred` は物語イベントの記録のみ(v2 `docs/10`、入力方式には直結させない)。
-    // 入力支援は `assistanceMode` を independent へ切り替える——旧実装の「手打ちへ強制」とは逆で、
-    // v2(`docs/08`)は「手入力にはしない。command/option/target をタップで自分で組み立てる」側へ寄せる。
-    // (Phase 5 でこのトリガー自体を K04 THE GAMBIT へ移動する。)
-    gameState.data.shockOccurred = true;
-    gameState.data.assistanceMode = "independent";
-    // CONTROL(True Endの証拠、`docs/07`)はショックの制御側の記録なので、ここで初めて
-    // 自分のマシンに出現させる(それ以前に `ls -a /root/memory` で見えると中央ギミックのリーク)。
-    session.baseVfs.writeFile(CONTROL_LOG_PATH, CONTROL_SESSION_LOG);
-    showView("defense");
-    defenseConsole.start((won) => {
-      if (won) {
-        gameState.data.defenseScenarioProgress.bossesCleared.push("boss1");
-        showView("mail");
-      }
-      // 敗北時はDefenseConsole内のリトライ/退出UIに任せる(訓練ミッションと同じ扱い)。
-    }, createShockBossScenario);
-    terminal.applyAssistanceMode("independent");
-    defenseConsole.applyAssistanceMode("independent");
-    trainingConsole.applyAssistanceMode("independent");
-  }, () => {
-    // ボス2(なりすまし)導入モノローグの直後: ストーリー版を起動する(2026-07-28新設、フェーズ4)。
-    // 裏バイト②(gig-recon-sweep)の正解がトリガー。ボス1と異なり入力方式は既にロック済みのため、
-    // lockPartsModeの再呼び出しは不要。
-    showView("defense");
-    defenseConsole.start((won) => {
-      if (won) {
-        gameState.data.defenseScenarioProgress.bossesCleared.push("boss2");
-        showView("mail");
-      }
-    }, createBoss2StoryScenario);
-  }, thoughts, () => {
-    // ボス3(幾重の永続化)導入モノローグの直後: ストーリー版を起動する(2026-07-28新設、フェーズ5)。
-    // 裏バイト④(gig-vpn-foothold)の正解がトリガー。
-    showView("defense");
-    defenseConsole.start((won) => {
-      if (won) {
-        gameState.data.defenseScenarioProgress.bossesCleared.push("boss3");
-        showView("mail");
-        void playMemoryHintSequence(thoughts);
-      }
-    }, createBoss3StoryScenario);
-  }, staticNoise, insightView);
+  }, gameState, () => helpView.open(), thoughts, staticNoise, insightView);
+  // (Phase 5 Step 2+3: 旧 onShockSequenceComplete / onBoss2SequenceComplete /
+  //  onBoss3SequenceComplete のコールバックは撤去。ショック演出は K04 THE GAMBIT の
+  //  防御戦クリア onFinish(下の MailView コールバック)から `terminal.playShockSequence` を
+  //  直接呼ぶ。M08 / M12 は仮ミッションとして汎用の防御コンソールフローに乗る。)
 
   const trainingConsole = new TrainingConsole({
     screenEl: trainingScreen,
@@ -1162,15 +1117,39 @@ function main(): void {
       const scenarioFactory: (() => DefenseScenario) | undefined = isFinalShowdown
         ? createAegisFinalScenario
         : DEFENSE_SCENARIOS_BY_MISSION_ID[mission.id];
+      const isTheGambit = mission.id === "k04-the-gambit";
       defenseConsole.start((won) => {
-        if (won) {
+        // 勝利時の後処理は一度だけ。K04 ショック / エンディング演出は数秒走る間も
+        // 「対応成功 / 退出する」オーバーレイが生きているため、二度タップで playShockSequence や
+        // playEndingSequence が二重起動しないよう `mission.completed` でガードし、
+        // オーバーレイ自体も隠して再タップ経路を断つ(advisor 指摘)。
+        if (won && !mission.completed) {
           missions.markCompleted(mission.id);
+          defenseResult.classList.add("hidden");
           if (isFinalShowdown) {
             // trace / connect でルートが確定していなければ = BLOCK で通常勝利した = NORMAL
             // (知識 ≠ 選択。`trueEvidence` が揃っていても block すれば normal、`docs/09`)。
             if (gameState.data.routeLock === "none") lockRoute(gameState, "block");
             showView("mail");
             void playEndingSequence(gameState, thoughts).then((ending) => runEndingEpilogue(ending));
+            return;
+          }
+          if (isTheGambit) {
+            // K04 THE GAMBIT の防御戦を捌ききった直後 = 数時間の時間跳躍(`docs/03`)。
+            // ショック演出を流し、完了後に入力支援を independent へ、CONTROL ログを出現させる。
+            // `shockOccurred` は物語イベントの記録のみ(v2 `docs/10`、入力方式には直結させない)。
+            gameState.data.defenseScenarioProgress.bossesCleared.push("boss1");
+            void terminal.playShockSequence(() => {
+              gameState.data.shockOccurred = true;
+              gameState.data.assistanceMode = "independent";
+              // CONTROL(True Endの証拠、`docs/07`)はショックの制御側の記録なので、ここで
+              // 初めて自分のマシンに出現させる(それ以前に見えると中央ギミックのリーク)。
+              session.baseVfs.writeFile(CONTROL_LOG_PATH, CONTROL_SESSION_LOG);
+              terminal.applyAssistanceMode("independent");
+              defenseConsole.applyAssistanceMode("independent");
+              trainingConsole.applyAssistanceMode("independent");
+              showView("mail");
+            });
             return;
           }
         }

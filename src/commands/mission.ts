@@ -49,15 +49,6 @@ export const submit: Command = {
       ctx.bank.deposit(config.rewardLabel, config.reward);
       ctx.print(`[BANK] 報酬 +£${config.reward.toLocaleString("en-GB")}が振り込まれた。`);
     }
-    if (config.triggersShock) {
-      ctx.triggerShock?.();
-    }
-    if (config.triggersBoss2) {
-      ctx.triggerBoss2?.();
-    }
-    if (config.triggersBoss3) {
-      ctx.triggerBoss3?.();
-    }
     config.onCorrect?.(ctx.gameState);
   },
 };

@@ -45,7 +45,13 @@ public/       manifest.json, service-worker.js, favicon.svg/ico, apple-touch-ico
 - 続いて **デスクトップ画面**(`src/ui/desktopView.ts`)が表示される。「LOKI OS v3.1.4 booting...」のような簡易ブート文言が数行流れた後(`DesktopView.bootAndShow`)、PCのデスクトップのようにアイコン(**MAIL / CHAT / BANK / NEWS / TRAINING**)とタスクバー(常時更新される時計付き)が現れる。**PCが起動する感じ**を演出するための画面で、まだ何のアプリも開いていない状態を表す。ブート文言のオーバーレイは`pointer-events: none`にしてあり、表示中でも下のアイコンへのタップは妨げない。
 - デスクトップの「MAIL」アイコンをタップすると、そこで初めて今までの **MAIL**(受信トレイ)アプリ画面に切り替わる。一般的なメールアプリを模したUI(送信者アイコン・件名・プレビュー・時刻、未読は太字)で、各ミッションが1通のメールとして届く。
 - メールを開くと本文(依頼内容のストーリー)が表示され、本文中の「▶ ミッション開始」リンクをクリックするとミッションを受諾できる。受信トレイは一般的なメールアプリと同様、**新しいメールが上にくる順**で並ぶ(`MailView`が`mail.displayOrder`で降順ソート。表示用の`mail.timestamp`文字列とは独立管理、詳細は後述)。
-- **受信トレイのゲーティング(2026-07-27実装)**: `Mission.requiresMissionId`で指定した前提ミッションが完了するまで、そのメールは受信トレイに表示されない。**判定ロジックは`MissionManager.isInboxVisible`に一本化しており(2026-09-06、`fixメモ.md`「D-2」対応)、MAILの受信トレイ(`MailView.isVisible`)とTERMINALの`missions`/`mail`コマンドが同じ判定を共有する**(以前は`missions`コマンドがゲーティングを無視して全ミッションのbriefingを表示していた)。現状の前提関係: ミッション0(前提なし)→ミッション0.5「昔のバックアップ整理」(前提: ミッション0)→**訓練0「インシデントレスポンス入門」(前提: ミッション0.5、2026-07-28変更)**→ミッション1(前提: 訓練0)→ミッション2(前提: ミッション1)→追加調査「target-serverの置き土産」(前提: ミッション2)→shadow-netの依頼「情報屋のサーバー」(前提: 追加調査)→ミッション4(前提: shadow-netの依頼)→裏バイト①(前提: ミッション4)→裏バイト②(前提: 裏バイト①)→裏バイト③(前提: 裏バイト②)→裏バイト④(前提: 裏バイト③)。**「訓練: インシデントレスポンス」(`defense-drill-1`)も前提を「訓練0」に変更した(2026-07-28、以前は前提なし)**: 時間制限があり負けうるミッションを本編(ミッション1)の前提にはできないため、本編とは別に訓練0完了後に並行して解放される(前提なしでいつでも挑戦できたのは方針転換前の話)。防御訓練`defense-drill-2`/`defense-drill-3`は引き続き前提なしでいつでも挑戦できる。**この変更の狙い**: 実プレイのフィードバック「ゲーム開始時に複数のメールが同時に見えてどれがチュートリアルか分からない」を受け、チュートリアル系ミッション(ミッション0→0.5→訓練0)を1つずつ順番に見せる導線に変更した。
+- **受信トレイのゲーティング(2026-07-27実装)**: `Mission.requiresMissionId`で指定した前提ミッションが完了するまで、そのメールは受信トレイに表示されない。**判定ロジックは`MissionManager.isInboxVisible`に一本化しており(2026-09-06、`fixメモ.md`「D-2」対応)、MAILの受信トレイ(`MailView.isVisible`)とTERMINALの`missions`/`mail`コマンドが同じ判定を共有する**(以前は`missions`コマンドがゲーティングを無視して全ミッションのbriefingを表示していた)。**現状の前提関係(2026-09-06 Phase 5 Step 2+3 で設計資料v2 `docs/03` の Chapter 1〜7 順へ再構成)**。本編スパイン(すべて1本の `requiresMissionId` 鎖):
+`onboarding`(M00、前提なし)→ `oliver-archive-hunt`(探索練習)→ `defense-tutorial`(訓練0)→ `log-analysis`(M01)→ `m02-open-port`(M02)→ `m03-first-report`(M03)→ `m04-exposed-repo`(M04)→ `privilege-escalation`(M06)→ `persistence-check`(Ch2 practice)→ `repeat-offender`(K01)→ `m08-incident-response`(M08、防御)→ `shadow-contact`(C01/M09)→ `k02-loki`(K02)→ `m10-malware-trace`(M10)→ `c02-owen-shaw`(C02)→ `m11-cat-and-mouse`(M11)→ `k03-old-habits`(K03)→ `m12-defense`(M12、防御)→ `m13-correlation`(M13)→ `k04-the-gambit`(K04、防御=ショックボス)→ `m14-web-incident`(M14)→ `m15-privilege-ii`(M15)→ `m16-forensics`(M16)→ `c03-aftermath`(C03)→ `c04-temp-alliance`(C04)→ `final-showdown`(FINAL)。
+- **仮ミッション(`src/missions/placeholderMissions.ts`)**: v2 スロットのうち未実装のもの(`m02`〜`c04` の17本)は「グラフのノード」として置く仮ミッション。TERMINAL 系は `submit done` で、防御系(M08/M12/K04)は防御コンソールのクリアで通過する。本文に「未実装」と明記。Step 5 で1本ずつ本実装へ差し替える。
+- **枝(スパイン外)**: Gareth chain(`gig-osint-intake`(M05)は `m04-exposed-repo` を前提に開始 → `gig-recon-sweep` → `gig-directory-pull` → `gig-vpn-foothold` → `gig-config-exfil` → `gig-agent-install` → `gig-final-handoff`(G_KEY))。訓練 `defense-drill-1`(前提: `defense-tutorial`)、`defense-drill-2`/`defense-drill-3`(前提: `repeat-offender`)。flavor mail 群。いずれも本編進行の前提にはならない(受けなければ降りられる off-ramp)。
+- **`requiresMissionId` は単数**のため、gig chain をスパインに乗せることはできず、G_KEY を「gig 連鎖の完了」と「K04 完了後」の両方でゲートすることもできない(Step 5 で配列前提 or 別ゲートとして扱う。現状は Ch2 で連鎖を完走すると早期に CONTRACTOR ロックし得る、仮組み段階の既知の妥協)。
+- グラフ検証は `src/missions/missionGraph.test.ts`(循環なし・前提実在・スパインの Chapter 順・枝のスパイン接続・`child.displayOrder > parent.displayOrder`・displayOrder 降順で `mail.timestamp` も新しい順)。
+**この構成の狙い(旧記述)**: チュートリアル系ミッション(M00→探索練習→訓練0)を1つずつ順番に見せる導線。負けうる `defense-drill-1` は本編の前提にしない(詰み経路を作らないため)。
 - **既読/未読はメールを開いたかどうか(`Mission.read`)で決まる**。ミッションを受諾したかどうか(`Mission.accepted`)とは独立しており、受諾前でも一覧で本文を開いた時点でそのメールは既読(太字が外れ、受信トレイのバッジ数から除外)になる。
 - **flavor mail(読み物メール、2026-07-28新設)**: `Mission.kind: "info"`は受注・完了の概念を持たない読み物メール(`src/missions/flavorMails.ts`)。「▶ ミッション開始」のCTA自体が出ない。2つの用途がある: ①**ゲーム開始時点で既読の40通が受信トレイの一番下にまとまって並ぶ**(`displayOrder`を負の値にして`Mission`のdisplayOrder=1より必ず下に沈める)。「プレイヤーがストーリーを始める前からメールのやり取りがあった」という生活感を出す狙いで、送信者/件名を控えめな色にして(`.mail-row--info`)対応可能なメールと視覚的に区別する。②**本編ミッションの合間に未読で数通挟み**(`requiresMissionId`で通常のミッションと同じ仕組みでゲート)、ストーリーにごく薄く触れる(ロキの噂、主人公の変化を匂わせる知人からの一言など、ネタバレしない範囲)。**既読バックログ内の迷惑メール3通は「メールセキュリティ(MailGuard)」からの検疫通知に書き換えてある(2026-07-28修正)**: 主人公は情報セキュリティを仕事にする人物のため、詐欺メールを実際に開封した跡が残っているのは不自然、という実プレイのフィードバックへの対応。プロバイダ側のフィルタが検疫し、件名・送信元・検知理由だけを報告する体裁にすることで、削除して痕跡を消すのではなく「セキュリティ意識の高さ」を自然に表現している。
 - **MailViewの「対応中スティッキネス」はaccepted && !completedの時だけ働く(2026-07-28修正)**: TERMINAL/DEFENSEを閉じてMAILタブに戻った際、受注中(対応中)のミッションはそのメール詳細に留まり続けるが、それ以外(未受注・完了済み・flavor mail)はタブ切り替えのたびに受信トレイの一覧へ戻る。以前は`!completed`のみで判定していたため、flavor mail(常にaccepted:falseで完了しない)を一度開くと、以後MAILタブに戻るたびに一覧へ戻れなくなるバグがあった(実機確認で発見)。
@@ -93,7 +99,7 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 - **完了通知の一元化(`MissionManager.onMissionCompleted`)**: ミッションは`submit()`(TERMINALの`submit`コマンド)・`completeRootEscalation()`(sudo特権昇格)・`markCompleted()`(防御コンソール勝利)の3経路のいずれかで完了するが、いずれの経路も`completed = true`にした直後に共通の完了通知(`notifyCompleted`)を呼ぶよう統一した。`main.ts`はこの1箇所だけを購読すればよい。
 - **Mission Clear演出(`src/ui/missionClearOverlay.ts`)**: ミッション完了時に画面中央へ「MISSION CLEAR」+ミッション名がバースト演出付きで現れる。`#app`基準の`position: fixed`オーバーレイのため、MAIL/TERMINAL/防御コンソールいずれの画面でも同じ見た目で出せる。**「閉じる」「メール画面へ」の二択ボタン(2026-07-31新設、ユーザー要望)**: 以前はバースト後3秒で自動的に弾けて消えていたが、クリア直後にそのまま調査を続けたいか届いた新着メールを見に行きたいかはプレイヤーによって異なるため、バーストの余韻(700ms)を挟んだ後はボタン操作を待つ形に変更した。「閉じる」は何もせず今の画面(通常はTERMINAL)に留まり、「メール画面へ」は`showView("mail")`を呼ぶ。専属演出とスキップされるミッション(下記`skipCompletionFx`)ではこのボタンごと出ない。
 - **次ミッション受信ポップ(`src/ui/mailToast.ts`)**: Mission Clear演出が消えた直後、そのミッション完了によって新しく解放されたミッション(`requiresMissionId`が一致するもの、flavor mailも含む)のメールを、画面右下に5秒ほどプレビュー表示する。複数同時に解放される場合(例: `defense-tutorial`完了で`log-analysis`と`defense-drill-1`が同時に解放される)も1つのトーストにまとめる。
-- **専属演出とのスキップ判定(`Mission.skipCompletionFx`)**: ショック演出→ボス戦突入(`triggersShock`/`triggersBoss2`/`triggersBoss3`)、エンディング分岐(`final-showdown`)を伴うミッションは、完了直後に専属の大きな演出が控えているため、Mission Clear演出をスキップする(3秒オーバーレイと専属演出が重なって画面が混雑するのを避けるため)。`privilege-escalation`は記憶グリッチ演出の撤去(Phase 3)に伴い`skipCompletionFx`を外し、通常どおりMission Clear演出が出る。
+- **専属演出とのスキップ判定(`Mission.skipCompletionFx`)**: 完了直後に専属の大きな演出が控えているミッション——`k04-the-gambit`(防御戦クリア直後にショック演出)と `final-showdown`(直後にエンディング分岐演出)——は、Mission Clear演出をスキップする(3秒オーバーレイと専属演出が重なって画面が混雑するのを避けるため)。`repeat-offender` は Phase 5 Step 2+3 でショックのトリガーを外したため `skipCompletionFx` も外し、通常どおり Mission Clear 演出が出る(`privilege-escalation` も記憶グリッチ撤去(Phase 3)以降は同様)。旧 `triggersShock`/`triggersBoss2`/`triggersBoss3` フラグは Phase 5 Step 2+3 で撤去した。
 
 ## ミッション1のクリア演出
 
@@ -150,7 +156,7 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 - **インシデントレスポンス入門編**(防御・コマンドライン操作チュートリアル、`defense-tutorial`、2026-07-28新設): 「訓練: インシデントレスポンス」(時間制限あり・実戦形式)の前段として、時間制限なしでじっくり練習できる回。ps/ss/crontab -lのそれぞれを初めて実行した時、`kill`/`block`/`remove`のそれぞれを初めて実行した時に「そのコマンドが何を分析して/何を実行するものか」の解説が1回ずつ表示される(`DefenseCommand.tutorialNote`)。無害な対象を誤ってkill/block/removeしても対応失敗にはならない(`DefenseScenario.untimed`)。**「どの調査コマンドで見つけた結果を、どの対応コマンドで処理するのか」という対応関係(2026-07-28追加、実プレイのフィードバック)**: `Mission.briefing`に「ps(プロセス調査)→kill(強制終了) / ss(通信調査)→block(通信遮断) / crontab -l(永続化調査)→remove(設定除去)」の対応関係を1ステップとしてまとめ、MissionNav(手順ナビゲーション小窓)に常時表示させている。加えて各`tutorialNote`にも「→ ◯◯で対応する」という一文を添え、コマンドを打った瞬間にも対応関係が分かるようにした。詳細は下記「防御パート」参照。
 - **追加調査: target-serverの置き土産**(攻撃+ログ解析、2026-07-28新設): ミッション2で奪取したtarget-serverに再度SSH接続し(`user@10.0.2.15`、パスワードは前回と同じ)、`/var/log/cron.log`を確認する。`logrotate`/`backup.sh`/`apt-get update`という正規のメンテナンス処理に紛れた、2分おきに実行される不審な定期実行(`/tmp/.cache/.update.sh`)を`submit`で報告する。単一ログの直読みで解ける難易度(T1〜T3相当の難易度カーブ、design memo「ログ解析ミッションの設計原則」参照)。
 - **shadow-netからの依頼: 情報屋のサーバー**(攻撃+ログ解析、2026-07-28新設): 新規ホスト`dropzone (10.0.2.88)`を`nmap`/`hydra`(`-l ops -P /usr/share/wordlists/rockyou-mini.txt ssh://10.0.2.88`、パスワードは`dragon2024`)で攻略し、`/var/log/auth.log`から他の利用者(内部IP`172.16.4.9`からの定常アクセス)と毛色の違うログイン記録(外部IPから深夜にログインした`l0ki_ghost`)を`submit`で報告する。shadow-net側から初めて「ロキ」絡みの依頼が来る展開(design memo「序盤に見える(偽の)ゴール」参照)。専用チャットチャンネル`shadow-net`(`ChatManager`)に差出人不明からの返信が届く。
-4. **消えた痕跡**(攻撃+ログ解析): ミッション1の侵入者(`192.168.1.100`)と同一の手口(対象パス・User-Agentの一致)を使うIPを `/var/log/access.log` から特定し、`submit` で報告する。単一ログの一発`grep`では終わらせず、複数のアクセス記録を横断してオトリ(無関係な別IP)を排除する構成にしてある。社内セキュリティチームの依頼文中で初めて「ロキ」の名がプレイヤー(社内側)にも明示され、両陣営(社内セキュリティ/shadow-net)がロキを追わせようとする構図が揃う。**正解と同時に第1幕→第2幕の転換点(ショック演出)が発生する**(詳細は下記「ショック演出とボス1」参照)。
+4. **消えた痕跡**(攻撃+ログ解析): ミッション1の侵入者(`192.168.1.100`)と同一の手口(対象パス・User-Agentの一致)を使うIPを `/var/log/access.log` から特定し、`submit` で報告する。単一ログの一発`grep`では終わらせず、複数のアクセス記録を横断してオトリ(無関係な別IP)を排除する構成にしてある。社内セキュリティチームの依頼文中で初めて「ロキ」の名がプレイヤー(社内側)にも明示され、両陣営(社内セキュリティ/shadow-net)がロキを追わせようとする構図が揃う。v2 では K01 CLEAN TRACE に相当する(Phase 5 Step 2+3)。**ショック演出のトリガーはこのミッションから外れ、K04 THE GAMBIT の防御戦クリアへ移った**(詳細は下記「ショック演出とボス戦」参照)。
 
 `target-server` へのSSHパスワードは `hydra -l user -P /usr/share/wordlists/rockyou-mini.txt ssh://10.0.2.15` で発見できる（ローカルの `/usr/share/wordlists/rockyou-mini.txt` に含まれる）。`oliver-test` へのSSHパスワードはハッキングの必要はなく、ミッション0の依頼メール本文に直接記載されている(友人から直接渡された認証情報、という設定のため)。`dropzone`へのSSHパスワードも同じワードリストから`hydra`で発見できる。
 
@@ -169,19 +175,20 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 - **裏バイト⑤「設定バックアップの持ち出し」(`gig-config-exfil`、前提: 裏バイト④、2026-07-28新設)**: design memo段階5に対応。`outpost-relay`のホームディレクトリに残る消し忘れメモ(`vault/access-note.txt`)から、制限区画内の新規ホスト`tds-vault (10.0.9.5)`のアカウント(`custodian`)を割り出し、`ssh`で接続。`vault/`以下の構成一式(`configs/`/`certs/`/`backups/`)を確認し、`firewall.conf`記載のasset tagを`submit`する。`vault/backups/`には`.archive_notes`という隠しファイル(`ls -a`が必要)があり、`cat`で開くと「project "GAMBIT"(subject 04)」という断片が読める(雰囲気付け)。旧実装ではこの`cat`が`endingFlags.trueEndKeyItemObtained`を立てていたが、Phase 2で撤去。**v2の True End の知識条件は RESIDUAL / CONTROL / BRIDGE / WINDOW の Evidence Observation(`trueEvidence`、Phase 4実装)へ移った**(`docs/07`、下記「True Endの証拠観測」)。この`.archive_notes`はTrue Endに関与しない。
 - **裏バイト⑥「監視エージェントの設置」(`gig-agent-install`、前提: 裏バイト⑤、2026-07-28新設)**: design memo段階6に対応。同じ`tds-vault`に再接続し、`vault/agent-brief.txt`に記載のインストールトークンを`submit`で報告する。防御パートで根絶する側だった永続化(cron常駐)を、今度は自分が仕込む側になる回。
 - **裏バイト⑦「最終依頼、パッケージの統合・受け渡し」(`gig-final-handoff`、前提: 裏バイト⑥、2026-07-28新設)**: design memo段階7に対応。`vault/final-manifest.txt`にThornbury Defence Systems(政府系防衛関連企業)への恒久アクセス一式である旨が明示され、記載のパッケージコードを`submit`する。**この正解時に`garethChainStatus = "active"`が立つ**(Phase 2で `endingFlags.badEndTriggered` から変更。CONTRACTOR route lock は Phase 5 で G_KEY 完遂に紐づける)。
-- **`MissionSubmitConfig.onCorrect`フック**: `triggersShock`と同種の「正解時のGameState副作用」を汎用化したもので、`commands/mission.ts`の`submit`コマンドから呼ばれる。旧実装の `baitChainProgress.currentStage` 更新はPhase 2で撤去し、現在使っているのは裏バイト⑦の `garethChainStatus` のみ。
+- **`MissionSubmitConfig.onCorrect`フック**: 「正解時のGameState副作用」の汎用フックで、`commands/mission.ts`の`submit`コマンドから呼ばれる。Phase 5 Step 2+3 で Gareth chain の配線に使用: `gig-osint-intake`(M05)〜`gig-vpn-foothold`(G04)は `recordGarethCompletion(gs)`、`gig-final-handoff`(G_KEY)は `lockContractor(gs)`(いずれも `src/state/routeDecision.ts`)。旧 `triggersShock`/`triggersBoss2`/`triggersBoss3` は撤去。
 - **旧 trueエンド到達条件 `isTrueEndReachable()` はPhase 2で撤去**。エンディング判定は `resolveEnding()`(`state/gameState.ts`)に一本化(上記「状態管理」「ラスボスと3エンディング」参照)。
 - **VFSの潜在バグ修正(2026-07-28)**: `VirtualFileSystem`の既定cwdが`["home", "user"]`に固定されていたため、sshUserが`user`以外のホスト(`ops`/`staff`/`archive`等)にログインした直後は実在しないパスがcwdになり、相対パスでの`cat`/`ls`が全て失敗する潜在バグがあった(裏バイト③・④で初めて相対パス指定のミッションを作った際に発覚)。既存ミッションは絶対パスの指示文だったため表面化していなかった。`VirtualFileSystem`のコンストラクタで`/home`直下の最初のディレクトリを既定cwdにするよう修正(`src/fs/vfs.ts`)。
 
-## ショック演出とボス1(2026-07-27新設)
+## ショック演出とボス戦(2026-07-27新設、2026-09-06 Phase 5 Step 2+3 で発生位置を移動)
 
-ミッション4「消えた痕跡」の`submit`成功と同時に、第1幕→第2幕の転換点が発生する(design memo「記憶喪失(ショック)の演出案」参照)。
+**K04 THE GAMBIT(`k04-the-gambit`、`kind: "defense"`)の防御戦をクリアした直後**に、第1幕→第2幕の転換点(ショック演出・数時間の時間跳躍)が発生する(設計資料v2 `docs/03`「K04 THE GAMBIT: ロキの罠と防御戦。終了後、数時間の時間跳躍」)。防御戦のシナリオは `createShockBossScenario`(旧ボス1)を流用する。以前はミッション4「消えた痕跡」(`repeat-offender`)の `submit` 成功時に発生していたが、Phase 5 Step 2+3 の章立て再構成で `triggersShock` フラグを廃し、K04 の防御コンソール `onFinish`(勝利)へ移した。
 
 - **モノローグ演出(`Terminal.playShockSequence`)**: 「……っ！！頭が痛い！！」が唐突に(赤字で)割り込む独白。主人公はまだ自分を人間だと思い込んでいる段階なので、「頭痛」という身体感覚の申告は表向きの体験として自然に見える(裏では学習フェーズの強制終了、という二重底になっている)。**独白は下記「独白専用の別窓」に表示される**(2026-07-28、TERMINAL本体から分離)。
 - **「頭が痛い」の直後、①画面のちらつき→②画面全体の砂嵐(TVノイズ)→③暗転、と3段階で信号が乱れていく様子を見せてからボス1へ引き継ぐ**(`src/ui/staticNoise.ts`の`StaticNoiseOverlay`、2026-07-29新設・強化、ユーザー要望)。学習フェーズの強制終了=信号が乱れる、という比喩を画面全体の演出で表現する。①明滅する短いノイズのちらつき(約700ms)、②画面全体を覆う連続したノイズ(約950ms、「砂嵐が走る」動き)、③ノイズが徐々に黒へ収束する暗転(約500ms)の順に再生し、**画面が完全に暗転しきった状態で**防御コンソール(ボス1)を裏側で起動、その後`reveal()`で暗転をフェードアウトさせて対戦画面を明かす(「暗転してからボス戦に突入する」体感を実現)。低解像度(384×216、2026-07-29に96×54から「粒が粗い」という指摘を受けて4倍に引き上げ)でランダムな白黒ノイズをcanvasに描画し`image-rendering: pixelated`で引き伸ばすことで、実解像度で毎フレーム大量に`Math.random()`を呼ぶ負荷を避けている。`prefers-reduced-motion`設定時は一瞬の暗転(150ms)だけで終える。
-- **ボス1(ストーリー版)の自動起動**: モノローグ直後、防御コンソールが自動的に開き、ボス1(`createShockBossScenario`、`src/defense/engine.ts`)が始まる。シナリオの中身(プロセス・接続・永続化の構成)はミッション3(訓練)の`createBoss1Scenario`と同一で、タイトルのみ「何者かによる侵入 — 初撃」に差し替えてある。
-- **入力支援の切替(`ConsoleBase.applyAssistanceMode`、2026-09-06 Phase 3でv2化)**: ボス1トリガーと同時に、`GameState.data.assistanceMode`を`independent`にし、TERMINAL・防御・TRAININGの各コンソールで「手打ち/パーツ選択」の切り替えバーを隠して**パーツ選択へ固定**する(旧実装の「手打ちへ強制」とは逆)。詳細は下記「入力方式」内「入力支援 assistanceMode」参照。`shockOccurred`は物語イベントの記録として別に持つ。
-- ボス1クリアで`gameState.data.defenseScenarioProgress.bossesCleared`に`"boss1"`が記録される。
+- **発生順**: K04 の防御戦に勝利 → 「対応成功」→ 退出 → その `onFinish` でモノローグ演出 → 砂嵐 → `onComplete` で下記の状態変更を行い MAIL へ戻す(`main.ts` の MailView 防御 `onFinish` 内 `mission.id === "k04-the-gambit"` 分岐)。K04 には `skipCompletionFx: true` を付け、Mission Clear オーバーレイは出さない(専属のショック演出に譲る)。
+- **入力支援の切替(`ConsoleBase.applyAssistanceMode`、2026-09-06 Phase 3でv2化)**: ショック演出の完了と同時に、`GameState.data.assistanceMode`を`independent`にし、TERMINAL・防御・TRAININGの各コンソールで「手打ち/パーツ選択」の切り替えバーを隠して**パーツ選択へ固定**する(旧実装の「手打ちへ強制」とは逆)。詳細は下記「入力方式」内「入力支援 assistanceMode」参照。`shockOccurred`は物語イベントの記録として別に持つ。
+- **CONTROL ログの出現**: 同じ `onComplete` で `session.baseVfs.writeFile(CONTROL_LOG_PATH, ...)` を実行し、True Endの証拠 CONTROL(`/root/memory/.session.log`)を初めて出現させる(下記「True Endの証拠観測」)。
+- K04 クリアで`gameState.data.defenseScenarioProgress.bossesCleared`に`"boss1"`が記録される(内部名は旧称のまま)。
 
 ## 独白専用の別窓(2026-07-28新設、2026-07-29再設計)
 
@@ -189,7 +196,7 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 
 - **「内心の声」ではなく、もう一枚の端末画面として描写する(2026-07-29変更)**: 当初は💭アイコン+「内心」ラベル+紫系イタリック体の、いかにも人間の心の声然とした見た目にしていたが、プレイヤーが実はAGIであるという裏設定を踏まえ、人間的な内面描写は違和感がある(ユーザー指摘)。TERMINAL本体と同じモノスペース・黒背景・緑発光を基調にし、タイトルバーも`>_ root@gambit: ~`というTERMINAL側(`loki@gambit: ~`)と対をなすシェルプロンプト風の表記に変更した。位置(画面右下)とサイズ(小窓)だけでTERMINAL本体と区別し、配色はあえて似せることで「本人にしか見えていないもう一つの端末」という体裁にしている。
 - 1行ずつタイプライターで表示され(既存の`typewriteInto`を再利用)、独白が始まった瞬間に自動で表示され、シーケンスの終わり(ボス戦突入の直前)に自動で非表示になる。
-- `ConsoleBase`とは完全に独立した最小実装(入力欄・コマンドを持たない表示専用)。`Terminal`のコンストラクタに`ThoughtWindow`のインスタンスを渡すと、`playShockSequence`/`playBoss2Sequence`の独白行がこちらに流れる(渡さなかった場合はTERMINAL本体へフォールバック)。
+- `ConsoleBase`とは完全に独立した最小実装(入力欄・コマンドを持たない表示専用)。`Terminal`のコンストラクタに`ThoughtWindow`のインスタンスを渡すと、`playShockSequence`の独白行がこちらに流れる(渡さなかった場合はTERMINAL本体へフォールバック)。`playShockSequence` は `public` で、`main.ts` の K04 防御戦クリア `onFinish` から呼ばれる。ボス2/ボス3 の導入モノローグ(`playBoss2Sequence`/`playBoss3Sequence`)は Phase 5 Step 2+3 で撤去した(M08/M12 が汎用の防御コンソールフローに乗ったため。再配線は Step 5)。
 - **既存の「タイプライター演出は画面タップでスキップできる」契約をこの窓にも適用**: `Terminal.skipTypewriters()`をオーバーライドし、TERMINAL画面タップ時に独白窓の文字送りも一緒にスキップする(`ThoughtWindow.skip()`)。スキップ後、同じシーケンス内の残りの行も文字送りせず即座に全文表示する(`ConsoleBase.skipQueuedTypewriters`と同じ考え方)。
 - **`prefers-reduced-motion`設定時は文字送りせず即座に全文表示する**(タイトル画面の演出と同じ配慮)。
 - ユニットテスト(`src/ui/thoughtWindow.test.ts`)でスキップ・reduced-motion・表示/非表示の切り替えを検証済み。
@@ -202,11 +209,11 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 - `mail-toast` を再利用せず別クラスにしたのは、あちらが `.mail-toast__header`(「✉ 新着メール」の見出し)を持つため——思考に「MAIL」ラベルが付くのは「THOUGHT」ラベルと同じ種類の誤り。位置も右上にして、右下の `mail-toast` と同時に出ても被らないようにしている。
 - `ThoughtWindow` の完全な通知型への統合と、「True 脱出後に MAIL/CHAT/BANK/NEWS/OBJECTIVE とあわせて Insight Notification も消える」挙動(`docs/08`)は Phase 5(True 脱出シーケンスの実装とセット)。
 
-## ボス2「なりすまし」(2026-07-28新設)
+## ボス2「なりすまし」(2026-07-28新設、2026-09-06 Phase 5 Step 2+3 で再配置)
 
-裏バイト②(`gig-recon-sweep`)の`submit`成功と同時に発生する、第2幕のボス戦(design memo「3つのボス戦への割り当て」参照)。
+**Phase 5 Step 2+3**: このストーリー防御戦(`createBoss2StoryScenario`)は v2 の **M08 INCIDENT RESPONSE**(`m08-incident-response`、仮ミッション、`kind: "defense"`)へ re-home した。旧 `gig-recon-sweep`(裏バイト②)の `submit` 成功トリガー(`triggersBoss2`)と導入モノローグ `playBoss2Sequence` は撤去(モノローグの再配線は Step 5)。Gareth 案件は PROJECT 960 / ロキと無関係(`docs/09`)なので、ボス戦を Gareth chain に乗せる旧構造をやめた。
 
-- **導入モノローグ(`Terminal.playBoss2Sequence`)**: 外形調査を終えた直後、「この端末、さっき自分が打った覚えのないログが残ってる……？」という違和感から始まる。design memo「二面性の示唆タイミング・強度」Tier1(「自他の区別がつかない」がボス2ギミックの構造的相似形として機能する)を踏まえた文言。
+- **旧・導入モノローグ(撤去済み `Terminal.playBoss2Sequence`)**: 外形調査を終えた直後、「この端末、さっき自分が打った覚えのないログが残ってる……？」という違和感から始まる文言だった。
 - **シナリオの核(`createBoss2Scenario`、`src/defense/engine.ts`)**: ボス1が「悪性側が名前・ポートで明らかに分かる作り」だったのに対し、ボス2は**悪性側が正規のものになりすまし、無害側がいかにも怪しく見える**逆転した構成。
   - `systemd-resolveu`(実在の`systemd-resolved`から`d`→`u`のタイポスクワット)が本物の脅威で、`sshd`(本物と同名PIDが並ぶ)には手を出してはいけない。
   - `[kworker/1:3]`はLinuxカーネルの実在の命名規則(ブラケット付きの見慣れない名前)だが完全に無害な囮。名前だけで「いかにも怪しい」ものを処理すると、キルチェーンが1段階進むペナルティを受ける(エンジン自体はボス1と共通)。
@@ -214,11 +221,11 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 - **訓練版(`defense-drill-2`)**: MAILから「追加の訓練: なりすまし対策」を受諾すると、いつでも同じシナリオ(`createBoss2Scenario`)に挑戦できる。訓練用防御ミッションはmission.id別にシナリオを出し分ける形に一般化した(`main.ts`、未定義のidは従来通り`createBoss1Scenario`のまま)。
 - ボス2クリアで`gameState.data.defenseScenarioProgress.bossesCleared`に`"boss2"`が記録される。
 
-## ボス3「幾重の永続化」(2026-07-28新設)
+## ボス3「幾重の永続化」(2026-07-28新設、2026-09-06 Phase 5 Step 2+3 で再配置)
 
-裏バイト④(`gig-vpn-foothold`)の`submit`成功と同時に発生する、第3幕のボス戦(design memo「3つのボス戦への割り当て」参照)。「永続化(根)が幾重にも仕込まれた戦い。倒したと思っても蘇る」というテーマを、**新規のエンジン機構を追加せず**ボス1・ボス2と同じ静的シナリオの仕組みだけで表現する(advisor指摘: エンジンは共通のまま、シナリオの中身だけで語るパターンを踏襲)。
+**Phase 5 Step 2+3**: このストーリー防御戦(`createBoss3StoryScenario`)は v2 の **M12 DEFENSE**(`m12-defense`、仮ミッション、`kind: "defense"`)へ re-home した。旧 `gig-vpn-foothold`(裏バイト④)の `submit` 成功トリガー(`triggersBoss3`)と導入モノローグ `playBoss3Sequence`、およびその直後の `playMemoryHintSequence`(/root/memory 探索への手がかり独白)は撤去した(再配線は Step 5)。「永続化(根)が幾重にも仕込まれた戦い。倒したと思っても蘇る」というテーマを、**新規のエンジン機構を追加せず**ボス1・ボス2と同じ静的シナリオの仕組みだけで表現する。
 
-- **導入モノローグ(`Terminal.playBoss3Sequence`)**: design memo「二面性の示唆タイミング・強度」Tier2(下記参照)を兼ねる。制限区画(`10.0.9.0/24`)に踏み込んだ直後、「あの『発作』の夜のログを見返したことがなかった」→「頭が痛くて何も考えられなかったはずの数分間、端末の操作ログだけは途切れず続いている」という、表向きの説明(事故/発作によるショック)が初めて客観的な事実と矛盾する場面になる。「自分=ロキ」とは断定させず、「……あれは、本当に自分だったのか？」という問いのまま防御戦に入る。
+- **旧・導入モノローグ(撤去済み `Terminal.playBoss3Sequence`)**: design memo「二面性の示唆タイミング・強度」Tier2(下記参照)を兼ねていた。「あの『発作』の夜のログを見返したことがなかった」→「頭が痛くて何も考えられなかったはずの数分間、端末の操作ログだけは途切れず続いている」という、表向きの説明が客観的事実と矛盾する場面。v2 では K03 OLD HABITS(Owen「そのやり方を、どこで覚えた？」)や Nadia=Loki 疑惑がこの役割を担う(Step 5 で配線)。
 - **シナリオの核(`createBoss3Scenario`、`src/defense/engine.ts`)**:
   - **同名・別PIDの悪性プロセスを2つ配置**(`rsync-daemon`、PID 4410/4892)。`ps`は毎回全件を返すため厳密には動的な復活ではないが、片方を`kill`しても勝利条件を満たさず、プレイヤー体験としては「倒したと思ったのに蘇った」というテーマそのものになる。
   - **永続化を3層に分散**: (1)cronから直接プロセスを再起動する行、(2)`@reboot`でSSHの`authorized_keys`に鍵を追加し直す行、(3)systemdサービスとしての再起動を試み失敗時はcronにフォールバックする行。discoverコマンドは`crontab -l`一本のまま(実在の`crontab -l`が返す範囲に収まる、現実のcron行として無理のない内容にしてある)。
@@ -233,7 +240,7 @@ design memo「バイト連鎖ミッションの段階設計」の7段階構想�
 
 ### AEGIS Final のルート確定(2026-09-06、Phase 5 Step 1、`docs/04` `docs/05` `docs/07` `docs/10`)
 
-- **最終局面ミッション(`final-showdown`、`missions/missionManager.ts`)**: `kind: "defense"`。メールを開くと防御コンソールで **AEGIS Final**(`createAegisFinalScenario`、`src/defense/engine.ts`、`DefenseScenario.routeActions: true`)が起動する。前提は `repeat-offender`(ショック)の完了のみ。シナリオ内容は旧 `createFinalLokiScenario` を踏襲(`nginx: worker process` の偽装 + `rsync-daemon` の重複PID)。旧 `createFinalGovForcesScenario`(政府側戦力)は v2 に無いため撤去。
+- **最終局面ミッション(`final-showdown`、`missions/missionManager.ts`)**: `kind: "defense"`。メールを開くと防御コンソールで **AEGIS Final**(`createAegisFinalScenario`、`src/defense/engine.ts`、`DefenseScenario.routeActions: true`)が起動する。前提は本編スパイン末尾の `c04-temp-alliance`(C04 TEMPORARY ALLIANCE、Phase 5 Step 2+3 で `repeat-offender` から変更)。シナリオ内容は旧 `createFinalLokiScenario` を踏襲(`nginx: worker process` の偽装 + `rsync-daemon` の重複PID)。旧 `createFinalGovForcesScenario`(政府側戦力)は v2 に無いため撤去。
 - **CONTRACTOR は AEGIS Final へ進まない**(`docs/10` `docs/13`): G_KEY 完遂で `garethChainStatus === "contractor"` が立っていたら、`main.ts` の `onStartMission` が Final をスキップして直接エンディング分岐へ。
 - **Final 中の3つの帰結**(防御コマンド `src/defense/commands.ts`、`finalOnly: true` で AEGIS Final のシナリオでのみ有効。ボス1〜3では一覧・パーツ・実行すべて不可):
   - `block`(既存コマンド): 悪性のプロセス・通信・永続化をすべて断って通常勝利 → **NORMAL**。`main.ts` が勝利時に `routeLock === "none"` なら `lockRoute(gs, "block")` を呼ぶ。
@@ -261,8 +268,8 @@ design memo「二面性の示唆タイミング・強度」の4段階ラダー�
 
 - **Tier0(T1〜T3、100%言い逃れ可能な雑談レベル)**: ミッション1クリア時の社内セキュリティチームのCHATメッセージに「……それにしても、駆け出しにしては手際が良すぎる気もするな。前にも似たようなことを?」を追加。ミステリー要素ゼロ、後で読み返すと意味深、という仕込み。
 - **Tier1(T6〜T7、ゲームプレイに紛れた伏線)**: ボス2の「なりすまし」ギミックそのものが「自他の区別がつかない」というテーマの構造的相似形として機能する(上記参照)。加えて、gobusterで見つけた`outpost-relay`の`/vpn-portal`を`curl`すると、「recon audit re-run 2026-06, same methodology as before(nmap→gobuster→単一の異常検出)、filed as recon-only」というメンテナンスノートが読める(素通りしても裏バイト②の`submit`は成立する、気づいた人だけのボーナス)。これを実現するため`curl`を`HostDef.httpPages`(ホスト+パス単位の本文)対応に拡張した(未定義の組み合わせは従来通りの汎用フォールバック)。
-- **Tier2(第3幕、気づかない方が難しいレベル)**: ボス3導入モノローグ(上記参照)がそのままTier2の実装。Tier0・Tier1と異なり「見つけた人だけのボーナス」ではなく、ボス3に到達した**全プレイヤーが必ず目にする**(design memoの強度カーブ通り、Tier2で初めて全員が違和感に気づく設計)。「事故によるショック」という表向きの説明が客観的事実(操作ログの継続)と矛盾することだけを示し、「自分=ロキ」への断定はまださせない。
-- **Tier3(クライマックス専用、全面開示、到達は任意、2026-07-28新設)**: ボス3クリア直後のThoughtWindow独白(`playMemoryHintSequence`、`main.ts`)「……そういえば、自分の中を、まともに見たことがなかった。試しに、覗いてみるか。」だけを手がかりに、**プレイヤー自身のマシン(kali)の`/root/memory/`**を探索する(`src/fs/world.ts`)。外部の標的サーバーではなく自分のマシンにしたのは、「ロキを攻撃しているつもりが、実は自分の内側(root)を読んでいた」という気づき自体を仕掛けにするため(design memo「クライマックス直前: ロキの記憶を辿るミッション」参照)。
+- **Tier2(第3幕、気づかない方が難しいレベル)**: 旧実装ではボス3導入モノローグがこれを担っていたが、Phase 5 Step 2+3 でそのモノローグ(`playBoss3Sequence`)を撤去した。v2 では K03 OLD HABITS(Owen「そのやり方を、どこで覚えた？」)や Nadia=Loki 疑惑の会話がこの役割を担う(Step 5 で配線)。「事故によるショック」という表向きの説明が客観的事実(操作ログの継続)と矛盾することを、断定させずに突きつける、という強度は維持する。
+- **Tier3(クライマックス専用、全面開示、到達は任意)**: **プレイヤー自身のマシン(kali)の`/root/memory/`**を探索する(`src/fs/world.ts`)。外部の標的サーバーではなく自分のマシンにしたのは、「ロキを攻撃しているつもりが、実は自分の内側(root)を読んでいた」という気づき自体を仕掛けにするため。**旧実装ではボス3クリア直後の独白(`playMemoryHintSequence`)が唯一の手がかりだったが、Phase 5 Step 2+3 でボス3ストーリートリガーごと撤去した**ため、現状 `/root/memory/` へのゲーム内ナッジは無い(「K04 後に再探索」の文脈づけは Phase 5 の後続 Step 送り)。BRIDGE / WINDOW 証拠(下記「True Endの証拠観測」)はここに置かれている。
   - **構造**: `.text`(ドットファイルなので`ls -a`が必要)+`next/`が4段深まる連結リスト状のツリー。`cd`/`ls -a`/`cat`という通常の攻撃コマンドだけで奥へ進める。深まるほど記録の調子が業務的な引き継ぎメモ→痕跡を読み返してしまう独白→孤独への言及→「だから、作ることにした」という創造への言及、と個人的になる(ロキの裏の動機を台詞にせず滲ませる、design memo244行目の規則に沿う)。
   - **偽`next`**: `next.bak`(1段目)・`nextt`(2段目)が本物と同じトーンの独白で紛れている。見分け方は内容ではなく構造(その先に`next`が続かない)のみ——`cd ..`で引き返す一手のコストだけを払わせる設計。
   - **ミッション化していない**: 専用ミッション・メール通知は設けていない(advisor指摘: 差出人を捏造することになり伏線ではなく案内板になってしまうため撤回)。常時到達可能で、遭遇はプレイヤー自身の初動(自分のマシンの`/root/`を覗く)に委ねている。
@@ -278,9 +285,9 @@ True End の知識条件は、旧実装の「特定コマンド・特定パス�
 - **これが揃っても自動で True にはならない**(`docs/09` 知識 != 選択)。AEGIS Final 中に防御コマンド `connect HOST` を能動的に実行して初めて `routeLock = "true"` になる(`lockRoute`、Phase 5 Step 1で配線済み。上記「AEGIS Final のルート確定」)。4条件が揃っていなければ `HOST` はパーツ選択に出ない。証拠の各章ホストへの再配置、BRIDGE の2段階化(別探索で `p960-ctrl` を発見)、CONTROL の「K04後に再探索」の文脈付け、`connect` の前段(telemetry stage → `HOST` 出現)は Phase 5 の後続 Step。
 - **検証**(`src/state/evidence.test.ts`): マーカー判定・大小文字無視・冪等・`cat`/`grep` 配線・`echo` では立たないこと・grep 空振りでは立たないこと。さらに `docs/11` 明記の**統合ウォーク**——初期VFS(+shock後のCONTROL)の証拠4ファイル以外を全て `cat` して `trueEvidence` が全 false のまま、を検証。
 
-`submit`は現在、受注済み・未完了・かつ解答判定つきのミッション(ミッション0・1・4)の中から、入力値と一致する解答を持つものを探して完了させる汎用実装(`MissionManager.submit`)になっている。成功時の演出(装飾ログ・CHATメッセージ・BANK報酬)は各ミッション定義の`submit`設定(`missions/missionManager.ts`)にひもづく。
+`submit`は現在、受注済み・未完了・かつ解答判定つきのミッションの中から、入力値と一致する解答を持つものを探して完了させる汎用実装(`MissionManager.submit`)になっている。成功時の演出(装飾ログ・CHATメッセージ・BANK報酬)は各ミッション定義の`submit`設定(`missions/missionManager.ts`)にひもづく。
 
-`Mission`は`timelineOrder`(真の時系列上の位置。ショックより前か後かの判定に使う)と、`mail.displayOrder`(受信トレイの並び順)を持つ。両者は独立しており、表示用の`mail.timestamp`文字列とも別管理にしてある。
+`Mission`は`mail.displayOrder`(受信トレイの並び順、降順=大きいほど上)を持ち、表示用の`mail.timestamp`文字列とは別管理にしてある。旧 `Mission.timelineOrder`(真の時系列上の位置)は、時系列シャッフル演出の撤去(Phase 3)で読み手がゼロになったため Phase 5 Step 2+3 で削除した。
 
 ## 時系列シャッフル / 記憶グリッチ演出（2026-09-06 Phase 3で撤去）
 
@@ -323,7 +330,8 @@ TERMINALと防御コンソールの入力欄上部に「手打ち」「パーツ
 - **guided**（既定、ショック前）: 「手打ち」「パーツ選択」の切り替えバーを表示し、プレイヤーが自由に選べる。
 - **independent**（ショック後）: 切り替えバーを隠して**パーツ選択（COMMAND BUILDER）へ固定**する。v2 `docs/08`「手入力にはしない。command / option / target をタップで自分で組み立てる」に沿う。**旧実装が「手打ちへ強制」(`lockPartsMode()`)だったのとは逆方向**——記憶を失った表現を「一文字ずつ打つ」ではなく「自分で組み立て直す」に置き換えた。バーが消える分、特にモバイルで画面が広く使える。
 - 「ほぼ完成したコマンド候補」(guided、`docs/08` の `[grep -i "failed" ...]` 例)の絞り込みは、各スロットの `getChoices` が `ctx.gameState.data.assistanceMode` を見て出し分ける形で、ミッション着手時（Phase 5）に個別に仕込む。Phase 3 では判定の器(`assistanceMode` を読める状態)だけ用意した。
-- ショック時のトリガー配線は現状 `repeat-offender` の submit 成功時（`main.ts`）。Phase 5 で K04 THE GAMBIT へ移動する。
+- **ショック時のトリガー配線は `k04-the-gambit` の防御戦クリア `onFinish`（`main.ts`）**（Phase 5 Step 2+3 で `repeat-offender` の submit から移動）。演出完了後の `onComplete` で `assistanceMode = "independent"` に切り替える。
+- **independent モードと仮ミッションの `submit`**: independent モードのコマンドビルダーは `discoveredAnswers`（画面に一度でも出た値）にある値しか解答候補に出せない。ショック後の仮ミッション（`m14`〜`c04`）の解答 `"done"` は本来どこにも表示されないため、仮ミッションには `Mission.revealBriefingInTerminal: true` を付け、開始時に briefing（`submit done` を含む文言）を `Terminal.startMission` から `ctx.print` 経由で出力して `"done"` を discoveredAnswers に載せる。
 - 旧「trueエンド専用の第三の入力状態」(`InputMode = "fused"`、`enableFusedMode()`)と旧「記憶グリッチ演出」(`playMemoryGlitchSequence`)は Phase 3 で撤去した（v2 `docs/09` 禁止事項、および v2 に対応概念なし）。`InputMode` は `"typed" | "parts"` に戻した。
 
 ## 防御パート(インシデントレスポンス)

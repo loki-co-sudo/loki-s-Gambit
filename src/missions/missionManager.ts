@@ -1,5 +1,7 @@
 import { FLAVOR_MAILS } from "./flavorMails";
+import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
+import { lockContractor, recordGarethCompletion } from "../state/routeDecision";
 
 export interface MissionMail {
   fromName: string;
@@ -35,19 +37,13 @@ export interface MissionSubmitConfig {
   successChat?: { channelId: string; text: string };
   /** 不正解時にCHATへ届けるメッセージ(省略可、提出した値を受け取って組み立てる)。 */
   incorrectChat?: (submittedFlag: string) => { channelId: string; text: string };
-  /** 正解と同時に、ショック演出→初回防御ボス戦(ボス1)を発生させる(2026-07-27新設、フェーズ2)。
-   *  design memo「記憶喪失(ショック)の演出案」参照。第1幕→第2幕の転換点に使う一度きりのフラグ。 */
-  triggersShock?: boolean;
-  /** 正解と同時に、ボス2(なりすまし)のストーリー版を起動する(2026-07-28新設、フェーズ4)。
-   *  design memo「3つのボス戦への割り当て」参照。triggersShockと同じ配線パターン。 */
-  triggersBoss2?: boolean;
-  /** 正解と同時に、ボス3(幾重の永続化)のストーリー版を起動する(2026-07-28新設、フェーズ5)。
-   *  design memo「3つのボス戦への割り当て」参照。triggersShock/triggersBoss2と同じ配線パターン。 */
-  triggersBoss3?: boolean;
-  /** 正解時にGameStateへ副作用を適用する汎用フック(2026-07-28新設)。triggersShockのような
-   *  個別の単発フラグでは表現しきれない副作用(バイト連鎖の進行度更新など)をミッションごとに
-   *  任意で指定できる。CommandContext全体ではなくGameStateだけを渡すのは、missionManager.tsが
-   *  shell/context.tsを import すると循環参照になるため(context.ts側がMissionManagerを import 済み)。 */
+  /** 正解時にGameStateへ副作用を適用する汎用フック(2026-07-28新設)。個別の単発フラグでは
+   *  表現しきれない副作用(Gareth chain の進行度更新など)をミッションごとに任意で指定できる。
+   *  CommandContext全体ではなくGameStateだけを渡すのは、missionManager.tsが
+   *  shell/context.tsを import すると循環参照になるため(context.ts側がMissionManagerを import 済み)。
+   *  (Phase 5 Step 2+3: ショック/ボス戦の起動は submit フラグ経由をやめ、K04/M08/M12 の
+   *   防御ミッション(kind: "defense")のクリアに紐づけた。旧 triggersShock / triggersBoss2 /
+   *   triggersBoss3 は撤去。) */
   onCorrect?: (gameState: GameState | undefined) => void;
 }
 
@@ -74,9 +70,6 @@ export interface Mission {
   submit?: MissionSubmitConfig;
   /** 初心者向けチュートリアル(y/n選択式)をすでに提示したかどうか。ミッション0限定で使用。 */
   tutorialOffered?: boolean;
-  /** 真の時系列上の位置(T番号相当)。ショック(T5)より前か後かで入力方式(パーツ選択/手打ち)の
-   *  自動切替を判定する想定(フェーズ2で使用)。プレイヤーへの提示順(`mail.displayOrder`)とは独立。 */
-  timelineOrder?: number;
   /** このIDのミッションが完了するまで、受信トレイにメールを表示しない(2026-07-27新設のゲーティング)。
    *  未指定なら常時表示(ミッション0等、前提を持たないもの)。 */
   requiresMissionId?: string;
@@ -86,11 +79,16 @@ export interface Mission {
    *  入金はコマンド層(呼び出し元)が`completeRootEscalation`等の戻り値を見て行う。 */
   reward?: { amount: number; label: string };
   /** 完了時にMission Clear演出・次ミッション受信ポップを出さない(2026-07-28新設、ユーザー要望4/6対応)。
-   *  ショック演出やボス戦突入・エンディング分岐など、完了直後に別の専属演出が控えているミッション
-   *  (triggersShock/triggersBoss2/triggersBoss3を持つもの、privilege-escalation、final-showdown)
-   *  に付与する。専属演出と3秒オーバーレイが重なって画面が混雑するのを避けるため
-   *  (advisor指摘: 3秒オーバーレイはこれらの演出と共存できない)。 */
+   *  完了直後に別の専属演出が控えているミッション(K04 THE GAMBIT = 直後にショック演出、
+   *  final-showdown = 直後にエンディング分岐演出)に付与する。専属演出と3秒オーバーレイが
+   *  重なって画面が混雑するのを避けるため(advisor指摘: 3秒オーバーレイはこれらの演出と共存できない)。 */
   skipCompletionFx?: boolean;
+  /** ミッション開始時、TERMINAL にタイトルだけでなく briefing 各行も出力する
+   *  (2026-09-06新設、Phase 5 Step 2+3)。通常のミッションは「開いた時点では何も自動表示しない」
+   *  方針だが、仮ミッションは submit の解答("done")が画面に一度も表示されないと、ショック後の
+   *  independent モード(コマンドビルダー)で解答候補に出せず先へ進めなくなる。briefing 文言に
+   *  `submit done` を含めてあるので、開始時に出力することで `discoveredAnswers` に載せる。 */
+  revealBriefingInTerminal?: boolean;
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -155,7 +153,7 @@ export class MissionManager {
         subject: "ちょっと頼みたいことがあるんだけど",
         preview: "久しぶり！ こっちロンドンで副業のサイトを始めようと思っていて、ちょっと見てもらえない？",
         timestamp: "07/10 09:00",
-        displayOrder: 1,
+        displayOrder: 10,
         body: [
           "よう、元気にしてるか？",
           "",
@@ -180,7 +178,6 @@ export class MissionManager {
       completed: false,
       read: false,
       tutorialOffered: false,
-      timelineOrder: 1,
       submit: {
         answer: "letmein123",
         decoys: ["MindTheGap1", "admin", "olivers-corner-shop"],
@@ -217,7 +214,7 @@ export class MissionManager {
         subject: "もう一つだけ頼みたいんだけど",
         preview: "この前は助かった。実はもう一つ、昔のPCのバックアップ整理を手伝ってほしくて……",
         timestamp: "07/11 19:20",
-        displayOrder: 1.5,
+        displayOrder: 11,
         body: [
           "この前は本当に助かった、ありがとう。",
           "",
@@ -238,7 +235,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 1.5,
       requiresMissionId: "onboarding",
       submit: {
         answer: "legacy-admin-2021",
@@ -268,7 +264,7 @@ export class MissionManager {
         subject: "至急: 不正アクセスの調査依頼",
         preview: "サーバーに何者かが侵入した形跡がある。至急調査してほしい。",
         timestamp: "07/12 08:41",
-        displayOrder: 2,
+        displayOrder: 13,
         body: [
           "お疲れ様です。",
           "",
@@ -284,7 +280,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 2,
       // チュートリアル系ミッション(onboarding→oliver-archive-hunt→defense-tutorial)を
       // 1つずつ順番に見せた後に本編を始めさせるため、直接の前提をdefense-tutorialにした
       // (2026-07-28変更、ユーザー指摘「ゲーム開始時に複数のメールが同時に見えて紛らわしい」
@@ -328,8 +323,8 @@ export class MissionManager {
         from: "handler@shadow-net.onion",
         subject: "次の標的: target-server の掌握",
         preview: "target-server (10.0.2.15) に侵入し、rootを取れ。",
-        timestamp: "07/12 23:07",
-        displayOrder: 3,
+        timestamp: "07/18 12:00",
+        displayOrder: 25,
         body: [
           "例の件、調査ご苦労だった。",
           "",
@@ -345,8 +340,9 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 3,
-      requiresMissionId: "log-analysis",
+      // Phase 5 Step 2+3: v2(docs/03)Ch2 の M06 PRIVILEGE。前提を M04 EXPOSED
+      // REPOSITORY(仮置き)へ。M05 EASY MONEY(= gig-osint-intake)は任意の枝なので前提にしない。
+      requiresMissionId: "m04-exposed-repo",
       // このミッションはsubmitではなくsudo成功(completeRootEscalation)で完了するため、
       // 報酬はsubmit.rewardではなくMission直下のrewardで持つ。nmap→hydra→ssh→sudoの
       // 複合手順を要する序盤ミッションのため、ログ直読み系(£300〜£450)より上に置く。
@@ -367,8 +363,8 @@ export class MissionManager {
         from: "root@corpsec.co.uk",
         subject: "target-serverの後始末",
         preview: "侵入経路は塞いだが、念のため定期実行の設定を洗い直してほしい。",
-        timestamp: "07/13 08:20",
-        displayOrder: 4,
+        timestamp: "07/18 20:00",
+        displayOrder: 26,
         body: [
           "お疲れ様です。",
           "",
@@ -388,7 +384,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 3.2,
       requiresMissionId: "privilege-escalation",
       submit: {
         answer: "/tmp/.cache/.update.sh",
@@ -428,8 +423,8 @@ export class MissionManager {
         from: "handler@shadow-net.onion",
         subject: "情報屋のサーバーを洗ってくれ",
         preview: "ある小さなサーバーに、ロキと繋がりのある人物が出入りしているという噂がある。",
-        timestamp: "07/13 22:40",
-        displayOrder: 5,
+        timestamp: "07/20 09:00",
+        displayOrder: 31,
         body: [
           "こっちにも独自の伝手がある。",
           "",
@@ -448,8 +443,9 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 3.4,
-      requiresMissionId: "persistence-check",
+      // Phase 5 Step 2+3: v2(docs/03)Ch3 の C01 NADIA / M09 SHADOW CONTACT を兼ねる
+      // (docs/15 対応表)。前提は Ch3 冒頭の M08 INCIDENT RESPONSE(仮置き)。
+      requiresMissionId: "m08-incident-response",
       submit: {
         answer: "l0ki_ghost",
         decoys: ["support", "shadowfax"],
@@ -501,7 +497,7 @@ export class MissionManager {
         // 12:00になっており矛盾していた。oliver-archive-hunt(1.5)の直後・log-analysis(2)
         // の直前に来るよう displayOrder も 1.7 に修正する(advisor指摘: displayOrderは
         // timestampと独立管理のため、片方だけ直しても一覧の見た目は直らない)。
-        displayOrder: 1.7,
+        displayOrder: 12,
         body: [
           "お疲れ様です。",
           "",
@@ -535,11 +531,10 @@ export class MissionManager {
         from: "root@corpsec.co.uk",
         subject: "インシデント対応訓練のお願い",
         preview: "侵入対応(インシデントレスポンス)の訓練環境を用意した。",
-        timestamp: "07/13 10:00",
-        // shadow-contact(07/13 22:40, displayOrder 5)より前に届くメールのため、
-        // displayOrderもそれより小さい値にする(2026-07-28修正、上記defense-tutorialと
-        // 同じ「timestampとdisplayOrderの整合」対応)。
-        displayOrder: 4.5,
+        timestamp: "07/12 07:30",
+        // defense-tutorial(displayOrder 12, 07/12 07:00)の直後に来る訓練メール。本編スパイン外の
+        // 枝(誰も前提にしない)なので、次のスパイン節 log-analysis(13, 07/12 08:41)より手前に置く。
+        displayOrder: 12.5,
         body: [
           "お疲れ様です。",
           "",
@@ -576,8 +571,8 @@ export class MissionManager {
         from: "root@corpsec.co.uk",
         subject: "追加調査: 同一犯の可能性",
         preview: "先日のIPが、別の日にも似た手口で動いていた形跡がある。同一犯か確認してほしい。",
-        timestamp: "07/14 09:15",
-        displayOrder: 7,
+        timestamp: "07/19 09:00",
+        displayOrder: 27,
         body: [
           "お疲れ様です。",
           "",
@@ -597,11 +592,11 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 3.5,
-      requiresMissionId: "shadow-contact",
-      // 完了直後にsubmit.triggersShockでショック演出→ボス1が起動するため、
-      // Mission Clear演出とは共存させない(design memo参照)。
-      skipCompletionFx: true,
+      // Phase 5 Step 2+3: v2(docs/03)Ch2 の K01 CLEAN TRACE。前提は persistence-check。
+      // ショックのトリガーはここから剥がし、K04 THE GAMBIT の防御戦クリアへ移した
+      // (docs/03「K04 THE GAMBIT: ... 終了後、数時間の時間跳躍」)。よって完了直後の
+      // 専属演出は無くなり、通常の Mission Clear 演出でよい(skipCompletionFx を外した)。
+      requiresMissionId: "persistence-check",
       submit: {
         answer: "198.51.100.77",
         decoys: ["203.0.113.55", "45.33.12.9"],
@@ -624,7 +619,6 @@ export class MissionManager {
           channelId: "security-team",
           text: `${flag}? いや、それは違う。もう一度 access.log を洗い直してくれ。慌てず手口の一致点を見比べてほしい。`,
         }),
-        triggersShock: true,
       },
     },
     // 裏バイト①・②は意図的にmissions配列の末尾に置いてある。MissionManager.submitは
@@ -646,7 +640,7 @@ export class MissionManager {
         subject: "【求人】競合調査の下請け、単発OK",
         preview: "簡単な公開情報の整形作業です。curl/whois/digが使えれば十分、単発で構いません。",
         timestamp: "07/15 11:00",
-        displayOrder: 8,
+        displayOrder: 21,
         body: [
           "はじめまして。",
           "",
@@ -669,8 +663,10 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 4,
-      requiresMissionId: "repeat-offender",
+      // Phase 5 Step 2+3: v2(docs/03)Ch2 の M05 EASY MONEY(Gareth 初回案件)。
+      // 前提を repeat-offender から M04 EXPOSED REPOSITORY へ前倒し。gig 連鎖は本編スパイン
+      // 外の任意の枝(受けなければ降りられる)。
+      requiresMissionId: "m04-exposed-repo",
       submit: {
         answer: "RELAY-4471",
         decoys: ["RC-2291"],
@@ -687,6 +683,11 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? それらしいコードが見当たりません。brief.txt に書いてあるはずなので、もう一度見てもらえますか。`,
         }),
+        // Gareth chain(v2 docs/13)を1件完遂。連続スルーカウンタを0へ戻し、
+        // garethChainStatus を active へ(inactive のときだけ)。
+        onCorrect: (gs) => {
+          if (gs) recordGarethCompletion(gs);
+        },
       },
     },
     {
@@ -704,7 +705,7 @@ export class MissionManager {
         subject: "【続報】次の案件、単価アップです",
         preview: "前回の仕事ぶりを見込んで次をお願いしたいです。今回は外形調査、単価も上げます。",
         timestamp: "07/16 10:20",
-        displayOrder: 9,
+        displayOrder: 22,
         body: [
           "前回はありがとうございました、助かりました。",
           "",
@@ -725,11 +726,7 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 4.2,
       requiresMissionId: "gig-osint-intake",
-      // 完了直後にsubmit.triggersBoss2でボス2(なりすまし)が起動するため、
-      // Mission Clear演出とは共存させない(design memo参照)。
-      skipCompletionFx: true,
       submit: {
         answer: "/vpn-portal",
         decoys: ["/status", "/backup"],
@@ -751,9 +748,12 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? それはよく見るパスですね。もう少し目立って場違いなものを探してもらえますか。`,
         }),
-        // 裏バイト②の直後、外形調査でこちらの動きに気づいた相手が反撃してくる形で
-        // ボス2(なりすまし)のストーリー版へつなぐ(design memo「3つのボス戦への割り当て」参照)。
-        triggersBoss2: true,
+        // Gareth chain(v2 docs/13)を1件完遂。ボス2(なりすまし)のストーリー版は
+        // Phase 5 Step 2+3 で M08 INCIDENT RESPONSE(kind: "defense")へ移した
+        // (旧 triggersBoss2 の配線は撤去。Gareth は PROJECT 960 / ロキと無関係、docs/09)。
+        onCorrect: (gs) => {
+          if (gs) recordGarethCompletion(gs);
+        },
       },
     },
     {
@@ -771,7 +771,7 @@ export class MissionManager {
         subject: "【続報】移行作業の下請け、単価さらにアップ",
         preview: "前回同様、指名でお願いしたい案件です。今回は古い台帳データの移行絡みです。",
         timestamp: "07/17 09:40",
-        displayOrder: 11,
+        displayOrder: 23,
         body: [
           "いつもお世話になっています。",
           "",
@@ -792,7 +792,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 4.4,
       requiresMissionId: "gig-recon-sweep",
       submit: {
         answer: "t.abara",
@@ -815,6 +814,10 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? 台帳上ではその人物に管理権限は見当たりません。もう一度確認してもらえますか。`,
         }),
+        // Gareth chain(v2 docs/13)を1件完遂。
+        onCorrect: (gs) => {
+          if (gs) recordGarethCompletion(gs);
+        },
       },
     },
     {
@@ -831,7 +834,7 @@ export class MissionManager {
         subject: "【続報】VPN疎通確認のお願い",
         preview: "保守用VPNの疎通確認だけお願いしたいです。中のログを見るだけで結構です。",
         timestamp: "07/18 10:05",
-        displayOrder: 12,
+        displayOrder: 24,
         body: [
           "毎回助かっています。",
           "",
@@ -851,11 +854,7 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 4.6,
       requiresMissionId: "gig-directory-pull",
-      // 完了直後にsubmit.triggersBoss3でボス3(幾重の永続化)が起動するため、
-      // Mission Clear演出とは共存させない(design memo参照)。
-      skipCompletionFx: true,
       submit: {
         answer: "10.0.9.0/24",
         decoys: ["10.0.4.0/24"],
@@ -877,9 +876,11 @@ export class MissionManager {
           channelId: "gig-broker",
           text: `${flag}? ネットワーク構成に出てくる制限区画とは違うようです。もう一度見てもらえますか。`,
         }),
-        // 制限区画への到達を境に、標的側(=ロキ)がより深く根を張った反撃で応じる形でボス3へ
-        // つなぐ(design memo「3つのボス戦への割り当て」参照、triggersBoss2と同じ配線パターン)。
-        triggersBoss3: true,
+        // Gareth chain(v2 docs/13)を1件完遂。ボス3(幾重の永続化)のストーリー版は
+        // Phase 5 Step 2+3 で M12 DEFENSE(kind: "defense")へ移した(旧 triggersBoss3 撤去)。
+        onCorrect: (gs) => {
+          if (gs) recordGarethCompletion(gs);
+        },
       },
     },
     {
@@ -895,8 +896,8 @@ export class MissionManager {
         from: "root@corpsec.co.uk",
         subject: "追加の訓練: なりすまし対策",
         preview: "巧妙になりすます侵入者への対応訓練を追加した。",
-        timestamp: "07/16 14:00",
-        displayOrder: 10,
+        timestamp: "07/19 21:00",
+        displayOrder: 30.3,
         body: [
           "お疲れ様です。",
           "",
@@ -914,7 +915,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 4.3,
       requiresMissionId: "repeat-offender",
     },
     {
@@ -930,8 +930,8 @@ export class MissionManager {
         from: "root@corpsec.co.uk",
         subject: "追加の訓練: 多重永続化対策",
         preview: "根絶したはずの侵入者が居座り続ける事例への対応訓練を追加した。",
-        timestamp: "07/19 09:30",
-        displayOrder: 13,
+        timestamp: "07/19 22:00",
+        displayOrder: 30.6,
         body: [
           "お疲れ様です。",
           "",
@@ -948,7 +948,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 4.7,
       requiresMissionId: "repeat-offender",
     },
     {
@@ -965,8 +964,8 @@ export class MissionManager {
         from: "gigs@meridian-research.biz",
         subject: "【続報】監査用スナップショットの回収",
         preview: "制限区画側の構成一式を、監査用スナップショットとしてそのまま回収してほしいです。",
-        timestamp: "07/19 15:30",
-        displayOrder: 14,
+        timestamp: "08/03 15:30",
+        displayOrder: 71,
         body: [
           "いつもありがとうございます。",
           "",
@@ -986,7 +985,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 4.8,
       requiresMissionId: "gig-vpn-foothold",
       submit: {
         answer: "TDS-VAULT-0417",
@@ -1024,8 +1022,8 @@ export class MissionManager {
         from: "gigs@meridian-research.biz",
         subject: "【続報】監視エージェントの設置をお願いします",
         preview: "継続監視の軽量エージェントを常駐させたいだけです。アップデートを楽にしたいので。",
-        timestamp: "07/20 10:00",
-        displayOrder: 15,
+        timestamp: "08/04 10:00",
+        displayOrder: 72,
         body: [
           "お世話になっています。",
           "",
@@ -1043,7 +1041,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 5.0,
       requiresMissionId: "gig-config-exfil",
       submit: {
         answer: "AGENT-88F1-SYNC",
@@ -1081,8 +1078,8 @@ export class MissionManager {
         from: "gigs@meridian-research.biz",
         subject: "【最終確認】契約完了のご案内",
         preview: "集めた一式をまとめて納品してください。これで契約完了、ボーナスも出ます。",
-        timestamp: "07/21 11:15",
-        displayOrder: 16,
+        timestamp: "08/05 11:15",
+        displayOrder: 73,
         body: [
           "長らくお世話になりました。",
           "",
@@ -1100,7 +1097,6 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 5.2,
       requiresMissionId: "gig-agent-install",
       submit: {
         answer: "PKG-7734-COMPLETE",
@@ -1125,20 +1121,23 @@ export class MissionManager {
         }),
         onCorrect: (gameState) => {
           if (!gameState) return;
-          // Gareth chain(旧: バイト連鎖)の案件を継続してこなしている状態(v2 `docs/13`)。
-          // CONTRACTOR route lock は Phase 5 で「AEGIS Final 直前の G_KEY 完遂」に紐づける。
-          // このミッション(gig-final-handoff)は Phase 5 で G_KEY として作り替える対象。
-          gameState.data.garethChainStatus = "active";
+          // G_KEY(Gareth 最終案件)完遂 = CONTRACTOR route lock(v2 `docs/10` `docs/13`)。
+          // この瞬間だけ確定する。以降 AEGIS Final へは進まず、`resolveEnding` が
+          // `garethChainStatus === "contractor"` を最優先で拾う。
+          // NOTE(Phase 5 Step 2+3, advisor): `requiresMissionId` は単数のため、この G_KEY を
+          // 「gig 連鎖の完了」と「K04 完了後」の両方でゲートすることはできない。docs/15 の
+          // 「AEGIS Final 直前に配置」は Step 5(G_KEY 作り替え)で配列前提 or 別ゲートとして扱う。
+          // 現状は gig 連鎖(gig-agent-install)前提のまま = Ch2 で連鎖を完走すると早期に
+          // CONTRACTOR ロックし得るが、これは仮組み段階の既知の妥協。
+          lockContractor(gameState);
         },
       },
     },
     {
-      // ラスボス戦(design memo「第4幕・クライマックス」)。ミッション4(repeat-offender、ショック)
-      // さえ完了していれば到達できる(advisor指摘: どのボスを取りこぼしても最終局面には辿り着ける
-      // 必要がある)。v2ではこの局面がAEGIS Trust Network攻撃阻止(`docs/03` `docs/04`)になり、
-      // BLOCK / TRACE / CONNECT HOST の3帰結へ作り替える(Phase 5)。Phase 2時点ではmain.ts側で
-      // `garethChainStatus === "contractor"` を見てシナリオを出し分けるが、CONTRACTORはPhase 5まで
-      // 立たないため常にロキ側シナリオになる。
+      // ラスボス戦 = v2 FINAL LOKI'S GAMBIT(`docs/03` `docs/04`)。AEGIS Trust Network
+      // 攻撃阻止。BLOCK / TRACE / CONNECT HOST の3帰結(Phase 5 Step 1 で `createAegisFinalScenario`
+      // + `routeActions` として実装済み)。CONTRACTOR ロック時は main.ts が Final をスキップして
+      // 直接エンディングへ。Phase 5 Step 2+3 で前提を本編スパイン末尾 C04 TEMPORARY ALLIANCE へ。
       id: "final-showdown",
       title: "最終局面",
       kind: "defense",
@@ -1151,8 +1150,8 @@ export class MissionManager {
         from: "root@corpsec.co.uk",
         subject: "決着をつける",
         preview: "十分に材料が集まった。ここで決着をつけよう。",
-        timestamp: "07/22 09:00",
-        displayOrder: 20,
+        timestamp: "08/06 09:00",
+        displayOrder: 75,
         body: [
           "お疲れ様です。",
           "",
@@ -1168,12 +1167,16 @@ export class MissionManager {
       accepted: false,
       completed: false,
       read: false,
-      timelineOrder: 6,
-      requiresMissionId: "repeat-offender",
+      requiresMissionId: "c04-temp-alliance",
       // 完了直後にmain.tsのplayEndingSequenceでエンディング分岐演出が起動するため、
       // Mission Clear演出とは共存させない(design memo参照)。
       skipCompletionFx: true,
     },
+    // Phase 5 Step 2+3(章立て再構成): v2(`docs/03`)のミッションスロットのうち未実装のものを
+    // `requiresMissionId` グラフのノードとして置く仮ミッション。詳細は`placeholderMissions.ts`参照。
+    // 配列末尾に置くのは、`submit` 誤答時の incorrectMessage が定義順で先勝ちのため
+    // (既存ミッション優先。仮ミッションは answer="done" 固定なので実害はないが方針を踏襲)。
+    ...PLACEHOLDER_MISSIONS,
     // ゲーム開始前からのメールのやり取りがあった、という生活感を出すための読み物メール
     // (flavor mail、2026-07-28新設)。前提なし・既読で登録し、displayOrderが負のため
     // 受信トレイの一番下にまとまって表示される。詳細は`flavorMails.ts`参照。

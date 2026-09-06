@@ -744,8 +744,8 @@ export const FLAVOR_MAILS: Mission[] = [
   // ロキの噂・主人公の変化などをごく薄く匂わせる程度にとどめる。
   flavorMail({
     id: "flavor-story-01",
-    displayOrder: 3.1,
-    timestamp: "07/13 12:20",
+    displayOrder: 25.1,
+    timestamp: "07/18 13:00",
     fromName: "オリヴァー",
     from: "oliver.hart@postbox.example",
     subject: "そういえば",
@@ -766,8 +766,8 @@ export const FLAVOR_MAILS: Mission[] = [
   }),
   flavorMail({
     id: "flavor-story-02",
-    displayOrder: 4.1,
-    timestamp: "07/13 21:00",
+    displayOrder: 26.1,
+    timestamp: "07/18 21:00",
     fromName: "TechWeekly ニュースレター",
     from: "newsletter@techweekly.example",
     subject: "特集: 正体不明のハッカー「ロキ」",
@@ -786,8 +786,8 @@ export const FLAVOR_MAILS: Mission[] = [
   }),
   flavorMail({
     id: "flavor-story-03",
-    displayOrder: 5.1,
-    timestamp: "07/14 08:15",
+    displayOrder: 31.1,
+    timestamp: "07/20 10:00",
     fromName: "母",
     from: "mum.hart@homemail.example",
     subject: "元気にしてる?",
@@ -807,8 +807,8 @@ export const FLAVOR_MAILS: Mission[] = [
   }),
   flavorMail({
     id: "flavor-story-04",
-    displayOrder: 7.1,
-    timestamp: "07/15 22:40",
+    displayOrder: 27.1,
+    timestamp: "07/19 10:00",
     fromName: "旧友 Priya",
     from: "priya.n@webmail.example",
     subject: "最近ちょっと心配してる",

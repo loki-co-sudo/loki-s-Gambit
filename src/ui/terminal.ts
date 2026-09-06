@@ -201,19 +201,14 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     ui: TerminalUiExtras,
     gameState?: GameState,
     onOpenHelp?: () => void,
-    /** ショックのモノローグ演出が終わった直後に呼ばれる(2026-07-27新設、フェーズ2)。
-     *  main.ts側がこれを受けて防御コンソール(ボス1)を起動する想定。 */
-    onShockSequenceComplete?: () => void,
-    /** ボス2(なりすまし)の導入モノローグが終わった直後に呼ばれる(2026-07-28新設、フェーズ4)。
-     *  main.ts側がこれを受けて防御コンソール(ボス2)を起動する想定。 */
-    onBoss2SequenceComplete?: () => void,
-    /** 内心モノローグ専用の別窓(2026-07-28新設、ユーザー要望)。渡された場合、ショック演出・
-     *  ボス2導入の独白はTERMINAL本体ではなくこちらに表示される。未指定時は演出自体をスキップせず、
-     *  従来通りTERMINAL本体に出す(フォールバック)。 */
+    /** 内心モノローグ専用の別窓(2026-07-28新設、ユーザー要望)。渡された場合、ショック演出の
+     *  独白はTERMINAL本体ではなくこちらに表示される。未指定時は演出自体をスキップせず、
+     *  従来通りTERMINAL本体に出す(フォールバック)。
+     *  (Phase 5 Step 2+3: ショック/ボス戦の起動は submit フラグ経由をやめたため、
+     *   旧 onShockSequenceComplete / onBoss2SequenceComplete / onBoss3SequenceComplete
+     *   コンストラクタ引数は撤去。ショック演出 `playShockSequence` は main.ts の K04 防御戦
+     *   クリア onFinish から直接呼ぶ。) */
     thoughts?: ThoughtWindow,
-    /** ボス3(幾重の永続化)の導入モノローグが終わった直後に呼ばれる(2026-07-28新設、フェーズ5)。
-     *  main.ts側がこれを受けて防御コンソール(ボス3)を起動する想定。 */
-    onBoss3SequenceComplete?: () => void,
     /** ショック演出で画面全体に一瞬走らせる砂嵐(TVノイズ)演出(2026-07-29新設、ユーザー要望)。
      *  未指定時は演出をスキップする(フォールバック)。 */
     staticNoise?: StaticNoiseOverlay,
@@ -259,15 +254,6 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
       openHelp: onOpenHelp,
-      triggerShock: onShockSequenceComplete
-        ? () => void this.playShockSequence(onShockSequenceComplete)
-        : undefined,
-      triggerBoss2: onBoss2SequenceComplete
-        ? () => void this.playBoss2Sequence(onBoss2SequenceComplete)
-        : undefined,
-      triggerBoss3: onBoss3SequenceComplete
-        ? () => void this.playBoss3Sequence(onBoss3SequenceComplete)
-        : undefined,
     };
 
     this.applyMode("typed", { silent: true });
@@ -288,10 +274,14 @@ export class Terminal extends ConsoleBase<TerminalElements> {
    * **独白は`ThoughtWindow`(もう一枚の端末画面)へ流す**(2026-07-28、ユーザー要望によりTERMINAL本体から分離)。
    * `thoughts`未指定時(呼び出し元が別窓を渡さなかった場合)はTERMINAL本体へフォールバックする。
    * 「頭が痛い」の直後、①画面のちらつき→②画面全体の砂嵐(TVノイズ)→③暗転、と3段階で
-   * 信号が乱れていく様子を見せてからボス1(防御コンソール)へ引き継ぐ(2026-07-29新設・強化、
-   * ユーザー要望)。学習フェーズが強制終了する=信号が乱れる、という比喩を画面全体の演出で表現する。
+   * 信号が乱れていく様子を見せてから `onComplete` へ引き継ぐ(2026-07-29新設・強化、ユーザー要望)。
+   * 学習フェーズが強制終了する=信号が乱れる、という比喩を画面全体の演出で表現する。
+   *
+   * Phase 5 Step 2+3: K04 THE GAMBIT の防御戦クリア直後に main.ts から呼ばれる
+   * (`docs/03`「終了後、数時間の時間跳躍」)。`onComplete` で assistanceMode を independent へ、
+   * CONTROL ログを出現させ、MAIL へ戻す。
    */
-  private async playShockSequence(onComplete: () => void): Promise<void> {
+  async playShockSequence(onComplete: () => void): Promise<void> {
     this.thoughts?.clear();
     const line = (text: string, error = false) =>
       this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
@@ -312,55 +302,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     await this.staticNoise?.reveal();
   }
 
-  /**
-   * ボス2(なりすまし)の導入。裏バイト②(outpost-relayの外形調査)の直後に発生する。
-   * design memo「二面性の示唆タイミング・強度」Tier1(「自他の区別がつかない」がボス2ギミックの
-   * 構造的相似形として機能する)を踏まえ、モノローグ自体にも「自分の作業ログなのか、
-   * 誰かに見られているのか判然としない」という違和感を薄く滲ませてある。
-   */
-  private async playBoss2Sequence(onComplete: () => void): Promise<void> {
-    this.thoughts?.clear();
-    const line = (text: string, error = false) =>
-      this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
-    await sleep(900);
-    await line("……レポートはこんなところか。");
-    await sleep(1200);
-    await line("あれ……この端末、さっき自分が打った覚えのないログが残ってる……？");
-    await sleep(1500);
-    await line("……気のせいじゃない。何かが、こっちの中に入り込んでいる。", true);
-    await sleep(1300);
-    this.thoughts?.hide();
-    onComplete();
-  }
-
-  /**
-   * ボス3(幾重の永続化)の導入。裏バイト④(outpost-relay内部の制限区画への到達)の直後に発生する。
-   * design memo「二面性の示唆タイミング・強度」Tier2(第3幕、「事故によるショック」という表の
-   * 説明が明示的に揺らぐ。ただし「自分=ロキ」とはまだ断定させない)を実装する。ボス1の
-   * 「頭が痛い」というショック自体は表向きの説明として維持したまま、**その説明では
-   * 辻褄が合わない具体的な事実(発作中のはずの数分間、端末の操作ログだけは途切れず
-   * 続いていた)**を突きつける。Tier0・Tier1と違い「気づいた人だけのボーナス」ではなく、
-   * 全プレイヤーが必ず目にする(design memo「見つけた人だけのボーナス」からTier2で外れる、
-   * という強度カーブの明文化通り)。
-   */
-  private async playBoss3Sequence(onComplete: () => void): Promise<void> {
-    this.thoughts?.clear();
-    const line = (text: string, error = false) =>
-      this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
-    await sleep(900);
-    await line("……この区画、思っていたより深い。踏み込むんじゃなかったか——いや、今更だ。");
-    await sleep(1300);
-    await line("……そういえば、あの『発作』の夜のログを見返したことがなかった。");
-    await sleep(1500);
-    await line("確認してみると——おかしい。頭が痛くて何も考えられなかったはずの数分間、端末の操作ログだけは、途切れず続いている。");
-    await sleep(1600);
-    await line("……あれは、本当に自分だったのか？", true);
-    await sleep(1200);
-    await line("……今は考えている場合じゃない。来る。", true);
-    await sleep(1300);
-    this.thoughts?.hide();
-    onComplete();
-  }
+  // (Phase 5 Step 2+3: ボス2/ボス3 の導入モノローグ playBoss2Sequence / playBoss3Sequence は
+  //  撤去。M08 INCIDENT RESPONSE / M12 DEFENSE は仮ミッション(kind: "defense")として
+  //  汎用の防御コンソールフローに乗せた。導入モノローグの再配線は Step 5。)
 
   protected buildCommandSpecs(): BuilderCommand[] {
     return [...COMMANDS.values()].map((cmd) => ({
@@ -699,6 +643,13 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.clearScreen();
     this.print(`── ${mission.title} ──`);
     this.print("");
+    // 仮ミッション(Phase 5 Step 2+3)は briefing も出力する。`this.ctx.print` を通すことで
+    // `submit done` の "done" が `scanLine` → `discoveredAnswers` に載り、independent モード
+    // (コマンドビルダー)でも解答候補に出せるようになる(素の `this.print` はスキャンしない)。
+    if (mission.revealBriefingInTerminal) {
+      for (const line of mission.briefing) this.ctx.print(line);
+      this.ctx.print("");
+    }
   }
 
   /**

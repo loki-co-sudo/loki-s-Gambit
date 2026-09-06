@@ -64,10 +64,19 @@ describe("missions command — 受信トレイのゲーティング (fixメモ D
 
   it("前提を完了させると次のミッションが見えるようになる", async () => {
     const env = createTestContext();
-    // log-analysis を完了させると privilege-escalation(要 log-analysis)が可視になる。
-    env.missions.markCompleted("onboarding");
-    env.missions.markCompleted("oliver-archive-hunt");
-    env.missions.markCompleted("log-analysis");
+    // Phase 5 Step 2+3 の章立て再構成で privilege-escalation(M06)の前提は
+    // m04-exposed-repo になった。本編スパインをそこまで完了させると可視になる。
+    for (const id of [
+      "onboarding",
+      "oliver-archive-hunt",
+      "defense-tutorial",
+      "log-analysis",
+      "m02-open-port",
+      "m03-first-report",
+      "m04-exposed-repo",
+    ]) {
+      env.missions.markCompleted(id);
+    }
     await runLine("missions", env.ctx);
     expect(env.lines.join("\n")).toContain("特権昇格");
   });
