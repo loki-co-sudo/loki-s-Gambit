@@ -7,6 +7,7 @@ import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "../missions/chapter1";
 import { PLACEHOLDER_MISSIONS } from "../missions/placeholderMissions";
 import { HOSTS } from "../fs/hosts";
 import { createDropzoneFileSystem } from "../fs/dropzone";
+import { createCorpsecIntelFileSystem } from "../fs/corpsecIntel";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -331,6 +332,109 @@ describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () 
     // Evidence マーカーの断片を持たない（Ch3 に観測点は無い。evidence.test.ts の統合ウォークも兼ねて確認）。
     for (const marker of ["subject-71", "assistance.profile", "p960-ctrl", "live intervention"]) {
       expect(flavor).not.toContain(marker);
+    }
+  });
+});
+
+describe("Chapter 3 K02 LOKI (Phase 5 Step 5 unit 6)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const k02 = () => new MissionManager().missions.find((x) => x.id === "k02-loki");
+
+  it("submit l0k1 で完了、decoy(nullbyte)は不正解", async () => {
+    const env = createTestContext();
+    env.missions.accept("k02-loki");
+    await runLine("submit nullbyte", env.ctx);
+    expect(m(env, "k02-loki")?.completed).toBe(false);
+    await runLine("submit l0k1", env.ctx);
+    expect(m(env, "k02-loki")?.completed).toBe(true);
+  });
+
+  it("l0ki_ghost を出すと「現行のハンドル」だと促し、l0k1 を示す", async () => {
+    const env = createTestContext();
+    env.missions.accept("k02-loki");
+    await runLine("submit l0ki_ghost", env.ctx);
+    expect(m(env, "k02-loki")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("`l0k1`");
+  });
+
+  it("依頼者は社内セキュリティチーム、前提は shadow-contact、id/表示順を維持し仮ミッション一覧から外れている", () => {
+    const mission = k02();
+    expect(mission?.mail.from).toBe("root@corpsec.co.uk");
+    expect(mission?.requiresMissionId).toBe("shadow-contact");
+    expect(mission?.mail.displayOrder).toBe(32);
+    expect(mission?.submit?.answer).toBe("l0k1");
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "k02-loki")).toBe(false);
+  });
+
+  it("正解時、依頼者(security-team)と Nadia(nadia)の2チャンネルへ CHAT が届く", () => {
+    const submit = k02()?.submit;
+    expect(submit?.successChat?.channelId).toBe("security-team");
+    expect(submit?.successChatExtra?.channelId).toBe("nadia");
+    // Nadia の一通は corpsec 内部 report の伏字に触れる(5.16「知るはずのない細部」)。
+    expect(submit?.successChatExtra?.text).toContain("INC-2024-201");
+    // 断定・自己言及はしない(5.18)。
+    expect(submit?.successChatExtra?.text).not.toMatch(/私が|ロキは私|Loki は私/);
+    const chat = new ChatManager();
+    expect(chat.channels.some((c) => c.id === "nadia")).toBe(true);
+    expect(chat.channels.some((c) => c.id === "security-team")).toBe(true);
+  });
+
+  it("successChatExtra は commands/mission.ts から発火し、両チャンネルが未読になる", async () => {
+    const env = createTestContext();
+    env.missions.accept("k02-loki");
+    await runLine("submit l0k1", env.ctx);
+    const nadia = env.ctx.chat.channels.find((c) => c.id === "nadia");
+    const team = env.ctx.chat.channels.find((c) => c.id === "security-team");
+    expect(nadia?.hasUnread).toBe(true);
+    expect(nadia?.messages.at(-1)?.text).toContain("INC-2024-201");
+    expect(team?.hasUnread).toBe(true);
+  });
+
+  it("corpsec-intel ホストと INC-*.md の内容が K02 の前提と整合する", () => {
+    const host = HOSTS.find((h) => h.hostname === "corpsec-intel");
+    expect(host?.ip).toBe("10.0.2.20");
+
+    const vfs = createCorpsecIntelFileSystem();
+    const read = (p: string) => {
+      const r = vfs.readFile(p);
+      return r.ok ? r.content : "";
+    };
+    const l0k1Reports = ["INC-2023-114", "INC-2024-201", "INC-2025-077"];
+    const decoyReports = { nullbyte: "INC-2024-198", m1mir: "INC-2023-140" };
+
+    // 解答 `l0k1` の署名は3件に共通。
+    for (const id of l0k1Reports) {
+      expect(read(`/srv/intel/loki/${id}.md`)).toContain("— l0k1");
+    }
+    // 各 decoy はちょうど1件にしか出てこない。
+    const allReports = [...l0k1Reports, ...Object.values(decoyReports)];
+    for (const [sig, only] of Object.entries(decoyReports)) {
+      for (const id of allReports) {
+        const hit = read(`/srv/intel/loki/${id}.md`).includes(`— ${sig}`);
+        expect(hit).toBe(id === only);
+      }
+    }
+    // Nadia の一通が触れる伏字が実在する。
+    expect(read("/srv/intel/loki/INC-2024-201.md")).toContain("[REDACTED");
+
+    // Successor Trace / Hidden の観測点にならない(Ch3。docs/15 T3)。
+    const dump = allReports.map((id) => read(`/srv/intel/loki/${id}.md`)).join("\n");
+    for (const marker of ["subject-71", "assistance.profile", "p960-ctrl", "live intervention"]) {
+      expect(dump).not.toContain(marker);
+    }
+    // Boss2 と紐づく IP を再掲しない(IP スレッドは unit 4-5 で分散済み)。
+    expect(dump).not.toContain("45.77.12.30");
+    expect(dump).not.toContain("185.220.101.47");
+    // 他ミッションの submit 解答/decoy を部分文字列として含まない(recordDiscoveredAnswers 対策)。
+    // 長さ 3 未満("22"/"80" 等)は日付・数値に必ず現れるため除外。
+    const otherAnswers = new MissionManager().missions
+      .filter((x) => x.id !== "k02-loki" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const value of otherAnswers) {
+      expect(dump.includes(value)).toBe(false);
     }
   });
 });

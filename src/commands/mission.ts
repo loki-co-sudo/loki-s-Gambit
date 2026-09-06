@@ -45,6 +45,9 @@ export const submit: Command = {
     if (config.successChat) {
       ctx.chat.addMessage(config.successChat.channelId, config.successChat.text);
     }
+    if (config.successChatExtra) {
+      ctx.chat.addMessage(config.successChatExtra.channelId, config.successChatExtra.text);
+    }
     if (config.reward > 0) {
       ctx.bank.deposit(config.rewardLabel, config.reward);
       ctx.print(`[BANK] 報酬 +£${config.reward.toLocaleString("en-GB")}が振り込まれた。`);

@@ -1,6 +1,7 @@
 import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
+import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createHarboursideAdminFileSystem } from "./harboursideAdmin";
 import { createMeridianHrFileSystem } from "./meridianHr";
@@ -177,6 +178,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "ops",
     sshPassword: "dragon2024",
     buildFs: createDropzoneFileSystem,
+  },
+  {
+    // K02 LOKI 用。社内セキュリティチーム(corpsec)の脅威インテリジェンス内部アーカイブ。
+    // SSH 認証情報は依頼メール本文で渡す(corpsec 側の調査用アカウント。M08 と同じ体裁)。
+    ip: "10.0.2.20",
+    hostname: "corpsec-intel",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "analyst",
+    sshPassword: "Corpsec-Intel-2026",
+    buildFs: createCorpsecIntelFileSystem,
   },
   {
     ip: "10.0.4.12",
