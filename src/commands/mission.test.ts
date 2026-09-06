@@ -187,3 +187,29 @@ describe("Chapter 1 の依頼者は Maya チャンネル (Phase 5 Step 5 unit 2a
     expect(ids.indexOf("jack")).toBeLessThan(ids.indexOf("security-team"));
   });
 });
+
+describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
+  const onboarding = () => new MissionManager().missions.find((m) => m.id === "onboarding");
+
+  it("M00(onboarding)は insightOnComplete を1行だけ持つ", () => {
+    const text = onboarding()?.insightOnComplete;
+    expect(typeof text).toBe("string");
+    expect(text).toBeTruthy();
+    expect(text).not.toContain("\n");
+  });
+
+  it("insightOnComplete に MONOLOGUE/THOUGHT 等のラベルを含めない(docs/08 の禁止事項)", () => {
+    expect(onboarding()?.insightOnComplete).not.toMatch(/MONOLOGUE|THOUGHT|独白|思考|内心/);
+  });
+
+  // スコープガード: unit 2b では「ゲーム内で初めての Insight」を M00 だけに置く、という
+  // 意図を固定するためのテスト。docs/08 は「初回は M00」としか言っておらず、M0.5/M01 が
+  // 将来 insight を持つことを禁じてはいない。後続 unit が M01 の Tier0 等に insight を
+  // 足したらこのテストは意図的に更新する(ルール違反ではなく仕様変更に追随させる)。
+  it("チュートリアル系の他ミッションには insightOnComplete を付けない(初回だけを際立たせる)", () => {
+    const mgr = new MissionManager();
+    for (const id of ["oliver-archive-hunt", "defense-tutorial", "log-analysis"]) {
+      expect(mgr.missions.find((m) => m.id === id)?.insightOnComplete).toBeUndefined();
+    }
+  });
+});

@@ -856,9 +856,14 @@ function main(): void {
   // ミッション完了に紐づくコンテンツ副作用(Mission Clear 演出とは別系統。skipCompletionFx に
   // 関係なく走らせる)。M02 完了で M03 が読む所見の下書きをローカルへ書き出す。初期 VFS に
   // 置くと M02 を解く前に所見が読めてしまうため、ここで動的生成する。
+  // あわせて、ミッションに `insightOnComplete` があれば Insight Notification(`docs/08` P5)を
+  // 出す。id 決め打ちの分岐にはせず、フィールドの有無だけで発火する汎用フック。
   missions.onMissionCompleted((mission) => {
     if (mission.id === "m02-open-port") {
       session.baseVfs.writeFile(INCIDENT_DRAFT_PATH, INCIDENT_DRAFT);
+    }
+    if (mission.insightOnComplete) {
+      insightView.show(mission.insightOnComplete);
     }
   });
   const missionNav = new MissionNav({

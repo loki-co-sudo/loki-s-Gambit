@@ -93,7 +93,7 @@ describe("runLine", () => {
   it("connects over ssh to the practice server with the given password", async () => {
     env.pendingAnswers.push("MindTheGap1");
     await runLine("ssh user@10.0.2.50", env.ctx);
-    expect(env.session.current.hostname).toBe("oliver-test");
+    expect(env.session.current.hostname).toBe("harbourside-web");
   });
 
   it("completes mission 0.5 (filesystem navigation tutorial) through submit", async () => {
@@ -105,7 +105,7 @@ describe("runLine", () => {
   it("connects to the archive host and finds the keyword via grep -r using the exact hint from the handover note", async () => {
     env.pendingAnswers.push("OldBoxes2021");
     await runLine("ssh user@10.0.2.60", env.ctx);
-    expect(env.session.current.hostname).toBe("oliver-archive");
+    expect(env.session.current.hostname).toBe("harbourside-archive");
 
     // handover-notes.txt が実際に教える検索キーワードは "HANDOVER"(切り詰めた断片ではない)。
     await runLine("grep -r HANDOVER /srv/backups", env.ctx);

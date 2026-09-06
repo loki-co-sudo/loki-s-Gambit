@@ -90,6 +90,12 @@ export interface Mission {
    *  independent モード(コマンドビルダー)で解答候補に出せず先へ進めなくなる。briefing 文言に
    *  `submit done` を含めてあるので、開始時に出力することで `discoveredAnswers` に載せる。 */
   revealBriefingInTerminal?: boolean;
+  /** 完了時に Insight Notification(`docs/08` P5)を1行だけ出す(2026-09-06新設、Phase 5 Step 5 unit 2b)。
+   *  MAIL/CHAT の新着トーストと同じビジュアルで一瞬表示するだけの主人公の内的な一言。
+   *  MONOLOGUE/THOUGHT のラベルは付けず、二人称の指示文にもしない(表層は初心者の独りごと、
+   *  True では別人格のログ行として再読される、という docs/12 の建て付けを壊さないため)。
+   *  発火は main.ts の2本目の onMissionCompleted リスナー(skipCompletionFx と独立)。 */
+  insightOnComplete?: string;
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -178,6 +184,10 @@ export class MissionManager {
       completed: false,
       read: false,
       tutorialOffered: false,
+      // ゲーム内で初めて出す Insight Notification(`docs/08` P5)。初仕事を終えた主人公の
+      // 素の一言。断片 + 評価 + 待ちの型。表層は駆け出しの独りごと、True では淡々とした
+      // ログ行として再読される。
+      insightOnComplete: "……終わった。悪くない。次が来るまで、少し待つ。",
       submit: {
         answer: "letmein123",
         decoys: ["MindTheGap1", "admin", "harbourside-goods"],

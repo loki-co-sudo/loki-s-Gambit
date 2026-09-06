@@ -1,6 +1,5 @@
-// 顧客の旧バックアップサーバーの VFS(ミッション0.5「旧バックアップサーバーの棚卸し」用)。
-// 依頼者は Maya。ファイル名・関数名の `oliver` は Phase 5 Step 5 unit 2b(ホスト名リネーム)で
-// あわせて改名予定。
+// 顧客の旧バックアップサーバー(ホスト名 harbourside-archive)の VFS。
+// ミッション0.5「旧バックアップサーバーの棚卸し」用。依頼者は Maya。
 import { dir, file, VirtualFileSystem } from "./vfs";
 
 const README = `前任者がPCのバックアップをまとめてこのサーバーに置いていった。
@@ -44,7 +43,7 @@ status = decommissioned
 HANDOVER: ${HANDOVER_KEYWORD}
 `;
 
-export function createOliverArchiveFileSystem(): VirtualFileSystem {
+export function createClientArchiveFileSystem(): VirtualFileSystem {
   const root = dir("/", [
     dir("home", [
       dir("user", [

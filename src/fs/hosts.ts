@@ -3,7 +3,7 @@ import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createMeridianHrFileSystem } from "./meridianHr";
-import { createOliverArchiveFileSystem } from "./oliverArchive";
+import { createClientArchiveFileSystem } from "./clientArchive";
 import { createOutpostRelayFileSystem } from "./outpostRelay";
 import { createPracticeServerFileSystem } from "./practiceServer";
 import { createTargetServerFileSystem } from "./targetServer";
@@ -32,7 +32,7 @@ export interface HostDef {
 export const HOSTS: HostDef[] = [
   {
     ip: "10.0.2.50",
-    hostname: "oliver-test",
+    hostname: "harbourside-web",
     ports: [
       { port: 22, service: "ssh" },
       { port: 80, service: "http" },
@@ -43,11 +43,11 @@ export const HOSTS: HostDef[] = [
   },
   {
     ip: "10.0.2.60",
-    hostname: "oliver-archive",
+    hostname: "harbourside-archive",
     ports: [{ port: 22, service: "ssh" }],
     sshUser: "user",
     sshPassword: "OldBoxes2021",
-    buildFs: createOliverArchiveFileSystem,
+    buildFs: createClientArchiveFileSystem,
   },
   {
     // M02 OPEN PORT。3306 は「不要なのに晒されているサービス」。open port != vulnerability。
