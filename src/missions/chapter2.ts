@@ -2,8 +2,8 @@ import type { Mission } from "./missionManager";
 
 /**
  * Chapter 2 SIDE JOBS の M04 EXPOSED REPOSITORY。
- * 技術的な攻略内容はそのままに、Maya の依頼文は「教える人」ではなく
- * 実務の担当者として必要な範囲だけ伝えるトーンに寄せる。
+ * 技術的な攻略内容は briefing に残し、Maya の依頼/CHAT は
+ * 実務担当者として必要な範囲だけを伝える。
  */
 
 const M04_EXPOSED_REPO: Mission = {
@@ -57,12 +57,12 @@ const M04_EXPOSED_REPO: Mission = {
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase().replace(/\/+$/, "");
       if (p === "git" || p === ".git" || p.endsWith("/.git")) {
-        return "惜しい: 報告はパスの形で行う。gobuster の結果に出ていたとおり `submit /.git` だ。";
+        return "報告値はパス形式で受け付ける。gobuster の出力と同じ形で指定する。";
       }
       if (["/login", "/assets", "/backup", "login", "assets", "backup"].includes(p)) {
-        return `不正解: ${flag} は公開されていても実害はない。開発リポジトリそのものが外から読めているパスはどれか、gobuster の結果を見直せ。`;
+        return `${flag} は今回の所見には該当しない。各パスを curl で開き、外部から読める内容を確認する。`;
       }
-      return "不正解: gobuster の結果のパスを curl で1つずつ確認し、公開されていてはいけないものを探せ。";
+      return "報告値を確認できない。gobuster で列挙したパスを curl で確認する。";
     },
     reward: 300,
     rewardLabel: "公開前チェック報酬(harbourside-admin)",
