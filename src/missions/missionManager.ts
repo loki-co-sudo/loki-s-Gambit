@@ -354,7 +354,8 @@ export class MissionManager {
     ...CHAPTER3_MISSIONS.map((m) => ({ ...m })),
     // Chapter 4 HUNTER: M10 MALWARE TRACE(`m10-malware-trace`、unit 7。Successor 必須Trace の
     // Fingerprint 観測点を初配置)、C02 OWEN SHAW(`c02-owen-shaw`、unit 8。Owen Shaw 初登場、
-    // 報酬なしの会話ミッション)。詳細は `chapter4.ts`。
+    // 報酬なしの会話ミッション)、M11 CAT AND MOUSE(`m11-cat-and-mouse`、unit 9。Successor 必須Trace の
+    // Infrastructure 観測点、submit greyferry)。詳細は `chapter4.ts`。
     ...CHAPTER4_MISSIONS.map((m) => ({ ...m })),
     {
       id: "privilege-escalation",

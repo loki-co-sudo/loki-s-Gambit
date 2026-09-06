@@ -37,6 +37,26 @@ import type { Mission } from "./missionManager";
  * - Successor Trace / Hidden の観測点は C02 には置かない(`docs/15` T3: Infrastructure →
  *   M11、Timing Pattern → K03 以降)。Owen の資料も malware 文字列・IP・relay 構造は
  *   持たない(記述であって marker ではない)。
+ *
+ * M11 CAT AND MOUSE(Phase 5 Step 5 unit 9):
+ * - 仮ミッション `m11-cat-and-mouse`(`terminalPlaceholder`)を差し替え。依頼者は
+ *   社内セキュリティチーム(K01 → M08 → K02 → M10 → M11 の一本線。Owen の追及は K03)。
+ * - 目的(submit): 先の解析で系統を特定した検体の C2 を受動観測したデータを読み、
+ *   出口 IP は観測窓ごとに総入れ替えされるのに、4窓すべてで不変だった中継点を1つ特定する。
+ *   新規ホスト `corpsec-netint` (10.0.2.22、`src/fs/corpsecNetint.ts`)で
+ *   `/srv/netint/loki/relay-path.md` を読むと、不変の中継点 = corpsec 台帳名 `greyferry`。
+ *   デコイは観測窓ごとの出口 IP(`docs/05` Infrastructure「exit IP だけでは不十分」)。
+ * - **Successor 必須Trace の Infrastructure 観測点**(`docs/05` / `docs/15` T3。2つ目の要素。
+ *   unit 7 の「観測 → `trace` で記録」メカニクスをそのまま踏襲)。同じ `relay-path.md`
+ *   (On-path。submit のために必ず読む)の「特記(経路の癖)」節に、出口を組み直しても
+ *   最後から2番目だけ使い回されている、と書いてあり、corpsec がそれを `static-second-hop`
+ *   として台帳化している。読むと Insight が出る(観測)が、`trace static-second-hop` を
+ *   打つまで `successorTrace.infrastructure` は立たない(記録)。
+ *   - briefing では `trace` に触れない。Insight(「出口は毎回入れ替わってる。なのに、
+ *     その一つ手前がずっと動いてない。」)を手がかりに、プレイヤーが自分で控えるかどうか。
+ * - submit 解答 `greyferry` と Trace トークン `static-second-hop` は別物(unit 7 のルール)。
+ *   両者・および他ミッションの解答/decoy と部分文字列衝突なし(両方向)。
+ * - Hidden マーカー(RESIDUAL 等)は Ch4・ショック前なので置かない(`docs/15` T3)。
  */
 
 const M10_MALWARE_TRACE: Mission = {
@@ -182,4 +202,84 @@ const C02_OWEN_SHAW: Mission = {
   },
 };
 
-export const CHAPTER4_MISSIONS: Mission[] = [M10_MALWARE_TRACE, C02_OWEN_SHAW];
+const M11_CAT_AND_MOUSE: Mission = {
+  id: "m11-cat-and-mouse",
+  title: "通信経路の再構成: 出口の先にあるもの",
+  briefing: [
+    "corpsec のネットワークインテリジェンス基盤 corpsec-netint (10.0.2.22) に SSH 接続せよ(認証情報は依頼メール本文)。",
+    "/srv/netint/loki/ の受動観測データを確認せよ(cat / grep が使える)。出口 IP は beacon-endpoints.md、中継経路の再構成は relay-path.md。",
+    "出口 IP は観測窓ごとに変わる。4つの観測窓すべてで不変だった中継点を1つ特定し、その台帳名を `submit <台帳名>` で報告せよ(例: submit greyferry)。",
+  ],
+  mail: {
+    fromName: "社内セキュリティチーム",
+    from: "root@corpsec.co.uk",
+    subject: "「ロキ」の通信、出口をいくら潰しても届かない — 経路を見てほしい",
+    preview: "先の系統特定のあと、あの C2 をネットワーク班が数ヶ月受動観測した。出口はローテーションが激しい。経路に一貫したものがあるか外の目で確認してほしい。",
+    timestamp: "07/24 09:00",
+    displayOrder: 42,
+    body: [
+      "お疲れ様です。",
+      "",
+      "先の系統特定を受けて、ネットワーク班があの検体の C2 を",
+      "数ヶ月ぶん受動観測してデータをまとめた。",
+      "",
+      "問題は、出口 IP のローテーションが激しくて、こちらが1つ止めても",
+      "数日で別の出口に移ってしまうことだ。出口を追っても本体に届かない。",
+      "",
+      "確認してほしいのは1点。観測窓をまたいで、この通信経路に",
+      "一貫して変わらない部分があるかどうか。あるなら、その識別名を",
+      "submit で報告してくれ。",
+      "",
+      "アクセスは corpsec-netint (10.0.2.22)。",
+      "ssh analyst@10.0.2.22 (パスワード: Corpsec-NetInt-2026)。",
+      "読み取りだけにしてくれ。",
+      "",
+      "- 社内セキュリティチーム",
+    ],
+  },
+  accepted: false,
+  completed: false,
+  read: false,
+  requiresMissionId: "c02-owen-shaw",
+  submit: {
+    // デコイは本ホスト(corpsec-netint)にしか出てこない新規 IP に限る。既出の 45.77.12.30
+    // (M08 で遮断した C2)/ 185.220.101.47(dropzone /var/backups の前月ログイン)は relay データ内
+    // では回収するが、他ミッションの解答プールと衝突させないため decoys には入れない
+    // (incorrectMessage 側だけで「出口だ」と拾う)。
+    answer: "greyferry",
+    decoys: ["91.219.28.14", "103.26.128.55", "146.70.99.18"],
+    successMessage:
+      "報告を受理。出口の総入れ替えを跨いで不変の中継点を greyferry と特定。",
+    successBanner: [
+      "finding : 出口 IP は観測窓ごとに総入れ替え。最後から2番目のホップのみ4窓すべてで不変(同一の自己署名証明書)",
+      "note    : corpsec 台帳名 greyferry。2023 年以降の複数回の経路再構成を跨いで継続使用",
+      "status  : accepted",
+    ],
+    incorrectMessage: (flag) => {
+      const p = flag.trim();
+      const exitIps = [
+        "91.219.28.14",
+        "103.26.128.55",
+        "146.70.99.18",
+        "45.77.12.30",
+        "185.220.101.47",
+      ];
+      if (exitIps.includes(p) || /^\d{1,3}(\.\d{1,3}){3}$/.test(p)) {
+        return `不正解: ${flag} は観測窓ごとに入れ替わる出口だ。4つの窓すべてで不変なのは中継側の要素。relay-path.md の結論を読め。`;
+      }
+      return "不正解: /srv/netint/loki/relay-path.md を読み、4つの観測窓すべてで不変だった中継点の台帳名を submit せよ。";
+    },
+    reward: 400,
+    rewardLabel: "経路照合報酬(「ロキ」の通信インフラ)",
+    successChat: {
+      channelId: "security-team",
+      text: "greyferry か。出口をいくら潰しても本体に届かなかった理由がこれだ。ネットワーク班にこの中継点を渡して重点監視に回す。経路が変わってもここを突き合わせれば追える。次も頼む。",
+    },
+    incorrectChat: (flag) => ({
+      channelId: "security-team",
+      text: `${flag} は出口側だ。窓ごとに使い捨てられている。relay-path.md の中継経路の再構成をもう一度確認してくれ。`,
+    }),
+  },
+};
+
+export const CHAPTER4_MISSIONS: Mission[] = [M10_MALWARE_TRACE, C02_OWEN_SHAW, M11_CAT_AND_MOUSE];

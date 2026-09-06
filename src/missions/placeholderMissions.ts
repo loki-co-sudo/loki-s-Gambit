@@ -110,7 +110,7 @@ function defensePlaceholder(opts: PlaceholderOpts & { skipCompletionFx?: boolean
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
  * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 / shadow-contact / k02 は
- *  `chapter3.ts`、m10 / c02 は `chapter4.ts` で本実装済み):
+ *  `chapter3.ts`、m10 / c02 / m11 は `chapter4.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -138,14 +138,9 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   //  Fingerprint 観測点をここで初めて配置)。前提チェーンの1つ前は k02-loki のまま。
   // C02 OWEN SHAW = c02-owen-shaw も Phase 5 Step 5 unit 8 で本実装へ差し替え済み
   // (`chapter4.ts`、Owen Shaw 初登場、新規ホスト met-case-share 10.0.3.10、submit OP-MAGPIE)。
-  // 前提チェーンの1つ前は m10-malware-trace のまま。
-  terminalPlaceholder({
-    id: "m11-cat-and-mouse",
-    slot: "M11 CAT AND MOUSE",
-    requiresMissionId: "c02-owen-shaw",
-    displayOrder: 42,
-    timestamp: "07/24 09:00",
-  }),
+  // M11 CAT AND MOUSE = m11-cat-and-mouse も Phase 5 Step 5 unit 9 で本実装へ差し替え済み
+  // (`chapter4.ts`、新規ホスト corpsec-netint 10.0.2.22、submit greyferry。Successor 必須Trace の
+  //  Infrastructure 観測点をここで配置)。前提チェーンの1つ前は c02-owen-shaw のまま。
   terminalPlaceholder({
     id: "k03-old-habits",
     slot: "K03 OLD HABITS",

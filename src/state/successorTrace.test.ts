@@ -18,6 +18,8 @@ import {
 
 const FINGERPRINT_TOKEN = TRACE_ELEMENTS.fingerprint!.token;
 const FINGERPRINT_MARKER = TRACE_ELEMENTS.fingerprint!.markers[0];
+const INFRA_TOKEN = TRACE_ELEMENTS.infrastructure!.token;
+const INFRA_MARKER = TRACE_ELEMENTS.infrastructure!.markers[0];
 
 function createTestContext() {
   const lines: string[] = [];
@@ -71,6 +73,20 @@ describe("observeTrace — 観測(記録ではない)", () => {
     expect(observeTrace(gs, FINGERPRINT_MARKER)).toBeNull();
     expect(gs.data.observedTraceArtifacts).toEqual([FINGERPRINT_TOKEN]);
   });
+
+  it("マーカー行で infrastructure を観測: observedTraceArtifacts に載るが successorTrace は立たない", () => {
+    const gs = new GameState();
+    expect(observeTrace(gs, `... ${INFRA_MARKER} ...`)).toBe("infrastructure");
+    expect(gs.data.observedTraceArtifacts).toContain(INFRA_TOKEN);
+    expect(gs.data.successorTrace.infrastructure).toBe(false);
+  });
+
+  it("fingerprint と infrastructure は独立に観測される", () => {
+    const gs = new GameState();
+    expect(observeTrace(gs, FINGERPRINT_MARKER)).toBe("fingerprint");
+    expect(observeTrace(gs, INFRA_MARKER)).toBe("infrastructure");
+    expect(gs.data.observedTraceArtifacts).toEqual([FINGERPRINT_TOKEN, INFRA_TOKEN]);
+  });
 });
 
 describe("recordTrace — trace <トークン> の判定", () => {
@@ -92,6 +108,17 @@ describe("recordTrace — trace <トークン> の判定", () => {
     const gs = new GameState();
     observeTrace(gs, FINGERPRINT_MARKER);
     expect(recordTrace(gs, "cdn-edge-metrics.example").status).toBe("unknown");
+    expect(gs.data.successorTrace.fingerprint).toBe(false);
+  });
+
+  it("infrastructure: 観測前は not-observed、観測後は recorded で infrastructure が立つ、2回目は already", () => {
+    const gs = new GameState();
+    expect(recordTrace(gs, INFRA_TOKEN).status).toBe("not-observed");
+    observeTrace(gs, INFRA_MARKER);
+    expect(recordTrace(gs, INFRA_TOKEN)).toEqual({ status: "recorded", id: "infrastructure" });
+    expect(gs.data.successorTrace.infrastructure).toBe(true);
+    expect(recordTrace(gs, INFRA_TOKEN).status).toBe("already");
+    // fingerprint は別要素なので影響を受けない
     expect(gs.data.successorTrace.fingerprint).toBe(false);
   });
 });
@@ -130,6 +157,24 @@ describe("trace コマンドの配線", () => {
     expect(env.lines.join("\n")).toContain("すでに控えて");
   });
 
+  it("relay-path.md を cat すると infrastructure を観測 → trace で記録できる", async () => {
+    const env = createTestContext();
+    env.session.pushHost({
+      hostname: "corpsec-netint",
+      user: "analyst",
+      isRoot: false,
+      vfs: HOSTS.find((h) => h.hostname === "corpsec-netint")!.buildFs(),
+    });
+    await runLine("cat /srv/netint/loki/relay-path.md", env.ctx);
+    expect(env.gameState.data.observedTraceArtifacts).toContain(INFRA_TOKEN);
+    expect(env.gameState.data.successorTrace.infrastructure).toBe(false);
+    expect(env.lines).toContain("[insight:infrastructure]");
+
+    await runLine(`trace ${INFRA_TOKEN}`, env.ctx);
+    expect(env.gameState.data.successorTrace.infrastructure).toBe(true);
+    expect(env.lines.join("\n")).toContain("控えた");
+  });
+
   it("観測前に trace を打っても記録されない", async () => {
     const env = createTestContext();
     await runLine(`trace ${FINGERPRINT_TOKEN}`, env.ctx);
@@ -144,10 +189,10 @@ describe("trace コマンドの配線", () => {
   });
 });
 
-describe("Trace マーカーは corpsec-lab の report.txt にしか無い(不用意な観測を防ぐ)", () => {
+describe("Trace マーカーは所定の On-path ファイルにしか無い(不用意な観測を防ぐ)", () => {
   const TRACE_IDS = Object.keys(TRACE_ELEMENTS) as TraceId[];
 
-  it("ローカル + 全リモートホストで、Trace マーカーを含む行は corpsec-lab:/srv/samples/INC-2026-014/report.txt だけ", () => {
+  it("ローカル + 全リモートホストで、Trace マーカーを含む行は所定の2ファイルだけ", () => {
     const filesystems: { label: string; vfs: ReturnType<typeof createInitialFileSystem> }[] = [
       { label: "kali(local)", vfs: createInitialFileSystem() },
     ];
@@ -162,7 +207,12 @@ describe("Trace マーカーは corpsec-lab の report.txt にしか無い(不�
         }
       }
     }
-    expect(new Set(hits)).toEqual(new Set(["corpsec-lab:/srv/samples/INC-2026-014/report.txt"]));
+    expect(new Set(hits)).toEqual(
+      new Set([
+        "corpsec-lab:/srv/samples/INC-2026-014/report.txt", // fingerprint (unit 7)
+        "corpsec-netint:/srv/netint/loki/relay-path.md", // infrastructure (unit 9)
+      ]),
+    );
   });
 
   it("どのミッションの briefing / mail 本文にも Trace マーカーが無い(メールを読んだだけで観測しない)", () => {

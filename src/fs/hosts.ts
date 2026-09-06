@@ -3,6 +3,7 @@ import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
+import { createCorpsecNetintFileSystem } from "./corpsecNetint";
 import { createDropzoneFileSystem } from "./dropzone";
 import { createHarboursideAdminFileSystem } from "./harboursideAdmin";
 import { createMeridianHrFileSystem } from "./meridianHr";
@@ -200,6 +201,17 @@ export const HOSTS: HostDef[] = [
     sshUser: "analyst",
     sshPassword: "Corpsec-Lab-2026",
     buildFs: createCorpsecLabFileSystem,
+  },
+  {
+    // M11 CAT AND MOUSE 用。corpsec のネットワークインテリジェンス基盤(passive DNS + netflow +
+    // TLS メタデータの集約)。SSH 認証情報は依頼メール本文で渡す(corpsec 発行の調査用アカウント。
+    // hydra は使わない)。
+    ip: "10.0.2.22",
+    hostname: "corpsec-netint",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "analyst",
+    sshPassword: "Corpsec-NetInt-2026",
+    buildFs: createCorpsecNetintFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。

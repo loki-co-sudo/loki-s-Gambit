@@ -574,6 +574,85 @@ describe("Chapter 4 C02 OWEN SHAW (Phase 5 Step 5 unit 8)", () => {
   });
 });
 
+describe("Chapter 4 M11 CAT AND MOUSE (Phase 5 Step 5 unit 9)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const m11 = () => new MissionManager().missions.find((x) => x.id === "m11-cat-and-mouse");
+
+  it("submit greyferry で完了、観測窓ごとに変わる出口 IP は不正解で「出口」と促す", async () => {
+    const env = createTestContext();
+    env.missions.accept("m11-cat-and-mouse");
+    await runLine("submit 45.77.12.30", env.ctx);
+    expect(m(env, "m11-cat-and-mouse")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("出口");
+    await runLine("submit greyferry", env.ctx);
+    expect(m(env, "m11-cat-and-mouse")?.completed).toBe(true);
+  });
+
+  it("依頼者は社内セキュリティチーム、前提は c02-owen-shaw、id/表示順を維持し仮ミッション一覧から外れている", () => {
+    const mission = m11();
+    expect(mission?.mail.from).toBe("root@corpsec.co.uk");
+    expect(mission?.requiresMissionId).toBe("c02-owen-shaw");
+    expect(mission?.mail.displayOrder).toBe(42);
+    expect(mission?.submit?.answer).toBe("greyferry");
+    expect(mission?.submit?.decoys).toEqual(["91.219.28.14", "103.26.128.55", "146.70.99.18"]);
+    expect(mission?.submit?.reward).toBe(400);
+    expect(mission?.submit?.successChat?.channelId).toBe("security-team");
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m11-cat-and-mouse")).toBe(false);
+    // ゲーム内テキストにスロット符牒を出さない(docs/15 標準ルール)。
+    const text = [...mission!.briefing, ...mission!.mail.body, mission!.mail.subject].join("\n");
+    for (const w of ["M10", "M11", "K02", "static-second-hop"]) {
+      expect(text.includes(w), `M11 の本文に "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("corpsec-netint ホストと relay-path.md が M11 の前提(submit 候補 + Infrastructure マーカー)を満たす", () => {
+    const host = HOSTS.find((h) => h.hostname === "corpsec-netint");
+    expect(host?.ip).toBe("10.0.2.22");
+    const vfs = host!.buildFs();
+    const rp = vfs.readFile("/srv/netint/loki/relay-path.md");
+    expect(rp.ok).toBe(true);
+    const relayPath = rp.ok ? rp.content : "";
+    // 不変の中継点の結論(submit 解答)と Infrastructure マーカーが同じ On-path ファイルにある。
+    expect(relayPath).toContain("greyferry");
+    expect(relayPath).toContain("static-second-hop");
+    // デコイの出口 IP は beacon-endpoints.md に実在する(discoveredAnswers に載るため)。
+    const be = vfs.readFile("/srv/netint/loki/beacon-endpoints.md");
+    const beacons = be.ok ? be.content : "";
+    for (const ip of ["91.219.28.14", "103.26.128.55", "146.70.99.18"]) {
+      expect(beacons).toContain(ip);
+    }
+    // dropzone 調査で既出の出口(45.77.12.30)を relay データ内で回収している。
+    expect(beacons).toContain("45.77.12.30");
+
+    // submit 解答 / Infrastructure トークンが他ミッションの解答/decoy の部分文字列にならない
+    // (両方向、docs/15 unit 6 のルール)。Fingerprint トークンとも衝突しない。
+    const mine = ["greyferry", "static-second-hop"];
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "m11-cat-and-mouse" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of mine) {
+      for (const b of [...others, "keep-reversible"]) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+    // corpsec-netint の全ファイルが他ミッションの解答/decoy(+ Fingerprint マーカー)を
+    // 部分文字列として含まない(recordDiscoveredAnswers 対策 / successorTrace 統合ウォークと二重確認)。
+    const allFiles = ["relay-path.md", "beacon-endpoints.md", "hostkeys.txt", "README.txt"]
+      .map((f) => {
+        const r = vfs.readFile(`/srv/netint/loki/${f}`);
+        return r.ok ? r.content : "";
+      })
+      .join("\n");
+    for (const value of [...others, "keep-reversible"]) {
+      expect(allFiles.includes(value), `corpsec-netint のファイルが "${value}" を含む`).toBe(false);
+    }
+  });
+});
+
 describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
   const onboarding = () => new MissionManager().missions.find((m) => m.id === "onboarding");
 
@@ -654,6 +733,7 @@ describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
       "k02-loki",
       "m10-malware-trace",
       "c02-owen-shaw",
+      "m11-cat-and-mouse",
     ];
     const byId = new Map(new MissionManager().missions.map((m) => [m.id, m]));
     for (const id of ids) {

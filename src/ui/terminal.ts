@@ -36,6 +36,7 @@ const INSIGHT_LINES: Record<EvidenceId, string> = {
  */
 const TRACE_INSIGHT_LINES: Partial<Record<TraceId, string>> = {
   fingerprint: "この後始末の仕方——corpsec の三件と、同じ手だ。",
+  infrastructure: "出口は毎回入れ替わってる。なのに、その一つ手前がずっと動いてない。",
 };
 
 const BANNER = [
