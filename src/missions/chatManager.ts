@@ -10,10 +10,7 @@ export interface ChatChannel {
   fromName: string;
   messages: ChatMessage[];
   hasUnread: boolean;
-  /** true の間は CHAT 一覧に出さない(トーン調整パス 2026-09-07)。初回接触前の Nadia / Owen を
-   *  UI から隠し、「誰だ、この人」という初対面の感覚を保つため。`addMessage()` が呼ばれた
-   *  時点で false になる(= 相手から最初の連絡が来たら現れる)。復元時は Phase 6 で
-   *  「完了済みミッションぶんの reveal を明示的に流す」経路が要る(docs/15 T1 / unit 2b 申し送り)。 */
+  /** true の間は CHAT 一覧に出さない。相手から最初の連絡が来た時点で addMessage() が解除する。 */
   hidden?: boolean;
 }
 
@@ -31,7 +28,6 @@ export const JACK_LATER: readonly string[] = [
 export class ChatManager {
   readonly channels: ChatChannel[] = [
     {
-      // Maya Whitmore(ARGUS のアナリスト)。Chapter 1 以降の業務依頼の主担当。
       id: "maya",
       name: "Maya Whitmore",
       fromName: "Maya Whitmore",
@@ -45,8 +41,6 @@ export class ChatManager {
       hasUnread: false,
     },
     {
-      // Jack Mercer(映像編集者、セキュリティとは無関係の古い友人)。
-      // 正式 Opening はキャラクター紹介ではなく、ゲーム開始前から二人の生活が続いていたことを示す。
       id: "jack",
       name: "Jack Mercer",
       fromName: "Jack Mercer",
@@ -62,20 +56,16 @@ export class ChatManager {
       hasUnread: true,
     },
     {
+      // 組織チャンネルも「ゲームに必要だから最初からある」状態にしない。
+      // 最初に実際の連絡が届いた時点で一覧へ現れる。
       id: "security-team",
       name: "# security-team",
       fromName: "社内セキュリティチーム",
-      messages: [
-        {
-          fromName: "社内セキュリティチーム",
-          text: "何かあればここで連絡する。ミッションの報告もこのチャンネルに流れることがある。",
-          timestamp: "07/12 08:30",
-        },
-      ],
+      messages: [],
       hasUnread: false,
+      hidden: true,
     },
     {
-      // Nadia Clarke。初回接触まで一覧に出さない。
       id: "nadia",
       name: "Nadia Clarke",
       fromName: "Nadia Clarke",
@@ -84,7 +74,6 @@ export class ChatManager {
       hidden: true,
     },
     {
-      // Owen Shaw。初回接触まで一覧に出さない。
       id: "owen",
       name: "Owen Shaw",
       fromName: "Owen Shaw",
@@ -93,17 +82,17 @@ export class ChatManager {
       hidden: true,
     },
     {
-      // 旧バイト連鎖の暫定チャンネル。Gareth chain 本実装時に置換する。
+      // Gareth chain 正式実装までIDは互換維持。旧仲介チャンネルも初回連絡前には見せない。
       id: "gig-broker",
       name: "Meridian Research (仲介)",
       fromName: "メリディアン・リサーチ",
       messages: [],
       hasUnread: false,
+      hidden: true,
     },
   ];
 
-  /** 指定チャンネルにNPCからのメッセージを追加し、未読状態にする。
-   *  `hidden` チャンネル(初回接触前の Nadia / Owen)は、最初の連絡が来た時点で一覧へ現す。 */
+  /** 指定チャンネルにNPCからのメッセージを追加し、未読状態にする。 */
   addMessage(channelId: string, text: string, fromName?: string): void {
     const channel = this.channels.find((c) => c.id === channelId);
     if (!channel) return;
@@ -116,7 +105,7 @@ export class ChatManager {
     channel.hidden = false;
   }
 
-  /** チャンネルを CHAT 一覧に出す(初回接触前ゲーティングの明示解除。テストモード / 復元用)。 */
+  /** チャンネルを CHAT 一覧に出す(テストモード / 復元用)。 */
   revealChannel(channelId: string): void {
     const channel = this.channels.find((c) => c.id === channelId);
     if (channel) channel.hidden = false;
@@ -133,6 +122,6 @@ export class ChatManager {
   }
 
   get unreadChannelCount(): number {
-    return this.channels.filter((c) => c.hasUnread).length;
+    return this.channels.filter((c) => c.hasUnread && !c.hidden).length;
   }
 }
