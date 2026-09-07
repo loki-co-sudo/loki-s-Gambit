@@ -79,8 +79,8 @@ const M02_OPEN_PORT: Mission = {
     ],
     incorrectMessage: (flag) =>
       /^\d+$/.test(flag)
-        ? `不正解: ${flag} は運用に必要なサービスだ。設定ファイルとアプリの接続先を突き合わせ、「なくても動くのに外から見えている」ポートを探せ。`
-        : `不正解: 報告はポート番号で行う(例: submit 3306)。`,
+        ? `${flag} は運用に必要なサービスです。設定ファイルとアプリの接続先を突き合わせ、「なくても動くのに外から見えている」ポートを確認してください。`
+        : "報告はポート番号で行います(例: submit 3306)。",
     reward: 300,
     rewardLabel: "追加調査報酬(acme-web の公開ポート)",
     successChat: {
@@ -137,7 +137,7 @@ const M03_FIRST_REPORT: Mission = {
       "status     : accepted",
     ],
     incorrectMessage: (flag) =>
-      `不正解: ${flag} は「設定を直すべき」所見だが、いまこの瞬間に悪用されているわけではない。実際に侵入され、範囲もまだ分かっていないのはどちらか、もう一度読み返せ。`,
+      `${flag} は設定改善の所見です。実際に侵入され、影響範囲もまだ分かっていない方をもう一度確認してください。`,
     reward: 200,
     rewardLabel: "報告報酬(所見の整理)",
     successChat: {
