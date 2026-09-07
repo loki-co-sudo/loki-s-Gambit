@@ -161,15 +161,16 @@ export const CONTROL_SESSION_LOG = `[controller] 23:41:02  pause
 
 /**
  * CONTROL ログ本文。NEW GAME の識別名(`GameState.data.playerName`、`docs/15` item 12)が
- * あれば最終行の "no operator note" を "operator handle: <name>" に差し替える
- * (P960 の制御記録に主人公の名が載っている、という True ルートの含み。空なら従来どおり)。
+ * あれば最終行の "no operator note" を "profile alias: <name>" に差し替える。
+ * P960 では SUBJECT = 主人公、OPERATOR = 外部制御側。プレイヤーが入力した「名前」は
+ * 本名ではなく subject の profile alias として扱われていた、という含み(空なら従来どおり)。
  * 判定に使うマーカー `assistance.profile = reduced` は不変。
  */
 export function controlSessionLog(playerName = ""): string {
   if (!playerName) return CONTROL_SESSION_LOG;
   return CONTROL_SESSION_LOG.replace(
     "subject resumed. no operator note.",
-    `subject resumed. operator handle: ${playerName}.`,
+    `subject resumed. profile alias: ${playerName}.`,
   );
 }
 

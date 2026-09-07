@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialFileSystem } from "../fs/world";
+import { DefenseConsole } from "../ui/defenseConsole";
 import { BankManager } from "../missions/bankManager";
 import { ChatManager, JACK_LATER } from "../missions/chatManager";
 import { missionClearLabelFor } from "../ui/missionClearOverlay";
@@ -68,8 +69,8 @@ describe("missions command — 受信トレイのゲーティング (fixメモ D
     const out = env.lines.join("\n");
     // 前提なしのミッション0は見える。
     expect(out).toContain("ミッション0");
-    // 終盤・裏バイトのミッションは前提が未完了なので見えない(briefingにネタバレが含まれる)。
-    expect(out).not.toContain("最終局面");
+    // 終盤・裏バイトのミッションは前提が未完了なので見えない。
+    expect(out).not.toContain("AEGIS: 緊急対応");
     expect(out).not.toContain("裏バイト");
   });
 
@@ -78,7 +79,7 @@ describe("missions command — 受信トレイのゲーティング (fixメモ D
     env.missions.testModeUnlockAll = true;
     await runLine("missions", env.ctx);
     const out = env.lines.join("\n");
-    expect(out).toContain("最終局面");
+    expect(out).toContain("AEGIS: 緊急対応");
   });
 
   it("前提を完了させると次のミッションが見えるようになる", async () => {
@@ -107,7 +108,7 @@ describe("missions command — 受信トレイのゲーティング (fixメモ D
     expect(env.missions.missions.find((m) => m.id === "final-showdown")?.accepted).toBe(true);
     // それでも missions の出力には現れない。
     await runLine("missions", env.ctx);
-    expect(env.lines.join("\n")).not.toContain("最終局面");
+    expect(env.lines.join("\n")).not.toContain("AEGIS: 緊急対応");
   });
 });
 
@@ -333,12 +334,13 @@ describe("Chapter 5 M13 CORRELATION (Phase 5 Step 5 unit 12)", () => {
     env.missions.missions.find((x) => x.id === id);
   const m13 = () => new MissionManager().missions.find((x) => x.id === "m13-correlation");
 
-  it("submit TA-0019 で完了、棄却済みの仮説 ID(TA-0022)は不正解で理由を返す", async () => {
+  it("submit TA-0019 で完了、採用されていない仮説 ID(TA-0022)は不正解で理由を返す", async () => {
     const env = createTestContext();
     env.missions.accept("m13-correlation");
     await runLine("submit TA-0022", env.ctx);
     expect(m(env, "m13-correlation")?.completed).toBe(false);
-    expect(env.lines.join("\n")).toContain("棄却");
+    // 「間違い」だけでなく、なぜ採用されないかの手掛かり(assessment.md / matrix.md)を返す。
+    expect(env.lines.join("\n")).toMatch(/採用されていません|assessment\.md/);
     await runLine("submit TA-0019", env.ctx);
     expect(m(env, "m13-correlation")?.reportReady).toBe(true);
     sendReport(env, "m13-correlation");
@@ -1896,5 +1898,70 @@ describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
     for (const m of new MissionManager().missions) {
       expect(missionClearLabelFor(m).length, `${m.id} のラベルが空`).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("後半監修パス(2026-09-07、Hiro + Rei レビュー)", () => {
+  const mission = (id: string) => new MissionManager().missions.find((m) => m.id === id);
+
+  it("K01 repeat-offender: 依頼メールが相手を Loki / 大物と名指ししない", () => {
+    const m = mission("repeat-offender");
+    const body = (m?.mail.body ?? []).join("\n");
+    for (const w of ["ロキ", "Loki", "腕利き", "愉快犯", "尻尾"]) {
+      expect(body.includes(w), `K01 mail body に "${w}" が残っている`).toBe(false);
+    }
+    // 役割は「別の日にも似た動き。同じ相手かもしれない」まで。断定しない。
+    expect(body).toContain("似た動き");
+    expect(body).toContain("同じ相手かどうか");
+  });
+
+  it("K01 repeat-offender: successChat が犯人確定・大物扱いをしない", () => {
+    const text = mission("repeat-offender")?.submit?.successChat?.text ?? "";
+    for (const w of ["ロキ", "Loki", "厄介な奴", "同じ犯人", "犯人"]) {
+      expect(text.includes(w), `K01 successChat に "${w}" が残っている`).toBe(false);
+    }
+    expect(text).toContain("198.51.100.77");
+    expect(text).toContain("同じ動き");
+  });
+
+  it("final-showdown: title / mail / briefing が「最終」「決着」等のメタ説明を含まない", () => {
+    const m = mission("final-showdown");
+    const surface = [
+      m?.title ?? "",
+      ...(m?.briefing ?? []),
+      m?.mail.subject ?? "",
+      m?.mail.preview ?? "",
+      ...(m?.mail.body ?? []),
+    ].join("\n");
+    for (const w of ["最終", "決着", "集大成", "これまで積み上げ", "相手の実像", "総動員", "ロキ", "Loki"]) {
+      expect(surface.includes(w), `final-showdown の表示面に "${w}" が残っている`).toBe(false);
+    }
+    expect(m?.title).toBe("AEGIS: 緊急対応");
+    // ゲームロジックは不変。
+    expect(m?.kind).toBe("defense");
+    expect(m?.requiresMissionId).toBe("c04-temp-alliance");
+    expect(m?.skipCompletionFx).toBe(true);
+  });
+
+  it("AEGIS Final の runtime Loki 台詞は監修済みの3本だけ(追加・改変を検知)", () => {
+    // DefenseConsole のメソッド本体を文字列化して走査する(defenseConsole.ts は今回不変)。
+    const body = Object.getOwnPropertyNames(DefenseConsole.prototype)
+      .map((n) => {
+        const d = Object.getOwnPropertyDescriptor(DefenseConsole.prototype, n);
+        return typeof d?.value === "function" ? (d.value as () => void).toString() : "";
+      })
+      .join("\n");
+    // `[LOKI] <台詞>` の <台詞> をすべて拾い、重複除去した集合が監修済み3本と完全一致すること
+    // (トランスパイル都合で同じメソッド本体が複数回現れうるので set で比較する)。
+    const spoken = new Set(
+      [...body.matchAll(/\[LOKI\]\s*([^"'`\\]+)/g)].map((m) => m[1].trim()),
+    );
+    expect([...spoken].sort()).toEqual(
+      [
+        "一つずつ破る必要なんてないんだよ、賢明なハッカー君。",
+        "扉を開けているのは、僕じゃない。",
+        "間に合ったね。",
+      ].sort(),
+    );
   });
 });

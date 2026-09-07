@@ -18,15 +18,15 @@ import { ThoughtWindow } from "./thoughtWindow";
 import { sleep } from "./typewriter";
 
 /**
- * True Endの証拠を初めて観測したときに出す、主人公の一言解釈(`docs/08` Insight Notification)。
- * 「見たものへの反応」の体裁に留め、正体・ネタバレには踏み込まない(骨組み段階の仮テキスト。
- * Phase 5 で各証拠を章へ再配置する際に、その回の文脈に合わせて調整する)。
+ * True Endの証拠を初めて観測したときに出す、主人公の一言(`docs/08` Insight Notification)。
+ * TRUE ルートはプレイヤーがゲームから真相を盗むルートなので、Insight は攻略役・推理役に
+ * ならない。証拠から一歩先へ踏み込む解釈は書かず、「見たものへの短い反応」だけに留める。
  */
-const INSIGHT_LINES: Record<EvidenceId, string> = {
-  residual: "このキャッシュ、前の誰かの残りだ。片付けられていない。",
-  control: "pause と resume。あの発作の時刻と、ぴったり重なってる。",
-  bridge: "\"do not document\" の経路。存在そのものが伏せられてる。",
-  window: "\"live intervention の間だけ境界が変わる\" ……なんの話だ、これは。",
+export const INSIGHT_LINES: Record<EvidenceId, string> = {
+  residual: "……71？",
+  control: "pause、snapshot、resume。……時刻が同じだ。",
+  bridge: "p960-ctrl。通常の経路じゃない。",
+  window: "live intervention の間だけ……。",
 };
 
 /**
@@ -39,6 +39,17 @@ const TRACE_INSIGHT_LINES: Partial<Record<TraceId, string>> = {
   infrastructure: "出口は毎回入れ替わってる。なのに、その一つ手前がずっと動いてない。",
   timingPattern: "壁の時計じゃない。回線を替えた——その瞬間から数えると、いつも同じ間隔だ。",
 };
+
+/**
+ * K04 ショック(第1幕→第2幕の転換点)直後の主人公モノローグ。異常が起きた「事実」だけを
+ * 置き、「何だったのか」はプレイヤーに残す。疲労・記憶などの自己解釈は言わせない。
+ * `playShockSequence` がこの順で流す(最後の1行だけ error 表示)。
+ */
+export const SHOCK_MONOLOGUE_LINES = [
+  "……防いだ。",
+  "……何も持っていってない。",
+  "……っ、頭が——",
+] as const;
 
 const BANNER = [
   "Loki's Gambit v0.1",
@@ -303,16 +314,12 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     const line = (text: string, error = false) =>
       this.thoughts ? this.thoughts.playLine(text, { error }) : Promise.resolve(error ? this.printError(text) : this.print(text));
     await sleep(900);
-    await line("……防いだ。");
+    await line(SHOCK_MONOLOGUE_LINES[0]);
     await sleep(1100);
-    await line("派手に入ってきた。……なのに、何も持っていかなかった。");
+    await line(SHOCK_MONOLOGUE_LINES[1]);
     await sleep(1400);
-    await line("……っ、頭が——", true);
-    await sleep(600);
-    await line("視界が、揺れる——", true);
+    await line(SHOCK_MONOLOGUE_LINES[2], true);
     await sleep(700);
-    await line("……ここ数日、根を詰めすぎたか。");
-    await sleep(500);
     this.thoughts?.hide();
     // 暗転しきった状態でonComplete(防御コンソールの起動)を呼び、その裏で切り替わった
     // 画面をrevealで滑らかに明かす(「暗転してからボス戦に突入する」という体感のため)。

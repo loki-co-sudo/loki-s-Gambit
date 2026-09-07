@@ -32,8 +32,10 @@ describe("playerName の本文への差し込み(`docs/15` item 12)", () => {
 
   it("controlSessionLog: 名前ありは最終行だけ差し替え、判定マーカーは不変", () => {
     const log = controlSessionLog("corvid");
-    expect(log).toContain("operator handle: corvid.");
+    // 主人公 = SUBJECT。プレイヤー名は operator ではなく subject の profile alias として載る。
+    expect(log).toContain("subject resumed. profile alias: corvid.");
     expect(log).not.toContain("no operator note.");
+    expect(log).not.toContain("operator handle:");
     // True 判定マーカーはそのまま。
     expect(log).toContain("assistance.profile = reduced");
   });
