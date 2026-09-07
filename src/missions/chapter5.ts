@@ -97,15 +97,15 @@ const M13_CORRELATION: Mission = {
     incorrectMessage: (flag) => {
       const p = flag.trim().toUpperCase().replace(/^TA[-\s]?/, "TA-");
       if (p === "TA-0019" && flag.trim() !== "TA-0019") {
-        return "惜しい: プロファイル ID は大文字のまま提出せよ(submit TA-0019)。";
+        return "プロファイル ID は大文字のまま提出してください(submit TA-0019)。";
       }
       if (p === "TA-0022") {
-        return "不正解: TA-0022(複数の別プロファイル)は assessment.md で棄却されている。1指標だけ偶然一致する事案が1件も無いことと矛盾する。マトリクスの共起を読め。";
+        return "TA-0022 は assessment.md では採用されていません。1指標だけ一致する事案があるか、matrix.md をもう一度確認してください。";
       }
       if (p === "TA-0023") {
-        return "不正解: TA-0023(模倣犯)は assessment.md で棄却されている。指標の一部が公表・報道より前から確認されている(模倣元が存在しない)。";
+        return "TA-0023 は assessment.md では採用されていません。指標が確認された時期と公表時期を見比べてください。";
       }
-      return "不正解: /srv/fusion/loki/matrix.md の3指標の共起を確認し、assessment.md が採用した仮説の脅威プロファイル ID を submit せよ。";
+      return "/srv/fusion/loki/matrix.md と assessment.md を見比べて、採用されている仮説の脅威プロファイル ID を報告してください。";
     },
     reward: 500,
     rewardLabel: "統合評価報酬(「ロキ」関連事案の相関)",
