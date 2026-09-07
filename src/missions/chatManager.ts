@@ -68,6 +68,18 @@ export const JACK_AFTER_WORK = {
   commonReply: "まあ終わったら連絡しろ",
 } as const;
 
+/**
+ * 旧Ch1定義にだけ残る「主人公の異常な熟練」を先回りして示す旧Tier0文言。
+ * missionManager.ts 側を小分けへ移すまでの互換境界として、表示時にだけ現在のMaya像へ寄せる。
+ * Trueの伏線は「主人公が妙に有能」とNPCに指摘させず、プレイヤー自身も普通に世界を信じられる方を優先する。
+ */
+const LEGACY_DIALOGUE_OVERRIDES = new Map<string, string>([
+  [
+    "IP、確認しました。ありがとうございます。……初仕事って聞いていたんですが、この速さはちょっと意外でした。前にも似たような調査を?",
+    "IP、確認しました。ありがとうございます。こちらでも記録に反映します。",
+  ],
+]);
+
 export class ChatManager {
   readonly channels: ChatChannel[] = [
     {
@@ -112,7 +124,8 @@ export class ChatManager {
   addMessage(channelId: string, text: string, fromName?: string): void {
     const channel = this.channels.find((c) => c.id === channelId);
     if (!channel) return;
-    channel.messages.push({ fromName: fromName ?? channel.fromName, text, timestamp: "たった今" });
+    const visibleText = LEGACY_DIALOGUE_OVERRIDES.get(text) ?? text;
+    channel.messages.push({ fromName: fromName ?? channel.fromName, text: visibleText, timestamp: "たった今" });
     channel.hasUnread = true;
     channel.hidden = false;
   }
