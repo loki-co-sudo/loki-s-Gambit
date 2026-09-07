@@ -38,7 +38,7 @@ const C04_TEMPORARY_ALLIANCE: Mission = {
     fromName: "Owen Shaw",
     from: "o.shaw@met-cyber.example",
     subject: "合同レビュー: 追う先を1本に絞る",
-    preview: "corpsec の最終局面に、こちらも入ります。作戦までに、追う先を1本だけ決めたい。",
+    preview: "corpsec の作戦に、こちらも入ります。作戦までに、追う先を1本だけ決めたい。",
     timestamp: "08/03 09:00",
     displayOrder: 70,
     body: [
