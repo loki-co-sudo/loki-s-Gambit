@@ -694,7 +694,7 @@ function setupTitleScreen(opts: TitleScreenOptions): void {
   const showNameTerminal = (): void => {
     const introLines = [
       "LOKI OS 3.1.4",
-      "new session — no operator profile on this device.",
+      "new session — no user profile on this device.",
       ...(hasSave ? ["warning: 既存の進行は、この新規セッションで上書きされます。"] : []),
       "",
       "識別名を入力してください（空欄可）。Enter で開始します。",

@@ -171,7 +171,7 @@ describe("Chapter 1 M02 OPEN PORT / M03 FIRST REPORT (Phase 5 Step 5 unit 1)", (
     await runLine("submit mysql", env.ctx);
     expect(m(env, "m02-open-port")?.completed).toBe(false);
     // 非数値の誤答には「ポート番号で報告」と返す(「mysql は運用に必要」と言わない)。
-    expect(env.lines.join("\n")).toContain("ポート番号で行う");
+    expect(env.lines.join("\n")).toContain("報告はポート番号で行います");
     // report 方式: submit では reportReady まで。完了報告の送信で正式完了。
     await runLine("submit 3306", env.ctx);
     expect(m(env, "m02-open-port")?.completed).toBe(false);
@@ -1400,12 +1400,14 @@ describe("Chapter 3 K02 LOKI (Phase 5 Step 5 unit 6)", () => {
     expect(m(env, "k02-loki")?.completed).toBe(true);
   });
 
-  it("l0ki_ghost を出すと「現行のハンドル」だと促し、l0k1 を示す", async () => {
+  it("l0ki_ghost を出すと dropzone のハンドルで照合対象外だと返す", async () => {
     const env = createTestContext();
     env.missions.accept("k02-loki");
     await runLine("submit l0ki_ghost", env.ctx);
     expect(m(env, "k02-loki")?.completed).toBe(false);
-    expect(env.lines.join("\n")).toContain("`l0k1`");
+    // 監修済み: 答え(l0k1)を名指しせず、l0ki_ghost が古い3件のメモには出ていないことだけ返す。
+    expect(env.lines.join("\n")).toContain("dropzone");
+    expect(env.lines.join("\n")).toContain("3件");
   });
 
   it("依頼者は社内セキュリティチーム、前提は shadow-contact、id/表示順を維持し仮ミッション一覧から外れている", () => {
@@ -1556,7 +1558,7 @@ describe("Chapter 4 C02 OWEN SHAW (Phase 5 Step 5 unit 8)", () => {
     env.missions.accept("c02-owen-shaw");
     await runLine("submit OP-HERON", env.ctx);
     expect(m(env, "c02-owen-shaw")?.completed).toBe(false);
-    expect(env.lines.join("\n")).toContain("筋が合う");
+    expect(env.lines.join("\n")).toContain("他の2件と同じ側");
     await runLine("submit OP-MAGPIE", env.ctx);
     expect(m(env, "c02-owen-shaw")?.reportReady).toBe(true);
     sendReport(env, "c02-owen-shaw");
@@ -1721,7 +1723,7 @@ describe("Chapter 4 K03 OLD HABITS (Phase 5 Step 5 unit 10)", () => {
     env.missions.accept("k03-old-habits");
     await runLine("submit kingfisher", env.ctx);
     expect(m(env, "k03-old-habits")?.completed).toBe(false);
-    expect(env.lines.join("\n")).toContain("棄却された仮説");
+    expect(env.lines.join("\n")).toContain("alignment.md では残っていません");
     await runLine("submit nightjar", env.ctx);
     expect(m(env, "k03-old-habits")?.reportReady).toBe(true);
     sendReport(env, "k03-old-habits");
@@ -1963,5 +1965,20 @@ describe("後半監修パス(2026-09-07、Hiro + Rei レビュー)", () => {
         "間に合ったね。",
       ].sort(),
     );
+  });
+
+  it("実案件の submit 誤答は採点調プレフィックス無しで表示される(旧Ch1定義でも)", async () => {
+    // onboarding / oliver-archive-hunt / log-analysis の incorrectMessage には旧「不正解:」が
+    // 残るが、submit コマンドが表示境界で正規化する(master `71b093b`)。
+    for (const id of ["onboarding", "oliver-archive-hunt", "log-analysis"]) {
+      const env = createTestContext();
+      env.missions.accept(id);
+      await runLine("submit __definitely-wrong__", env.ctx);
+      const out = env.lines.join("\n");
+      expect(out.length, `${id} は誤答フィードバックを出す`).toBeGreaterThan(0);
+      for (const w of ["不正解:", "不正解：", "惜しい:", "惜しい：", "正解！", "評価:"]) {
+        expect(out.includes(w), `${id} の誤答表示に採点調 "${w}" が残っている`).toBe(false);
+      }
+    }
   });
 });
