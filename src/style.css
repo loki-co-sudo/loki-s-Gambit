@@ -3106,6 +3106,93 @@ button {
   }
 }
 
+/* --- エンディング提示(`docs/15` §11 item 10、2026-09-07。枠のみ・文面は仮): --- */
+/* ラスボス決着後、全画面を暗転で覆い beats → タイトルカードを提示する。 */
+.ending-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 48px 32px;
+  background: #000;
+  color: var(--fg-dim);
+  opacity: 0;
+  pointer-events: all;
+  transition: opacity 900ms ease;
+}
+
+.ending-overlay.hidden {
+  display: none;
+}
+
+.ending-overlay--in {
+  opacity: 1;
+}
+
+.ending-overlay__beats {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  max-width: min(82vw, 540px);
+  transition: opacity 600ms ease;
+}
+
+.ending-overlay__beats--fade {
+  opacity: 0;
+}
+
+.ending-overlay__card {
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+
+.ending-overlay--card .ending-overlay__card {
+  opacity: 1;
+}
+
+.ending-overlay__card.hidden {
+  display: none;
+}
+
+.ending-overlay__card-title {
+  font-size: clamp(24px, 7vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  color: var(--fg-bright);
+  text-shadow: var(--glow);
+}
+
+.ending-overlay__card-subtitle {
+  margin-top: 16px;
+  font-size: 14px;
+  letter-spacing: 0.55em;
+  color: var(--fg-dim);
+}
+
+/* TRUE 脱出時、表層 UI(ヘッダ + デスクトップの各ビュー)を畳む(`docs/08`)。overlay が全画面を
+   覆うので視覚的な保険。#ending-overlay 自身は .app-body 直下だが .view ではないので残る。 */
+.ending-shell-hidden .app-header,
+.ending-shell-hidden .app-body > .view {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ending-overlay,
+  .ending-overlay__beats,
+  .ending-overlay__card {
+    transition: none;
+  }
+}
+
 /* --- 次ミッション受信ポップ(2026-07-28新設、ユーザー要望6): Mission Clear演出が --- */
 /* 消えたタイミングで、右下に新着メールのプレビューを表示する軽量トースト。 */
 .mail-toast {

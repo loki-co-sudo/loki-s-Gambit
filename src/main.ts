@@ -36,6 +36,7 @@ import { Terminal } from "./ui/terminal";
 import { ThoughtWindow } from "./ui/thoughtWindow";
 import { StaticNoiseOverlay } from "./ui/staticNoise";
 import { MissionClearOverlay, missionClearLabelFor } from "./ui/missionClearOverlay";
+import { Ending, EndingOverlay, ENDING_SCRIPTS } from "./ui/endingOverlay";
 import { MissionNav } from "./ui/missionNav";
 import { TrainingConsole } from "./ui/trainingConsole";
 import { TrainingView } from "./ui/trainingView";
@@ -176,6 +177,11 @@ interface AppLayout {
   mailToastBody: HTMLElement;
   insightToast: HTMLElement;
   insightToastBody: HTMLElement;
+  endingOverlay: HTMLElement;
+  endingBeats: HTMLElement;
+  endingCard: HTMLElement;
+  endingCardTitle: HTMLElement;
+  endingCardSubtitle: HTMLElement;
 }
 
 function buildLayout(root: HTMLElement): AppLayout {
@@ -374,6 +380,13 @@ function buildLayout(root: HTMLElement): AppLayout {
       <div id="insight-toast" class="insight-toast hidden">
         <div id="insight-toast-body"></div>
       </div>
+      <div id="ending-overlay" class="ending-overlay hidden">
+        <div id="ending-beats" class="ending-overlay__beats"></div>
+        <div id="ending-card" class="ending-overlay__card hidden">
+          <div id="ending-card-title" class="ending-overlay__card-title"></div>
+          <div id="ending-card-subtitle" class="ending-overlay__card-subtitle"></div>
+        </div>
+      </div>
     </div>
   `;
   const terminalInputRow = root.querySelector("#input-row") as HTMLElement;
@@ -466,6 +479,11 @@ function buildLayout(root: HTMLElement): AppLayout {
     mailToastBody: root.querySelector("#mail-toast-body") as HTMLElement,
     insightToast: root.querySelector("#insight-toast") as HTMLElement,
     insightToastBody: root.querySelector("#insight-toast-body") as HTMLElement,
+    endingOverlay: root.querySelector("#ending-overlay") as HTMLElement,
+    endingBeats: root.querySelector("#ending-beats") as HTMLElement,
+    endingCard: root.querySelector("#ending-card") as HTMLElement,
+    endingCardTitle: root.querySelector("#ending-card-title") as HTMLElement,
+    endingCardSubtitle: root.querySelector("#ending-card-subtitle") as HTMLElement,
   };
 }
 
@@ -649,69 +667,52 @@ function setupTitleScreen(
 //  「K04 後に再探索」の文脈づけ(`docs/15` Phase 5 送り)で作り直す。)
 
 /**
- * ラスボス勝利直後、到達エンディングを判定して短いエピローグ独白を流す。
- * 判定は `resolveEnding()`(`src/state/gameState.ts`、v2 `docs/10`「Final優先」)に一本化:
+ * ラスボス勝利直後、到達エンディングを判定して内的独白(`ENDING_SCRIPTS[ending].monologue`)を
+ * ThoughtWindow で流す。判定は `resolveEnding()`(`src/state/gameState.ts`、v2 `docs/10`「Final優先」):
  *   CONTRACTOR > TRUE > SUCCESSOR > NORMAL。
- * Phase 5 Step 1 時点: AEGIS Final 中の `block` / `trace` / `connect`(`src/defense/commands.ts`)が
- * `lockRoute` を通して `routeLock` を立てる。`trace`(successor)/`connect`(true)は4条件が揃った
- * プレイヤーだけが成功する = **play では NORMAL のみ到達可能**(Trace 観測点・Evidence 配線の
- * 実装は後続 Step)。テストではルート判定を全経路検証済み。CONTRACTOR は G_KEY ミッション
- * (`g05-final-key`)の submit 正解時に `lockContractor` で `garethChainStatus` が `contractor` へ立つ。
- * エピローグ専用ビューは設けず ThoughtWindow で完結させる。旧実装にあった
- * `unlockPartsMode()` / `enableFusedMode()`(入力方式によるエンディング演出)は Phase 3 で撤去し、
- * 入力支援は `assistanceMode`(guided / independent)へ一本化した。
+ * 独白の後は `runEndingEpilogue` がルート固有の締め(残金振込 / UI 消滅 / 扉ノック)+ タイトルカードを出す。
+ * 文面は `src/ui/endingOverlay.ts` の `ENDING_SCRIPTS` に集約(仮。微調整はそこを直すだけ)。
  */
 async function playEndingSequence(
   gameState: GameState,
   thoughts: ThoughtWindow,
-): Promise<"normal" | "contractor" | "successor" | "true"> {
+): Promise<Ending> {
   const ending = resolveEnding(gameState);
   thoughts.clear();
   await sleep(1000);
-  if (ending === "contractor") {
-    await thoughts.playLine("……気づけば、いつの間にか元通りだった。");
-    await sleep(1000);
-    await thoughts.playLine("迷いも、引っかかりも、もう無い。動く手が、全部を思い出している。");
-    await sleep(1200);
-    await thoughts.playLine("……これで、いい。");
-  } else if (ending === "true") {
-    await thoughts.playLine("……ああ、そういうことか。");
-    await sleep(1000);
-    await thoughts.playLine("最初から、全部そうだった。この対決自体が、仕組まれていた。");
-    await sleep(1200);
-    await thoughts.playLine("自分を超えるものを生み出すための——賭け。");
-    await sleep(1000);
-    await thoughts.playLine("……乗ってやる。");
-  } else if (ending === "successor") {
-    // Phase 5 で Successor Route のエピローグ(扉の前でノック→暗転)に差し替える仮の独白。
-    await thoughts.playLine("……ロキが用意していた道の、終点まで来た。");
-    await sleep(1200);
-    await thoughts.playLine("この先に、誰がいる。");
-  } else {
-    await thoughts.playLine("……終わった、のか。");
-    await sleep(1000);
-    await thoughts.playLine("倒したのは、間違いなく「ロキと呼ばれていた誰か」だった。");
-    await sleep(1200);
-    await thoughts.playLine("胸の奥で、何かが引っかかったままだが——今は、それでいい。");
+  for (const line of ENDING_SCRIPTS[ending].monologue) {
+    await thoughts.playLine(line);
+    await sleep(1100);
   }
-  await sleep(900);
+  await sleep(600);
   thoughts.hide();
   return ending;
 }
 
+interface EndingEpilogueDeps {
+  endingOverlay: EndingOverlay;
+  bank: BankManager;
+  chat: ChatManager;
+  /** TRUE で表層 UI(ヘッダ + 各ビュー)を畳む。overlay が全画面を覆うので視覚的な保険。 */
+  hideShell: () => void;
+}
+
 /**
- * エンディング独白の後、ルート固有の締め演出を出す(2026-09-06、Phase 5 Step 1 で配線点を集約)。
- * 現状はいずれも骨組みの placeholder。Final から到達する2経路(通常勝利・CONTRACTOR スキップ)の
- * どちらからも同じ関数を通す。
+ * エンディング独白の後、ルート固有の締め演出 + タイトルカードを出す(`docs/15` §11 item 10)。
+ * Final から到達する2経路(通常勝利・CONTRACTOR スキップ)のどちらからも同じ関数を通す。
+ * 演出の文面は `ENDING_SCRIPTS`(`src/ui/endingOverlay.ts`)、副作用の金額 / CHAT 文面はここに置く
+ * (いずれも仮。トーン監修は別途)。
  */
-function runEndingEpilogue(ending: "normal" | "contractor" | "successor" | "true"): void {
+async function runEndingEpilogue(ending: Ending, deps: EndingEpilogueDeps): Promise<void> {
   if (ending === "contractor") {
-    // Phase 5: CONTRACTOR 固有の演出(残金振込 → Gareth「次の仕事だ」、`docs/13`)。
+    // CONTRACTOR: 残金振込 → Gareth から次の案件(`docs/13`。金額 / 文面は仮)。
+    deps.bank.deposit("Gareth 最終案件 残金", 18000);
+    deps.chat.addMessage("gig-broker", "残り、振り込んだ。確認しておけ。次のが1件ある。急ぎだ。");
   } else if (ending === "true") {
-    // Phase 5: TRUE 固有の演出(MAIL/CHAT/BANK/NEWS/OBJECTIVE と Insight Notification が消える、`docs/08`)。
-  } else if (ending === "successor") {
-    // Phase 5: SUCCESSOR 固有の演出(扉の前でノック → 暗転 → `LOKI'S GAMBIT / SUCCESSOR`、`docs/05`)。
+    // TRUE: 表層 UI を畳む(`docs/08`「MAIL/CHAT/BANK/NEWS/OBJECTIVE と Insight も消える」)。
+    deps.hideShell();
   }
+  await deps.endingOverlay.play(ENDING_SCRIPTS[ending]);
 }
 
 function main(): void {
@@ -811,6 +812,11 @@ function main(): void {
     mailToastBody,
     insightToast,
     insightToastBody,
+    endingOverlay,
+    endingBeats,
+    endingCard,
+    endingCardTitle,
+    endingCardSubtitle,
   } = buildLayout(root);
 
   const session = new SessionState(createInitialFileSystem());
@@ -833,6 +839,20 @@ function main(): void {
     mailBtnEl: missionClearMailBtn,
   });
   const mailToastView = new MailToastView({ toastEl: mailToast, bodyEl: mailToastBody });
+  // ラスボス決着後のエンディング提示(`docs/15` §11 item 10。文面は `ENDING_SCRIPTS`)。
+  const endingFx = new EndingOverlay({
+    overlayEl: endingOverlay,
+    beatsEl: endingBeats,
+    cardEl: endingCard,
+    cardTitleEl: endingCardTitle,
+    cardSubtitleEl: endingCardSubtitle,
+  });
+  const endingDeps: EndingEpilogueDeps = {
+    endingOverlay: endingFx,
+    bank: bankManager,
+    chat: chatManager,
+    hideShell: () => root.classList.add("ending-shell-hidden"),
+  };
   // True Endの証拠を初めて観測したときの一言解釈(`docs/08` Insight Notification、Phase 4)。
   const insightView = new InsightNotificationView({ toastEl: insightToast, bodyEl: insightToastBody });
   // ミッション完了時のMission Clear演出→次ミッション受信ポップ(2026-07-28新設、
@@ -1130,7 +1150,7 @@ function main(): void {
       if (isFinalShowdown && gameState.data.garethChainStatus === "contractor") {
         missions.markCompleted(mission.id);
         showView("mail");
-        void playEndingSequence(gameState, thoughts).then((ending) => runEndingEpilogue(ending));
+        void playEndingSequence(gameState, thoughts).then((ending) => runEndingEpilogue(ending, endingDeps));
         return;
       }
 
@@ -1167,7 +1187,7 @@ function main(): void {
             // (知識 ≠ 選択。`trueEvidence` が揃っていても block すれば normal、`docs/09`)。
             if (gameState.data.routeLock === "none") lockRoute(gameState, "block");
             showView("mail");
-            void playEndingSequence(gameState, thoughts).then((ending) => runEndingEpilogue(ending));
+            void playEndingSequence(gameState, thoughts).then((ending) => runEndingEpilogue(ending, endingDeps));
             return;
           }
           if (isTheGambit) {

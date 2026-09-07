@@ -286,16 +286,17 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 - **ルート確定は `lockRoute(gs, action)`(`src/state/routeDecision.ts`)に一元化**: 一度確定したら no-op(冪等)。`trace` は `allSuccessorTraceGathered`(3要素)を、`connect` は `allTrueEvidence`(4条件)を最終ゲートとして確認する。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取らない限り NORMAL のまま(**知識 ≠ 選択**、`docs/09`)。`recordGarethCompletion` / `recordGarethSkip`(2回連続スルー → `arrest_pending`)/ `lockContractor` も同ファイルの純粋関数。
 - **TRUST PROPAGATION**(`docs/04`): AEGIS Final では侵攻が一段進むごとに federation の1地域が `COMPROMISED` になる賭け金の時計(`DefenseConsole.advanceTrustPropagation`、`onStageAdvance` に相乗り)。
 
-以下は旧プロトタイプの記述で、`docs/15_実装ロードマップ.md` Phase 5 の後続 Step で作り替える。
+### エンディング提示(`docs/15` §11 item 10、2026-09-07。**枠のみ実装・文面は仮**)
 
-design memo「第4幕・クライマックス」のラスボス戦・エンディング分岐をプロトタイプ実装した。新規のエンディング専用ビューは設けず(advisor提案: プロトタイプ段階ではペイロードに見合わない)、既存のThoughtWindowで完結させている。
-
-- **エンディング分岐の優先順位(`playEndingSequence`、`main.ts` → `resolveEnding()`、`src/state/gameState.ts`)**: CONTRACTOR → TRUE → SUCCESSOR → NORMAL の順(`docs/10`「Final優先」)。CONTRACTOR が最優先なのは、AEGIS Final の前に確定するため(G_KEY完遂 = Final に進まない)。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取って `routeLock` が立たなければ NORMAL(知識 != 選択、`docs/09`)。
-- **エピローグ独白**: ラスボス勝利直後、ThoughtWindowで短い独白を流す(`resolveEnding()`の4値に対応、SUCCESSORはPhase 5で本実装するまでの仮独白)。
-  - **CONTRACTOR**(旧「バッドエンド」): 「……気づけば、いつの間にか元通りだった」。旧実装ではここで入力方式の"滑らかさ"を戻す演出(`unlockPartsMode()`)を入れていたが、Phase 3で撤去。ルート固有の演出はPhase 5でつけ直す。
-  - **trueエンド**: 「……ああ、そういうことか」→「この対決自体が、仕組まれていた」→「乗ってやる」。ロキとの対決自体がロキ自身の仕組んだ試練(Gambit)だったと自覚する(design memo「true endの正体」参照)。
-  - **通常エンド**: 「……終わった、のか」→ 倒したのは「ロキと呼ばれていた誰か」というスケープゴートだった、という違和感を残したまま終わる。
-- **入力方式によるエンディング演出は Phase 3 で撤去**: 旧実装は CONTRACTOR で `unlockPartsMode()`、trueエンドで第三の入力状態 `InputMode = "fused"`（`enableFusedMode()`、ビルダーと手打ちの融合）を使っていた。v2 のTrue Endは入力方式の融合ではなく「Insight Notification を含むUIが消える」で表現するため（`docs/07` `docs/08` `docs/12`）、`"fused"` ごと削除し `InputMode` を `"typed" | "parts"` に戻した。各ルート固有のエピローグ演出は Phase 5 で実装する（`playEndingSequence` の `.then()` に配線ポイントのコメントを残してある）。
+- **分岐の優先順位(`playEndingSequence` / `runEndingEpilogue`、`main.ts` → `resolveEnding()`)**: CONTRACTOR → TRUE → SUCCESSOR → NORMAL(`docs/10`「Final優先」)。CONTRACTOR が最優先なのは AEGIS Final の前に確定するため(G_KEY完遂 = Final に進まない)。`trueEvidence` / `successorTrace` を知っていても、Final 中に行動を取って `routeLock` が立たなければ NORMAL(知識 != 選択、`docs/09`)。
+- **提示の流れ**: ①ラスボス決着 → ②`playEndingSequence` が `ENDING_SCRIPTS[ending].monologue` を ThoughtWindow で流す → ③`runEndingEpilogue` がルート固有の副作用を起こし、`EndingOverlay`(`src/ui/endingOverlay.ts`、全画面暗転オーバーレイ)が beats を1行ずつ出してタイトルカード `LOKI'S GAMBIT / <ルート名>` を提示して保持する(ゲーム終端。復帰導線は item 11/12)。
+- **文面は `ENDING_SCRIPTS`(`src/ui/endingOverlay.ts`)に集約**。すべて仮。微調整は各 script の `monologue` / `beats` / `cardSubtitle` を差し替えるだけ(演出ロジックとデータを分離)。トーン監修は別途(`docs/16`)。
+  - **SUCCESSOR**: 扉の前 → ノック → 暗転(`docs/05`。会話・扉の向こうの人物・Nadia の所在は描かない)。
+  - **TRUE**: 表層 UI(ヘッダ + デスクトップの各ビュー)を `runEndingEpilogue` の `hideShell` で畳み(`root.classList.add("ending-shell-hidden")`)、beats に P960 のログ行(telemetry.command received / cognition.output emitted / notification rendered、`docs/08`)。
+  - **CONTRACTOR**: `runEndingEpilogue` が残金を BANK へ入金 + `gig-broker` CHAT に次の案件の連絡(`docs/13`。金額 £18,000・文面は仮)。
+  - **NORMAL**: 独白のみ(beats なし)→ カード。
+- **検証**(`src/ui/endingOverlay.test.ts`): `ENDING_SCRIPTS` の4ルートに独白 / カード文面が揃うこと、SUCCESSOR beats が扉→ノック・TRUE beats が P960 ログ行を含むこと、`EndingOverlay.play` が overlay 表示 → beats 全描画 → タイトルカード提示まで進むこと。dev 実機(teston + `__routeDebug.fillTrueEvidence()`)で TRUE を通し確認。
+- 旧実装の入力方式によるエンディング演出(CONTRACTOR の `unlockPartsMode()` / true の `InputMode = "fused"`)は Phase 3 で撤去済み。v2 の True End は「Insight Notification を含む UI が消える」で表現する(`docs/07` `docs/08` `docs/12`)。
 
 ## 二面性の示唆(Tier0〜Tier3、2026-07-28新設)
 
