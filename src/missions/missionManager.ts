@@ -788,4 +788,46 @@ export class MissionManager {
     mission.completed = true;
     this.notifyCompleted(mission);
   }
+
+  /**
+   * セーブ用に、各ミッションの実行時フラグだけを書き出す(`docs/15` item 11)。
+   * 静的な定義(briefing / mail / submit 等)は保存しない = コンテンツ側の変更が
+   * 古いセーブへそのまま反映される。
+   */
+  snapshotRunState(): MissionRunState[] {
+    return this.missions.map((m) => ({
+      id: m.id,
+      accepted: m.accepted,
+      completed: m.completed,
+      read: m.read,
+      onAcceptFired: m.onAcceptFired ?? false,
+    }));
+  }
+
+  /**
+   * セーブから実行時フラグを復元する。**`notifyCompleted` を経由せず直接代入する**ため、
+   * 過去に完了済みのミッションの `onMissionCompleted` リスナー(Mission Clear 演出・
+   * Insight 通知等)は再生されない = restore-safe(`docs/15` §12「restore時の副作用」)。
+   * セーブに無い id(コンテンツ追加後の新ミッション)は既定値のまま据え置く。
+   */
+  restoreRunState(states: MissionRunState[]): void {
+    const byId = new Map(states.map((s) => [s.id, s]));
+    for (const m of this.missions) {
+      const s = byId.get(m.id);
+      if (!s) continue;
+      m.accepted = s.accepted;
+      m.completed = s.completed;
+      m.read = s.read;
+      m.onAcceptFired = s.onAcceptFired;
+    }
+  }
+}
+
+/** セーブに書き出すミッション1件ぶんの実行時フラグ(`docs/15` item 11)。 */
+export interface MissionRunState {
+  id: string;
+  accepted: boolean;
+  completed: boolean;
+  read: boolean;
+  onAcceptFired: boolean;
 }

@@ -129,6 +129,10 @@ export interface DefenseScenarioProgress {
 
 export interface GameStateData {
   version: number;
+  /** NEW GAME 時にプレイヤーが入力した識別名(`docs/06` player name、`docs/15` item 12)。
+   *  空文字なら未設定 = 各所の既定表記(M13 の「外部協力者」など)をそのまま使う。
+   *  周回をまたぐ保存は `MetaProgress.RunSummary.playerName` 側で行う。 */
+  playerName: string;
   /** 入力支援の状態(Phase 3でUIへ配線)。 */
   assistanceMode: AssistanceMode;
   /** 到達ルート。AEGIS Final中の能動的行動で true / successor が入る(Phase 5)。 */
@@ -168,6 +172,7 @@ const CURRENT_VERSION = 2;
 export function createInitialGameStateData(): GameStateData {
   return {
     version: CURRENT_VERSION,
+    playerName: "",
     assistanceMode: "guided",
     routeLock: "none",
     trueEvidence: { residual: false, control: false, bridge: false, window: false },

@@ -85,4 +85,36 @@ export class ChatManager {
   get unreadChannelCount(): number {
     return this.channels.filter((c) => c.hasUnread && !c.hidden).length;
   }
+
+  /** セーブ用にチャンネルごとのメッセージ全体と未読 / 非表示フラグを書き出す(`docs/15` item 11)。
+   *  シード会話を含めて丸ごと保存し、復元時に丸ごと置き換える(重複しない)。 */
+  snapshot(): ChatChannelSnapshot[] {
+    return this.channels.map((c) => ({
+      id: c.id,
+      messages: c.messages.map((m) => ({ ...m })),
+      hasUnread: c.hasUnread,
+      hidden: c.hidden ?? false,
+    }));
+  }
+
+  /** セーブから復元する。**`addMessage` を経由せず直接代入**するため、CHAT の新着トースト等の
+   *  副作用は再生されない = restore-safe。セーブに無いチャンネル(コンテンツ追加分)は据え置く。 */
+  restore(snaps: ChatChannelSnapshot[]): void {
+    const byId = new Map(snaps.map((s) => [s.id, s]));
+    for (const c of this.channels) {
+      const s = byId.get(c.id);
+      if (!s) continue;
+      c.messages.length = 0;
+      c.messages.push(...s.messages.map((m) => ({ ...m })));
+      c.hasUnread = s.hasUnread;
+      c.hidden = s.hidden;
+    }
+  }
+}
+
+export interface ChatChannelSnapshot {
+  id: string;
+  messages: ChatMessage[];
+  hasUnread: boolean;
+  hidden: boolean;
 }

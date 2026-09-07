@@ -174,4 +174,11 @@ export class VirtualFileSystem {
     vfs.cwd = [...data.cwd];
     return vfs;
   }
+
+  /** 既存インスタンスの内容をセーブデータで丸ごと置き換える(`docs/15` item 11。
+   *  `session.baseVfs` は各所へ参照が渡っていて差し替えられないため、中身だけ入れ替える)。 */
+  replaceState(data: { root: SerializedVDir; cwd: string[] }): void {
+    this.root = deserializeNode(data.root) as VDir;
+    this.cwd = [...data.cwd];
+  }
 }

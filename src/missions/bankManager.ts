@@ -24,4 +24,21 @@ export class BankManager {
     this.balance += amount;
     this.transactions.unshift({ label, amount, timestamp: "たった今" });
   }
+
+  /** セーブ用の状態(`docs/15` item 11)。 */
+  snapshot(): BankSnapshot {
+    return { balance: this.balance, transactions: this.transactions.map((t) => ({ ...t })) };
+  }
+
+  /** セーブから復元する。副作用(通知等)は無いので restore-safe。 */
+  restore(snap: BankSnapshot): void {
+    this.balance = snap.balance;
+    this.transactions.length = 0;
+    this.transactions.push(...snap.transactions.map((t) => ({ ...t })));
+  }
+}
+
+export interface BankSnapshot {
+  balance: number;
+  transactions: Transaction[];
 }

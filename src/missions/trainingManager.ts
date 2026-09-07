@@ -304,4 +304,15 @@ export class TrainingManager {
     const previous = this.drills.find((d) => d.tool === drill.tool && d.tier === drill.tier - 1);
     return previous?.completed ?? false;
   }
+
+  /** セーブ用: クリア済みドリルの id 一覧(`docs/15` item 11)。 */
+  snapshotCompleted(): string[] {
+    return this.drills.filter((d) => d.completed).map((d) => d.id);
+  }
+
+  /** セーブから復元する(副作用なし)。 */
+  restoreCompleted(ids: string[]): void {
+    const done = new Set(ids);
+    for (const d of this.drills) d.completed = done.has(d.id);
+  }
 }
