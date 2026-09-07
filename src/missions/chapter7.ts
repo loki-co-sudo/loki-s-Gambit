@@ -94,7 +94,7 @@ const C04_TEMPORARY_ALLIANCE: Mission = {
     rewardLabel: "",
     successChat: {
       channelId: "owen",
-      text: "LEAD-RELAY。私もそれを選びます。傍受の手続きは進めます。Clarke の方は？ ……証拠にならない。今は、こちらです。次は同じ画面を見ましょう。",
+      text: "LEAD-RELAY。私もそれを選びます。傍受の手続きは進めます。Clarke の方は？ ……証拠にならない。今は、こちらです。",
     },
     successChatExtra: {
       channelId: "nadia",
