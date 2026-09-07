@@ -113,9 +113,13 @@ describe("Gareth skip の checkpoint は「正式完了」だけ(reportReady で
   }
 
   // main.ts の onMissionCompleted 相当の skip 判定(spine checkpoint = 非 gig 完了時)。
+  // 「その完了によって初めて可視化された gig」は対象外 = hadPendingGigBeforeLastCompletion。
   function checkpointSkipLogic(env: ReturnType<typeof setup>, completedMission: { isGig?: boolean }) {
     if (completedMission.isGig) return;
-    if (env.gameState.data.garethChainStatus === "active" && env.missions.hasPendingGig()) {
+    if (
+      env.gameState.data.garethChainStatus === "active" &&
+      env.missions.hadPendingGigBeforeLastCompletion()
+    ) {
       recordGarethSkip(env.gameState);
     }
   }
@@ -145,5 +149,73 @@ describe("Gareth skip の checkpoint は「正式完了」だけ(reportReady で
     env.missions.finalizeMission("persistence-check", env.ctx);
     checkpointSkipLogic(env, env.mid("persistence-check"));
     expect(env.gameState.data.garethConsecutiveSkips).toBe(1);
+  });
+});
+
+describe("skip 判定は「その checkpoint より前から可視だった gig」だけを対象にする(2026-09-07)", () => {
+  // C04 完了で初めて G_KEY(g05-final-key, requiresMissionId=c04, requiresAlso=g04)が出現する状況。
+  function primedAtC04() {
+    const env = setup();
+    // g01〜g04 まで消化済み(g04 完了 = G_KEY の requiresAlsoMissionId 充足)。
+    // これらの gig 完了で他の受注可能 gig は残らない。
+    for (const id of ["onboarding", "g01-easy-money", "g02-recon", "g03-directory", "g04-foothold"]) {
+      env.missions.finalizeMission(id, env.ctx);
+    }
+    env.gameState.data.garethChainStatus = "active";
+    env.gameState.data.garethConsecutiveSkips = 0;
+    // c04 未完了なので G_KEY はまだ受信トレイに出ていない。
+    expect(env.missions.isInboxVisible("g05-final-key")).toBe(false);
+    expect(env.missions.hasPendingGig()).toBe(false);
+    return env;
+  }
+
+  function checkpointSkipLogic(env: ReturnType<typeof setup>, completedMission: { isGig?: boolean }) {
+    if (completedMission.isGig) return;
+    if (
+      env.gameState.data.garethChainStatus === "active" &&
+      env.missions.hadPendingGigBeforeLastCompletion()
+    ) {
+      recordGarethSkip(env.gameState);
+    }
+  }
+
+  it("C04 完了で G_KEY が初出現した、その C04 completion では skip は増えない", () => {
+    const env = primedAtC04();
+    env.missions.finalizeMission("c04-temp-alliance", env.ctx);
+    // いま G_KEY は可視 & 放置だが、C04 完了「前」は不可視だった。
+    expect(env.missions.isInboxVisible("g05-final-key")).toBe(true);
+    expect(env.missions.hasPendingGig()).toBe(true);
+    expect(env.missions.hadPendingGigBeforeLastCompletion()).toBe(false);
+    checkpointSkipLogic(env, env.mid("c04-temp-alliance"));
+    expect(env.gameState.data.garethConsecutiveSkips).toBe(0);
+  });
+
+  it("その後 G_KEY を放置したまま次の正式 checkpoint を越えると skip が増える", () => {
+    const env = primedAtC04();
+    env.missions.finalizeMission("c04-temp-alliance", env.ctx); // G_KEY 出現
+    checkpointSkipLogic(env, env.mid("c04-temp-alliance")); // ここでは増えない
+    expect(env.gameState.data.garethConsecutiveSkips).toBe(0);
+
+    // 次の非 gig 完了(final-showdown は kind=defense / 非 gig)。G_KEY は C04 完了「前」から
+    // …ではなく「前回の checkpoint」から放置されている = 今回は対象。
+    env.missions.finalizeMission("final-showdown", env.ctx);
+    expect(env.missions.hadPendingGigBeforeLastCompletion()).toBe(true);
+    checkpointSkipLogic(env, env.mid("final-showdown"));
+    expect(env.gameState.data.garethConsecutiveSkips).toBe(1);
+  });
+
+  it("G_KEY が reportReady になっただけでは skip は増えない", () => {
+    const env = primedAtC04();
+    env.missions.finalizeMission("c04-temp-alliance", env.ctx);
+    checkpointSkipLogic(env, env.mid("c04-temp-alliance"));
+    expect(env.gameState.data.garethConsecutiveSkips).toBe(0);
+
+    // G_KEY を受注 → 技術条件だけ達成(report 方式 = reportReady、completed ではない)。
+    env.missions.accept("g05-final-key");
+    env.missions.markObjectiveSatisfied("g05-final-key", env.ctx);
+    expect(env.mid("g05-final-key").reportReady).toBe(true);
+    expect(env.mid("g05-final-key").completed).toBe(false);
+    // notifyCompleted は走っていない = checkpoint 判定自体が起きない。
+    expect(env.gameState.data.garethConsecutiveSkips).toBe(0);
   });
 });

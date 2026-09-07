@@ -294,12 +294,30 @@ export class MissionManager {
     return n;
   }
 
+  /** 受注可能な状態で放置されている Gareth gig の id 一覧。 */
+  private pendingGigIds(): string[] {
+    return this.missions
+      .filter((m) => m.isGig && !m.accepted && !m.completed && !m.retired && this.isInboxVisible(m.id))
+      .map((m) => m.id);
+  }
+
   /** 受注可能な状態で放置されている Gareth gig があるか(スパイン checkpoint での skip 判定用)。 */
   hasPendingGig(): boolean {
-    return this.missions.some(
-      (m) => m.isGig && !m.accepted && !m.completed && !m.retired && this.isInboxVisible(m.id),
-    );
+    return this.pendingGigIds().length > 0;
   }
+
+  /**
+   * 直近の正式完了(`finalizeMission` / `markCompleted`)の *直前* から受注可能だった gig が、
+   * いまも放置されたままか。スパイン checkpoint での skip 判定はこちらを使う。
+   * 「その checkpoint の完了によって初めて可視化された gig」(例: C04 完了で出現する G_KEY)は、
+   * その完了時点では放置扱いにしない(`docs/13` / `docs/15` §9、2026-09-07)。
+   */
+  hadPendingGigBeforeLastCompletion(): boolean {
+    return this.pendingGigIds().some((id) => this.lastCheckpointPendingGigIds.has(id));
+  }
+
+  /** `finalizeMission` / `markCompleted` が完了フラグを立てる直前に撮る、受注可能 gig のスナップショット。 */
+  private lastCheckpointPendingGigIds = new Set<string>();
 
   private notifyCompleted(mission: Mission): void {
     for (const listener of this.completionListeners) listener(mission);
@@ -950,6 +968,9 @@ export class MissionManager {
   ): { mission: Mission; reward?: { amount: number; label: string } } | undefined {
     const mission = this.missions.find((m) => m.id === missionId);
     if (!mission || mission.completed) return undefined;
+    // この完了を checkpoint とする skip 判定は「完了前から放置されていた gig」だけを対象にする。
+    // completed = true にする前にスナップショットを撮る(この完了で初めて可視化される gig を除外)。
+    this.lastCheckpointPendingGigIds = new Set(this.pendingGigIds());
     // 副作用の順序(`docs/15` §1.6): completed → 報酬 → CHAT → route/Gareth 副作用(onCorrect)
     // → notifyCompleted(= 完了リスナー: 次ミッション解放 / Gareth skip 判定 / 完了演出 / autosave)。
     // すべて「正式完了」時のみ。report 方式では completeRootEscalation / submit / MailView 送信の
@@ -999,6 +1020,7 @@ export class MissionManager {
   markCompleted(missionId: string): void {
     const mission = this.missions.find((m) => m.id === missionId);
     if (!mission || mission.completed) return;
+    this.lastCheckpointPendingGigIds = new Set(this.pendingGigIds());
     mission.completed = true;
     this.notifyCompleted(mission);
   }

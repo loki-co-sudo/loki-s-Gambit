@@ -1041,7 +1041,8 @@ function main(): void {
         });
         saveManager.scheduleSave();
       }
-    } else if (d.garethChainStatus === "active" && missions.hasPendingGig()) {
+    } else if (d.garethChainStatus === "active" && missions.hadPendingGigBeforeLastCompletion()) {
+      // この完了によって初めて可視化された gig(例: C04 完了で出現する G_KEY)は skip 扱いにしない。
       recordGarethSkip(gameState);
       saveManager.scheduleSave();
     }
