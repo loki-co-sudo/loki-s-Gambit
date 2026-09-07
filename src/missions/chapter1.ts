@@ -118,7 +118,7 @@ const M03_FIRST_REPORT: Mission = {
       "",
       "  cat reports/incident-draft.md",
       "",
-      "根拠はあとでこちらで文章にします。まずは番号だけで大丈夫です。",
+      "まずは番号だけで大丈夫です。",
       "",
       "- Maya",
     ],
