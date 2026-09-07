@@ -59,7 +59,7 @@ const M09_SHADOW_CONTACT: Mission = {
     answer: "l0ki_ghost", decoys: ["support", "shadowfax"],
     successMessage: "報告を受理。他と毛色の違うログイン記録を特定。",
     successBanner: ["finding : l0ki_ghost — 外部 IP (45.77.12.30) から深夜ログイン、他は内部 IP の定常アクセス", "status  : accepted"],
-    incorrectMessage: (flag) => `不正解: ${flag} は他の利用者と同じ、いつも通りのアクセスに見える。auth.log をもう一度見比べよ。`,
+    incorrectMessage: (flag) => `${flag} は他の利用者と同じ、いつも通りのアクセスに見える。auth.log をもう一度見比べよ。`,
     reward: 450, rewardLabel: "調査報酬(dropzone / Nadia)",
     successChat: { channelId: "nadia", text: "l0ki_ghost。うん、それで合ってる。……早かったね。" },
     incorrectChat: (flag) => ({ channelId: "nadia", text: `${flag} は普通。もう一回。` }),
@@ -99,9 +99,9 @@ const K02_LOKI: Mission = {
     ],
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase().replace(/^[—\-\s]+/, "");
-      if (p === "l0ki_ghost" || p === "loki_ghost") return "惜しい: それは dropzone で使われていた現行のハンドルだ。古い3件のメモに共通する署名は `l0k1`(例: submit l0k1)。";
-      if (p === "nullbyte" || p === "m1mir") return `不正解: ${flag} は INC-*.md の1件にしか出てこない。3件以上に共通する署名を探せ。`;
-      return "不正解: /srv/intel/loki/ の INC-*.md を読み比べ、3件以上に共通する要素(手口ではなく、残されたメモの側)を1つに絞れ。";
+      if (p === "l0ki_ghost" || p === "loki_ghost") return "それは dropzone で使われていた現行のハンドルだ。古い3件のメモに共通する署名は `l0k1`(例: submit l0k1)。";
+      if (p === "nullbyte" || p === "m1mir") return `${flag} は INC-*.md の1件にしか出てこない。3件以上に共通する署名を探せ。`;
+      return "/srv/intel/loki/ の INC-*.md を読み比べ、3件以上に共通する要素(手口ではなく、残されたメモの側)を1つに絞れ。";
     },
     reward: 400, rewardLabel: "照合報酬(関連事案の突き合わせ)",
     successChat: { channelId: "security-team", text: "確認した。l0k1 は3件で一致してる。継続案件に上げる。" },
