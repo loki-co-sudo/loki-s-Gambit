@@ -17,9 +17,27 @@
       <div class="title-content">
         <h1 class="title-heading">LOKI'S GAMBIT</h1>
         <p class="title-tagline">HACK. DEFEND. INVESTIGATE.</p>
-        <button type="button" id="start-button" class="start-button">ENTER</button>
+        <div id="title-menu" class="title-menu">
+          <button type="button" id="continue-button" class="start-button hidden">CONTINUE</button>
+          <button type="button" id="start-button" class="start-button">NEW GAME</button>
+        </div>
       </div>
       <div id="dive-fade" class="dive-fade"></div>
+    </div>
+    <div id="name-terminal" class="name-terminal hidden">
+      <div class="name-terminal__window">
+        <div class="name-terminal__titlebar">
+          <span class="name-terminal__titlebar-icon">&gt;_</span>
+          <span>loki@gambit: ~</span>
+        </div>
+        <div id="name-terminal-screen" class="name-terminal__screen">
+          <div class="name-terminal__row" id="name-terminal-row">
+            <span class="name-terminal__prompt">identify:~$&nbsp;</span>
+            <input type="text" id="name-terminal-input" class="name-terminal__input" maxlength="24"
+              autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" />
+          </div>
+        </div>
+      </div>
     </div>
     <div id="desktop-view" class="desktop-view hidden">
       <div class="desktop-wallpaper">

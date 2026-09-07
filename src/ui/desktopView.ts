@@ -48,11 +48,19 @@ export class DesktopView {
     this.el.trainingIconEl.addEventListener("click", () => handlers.onOpenTraining());
   }
 
-  async bootAndShow(): Promise<void> {
+  /** `sessionUser` が渡されると起動ログの "Loading user session:" 行に反映する
+   *  (NEW GAME の識別名、`docs/15` item 12。空 / 未指定なら既定の "freelancer")。 */
+  async bootAndShow(sessionUser?: string): Promise<void> {
     this.el.desktopViewEl.classList.remove("hidden");
     this.el.bootEl.classList.remove("hidden");
     this.el.bootLinesEl.replaceChildren();
     this.startClock();
+
+    const bootLines = BOOT_LINES.map((line) =>
+      sessionUser && line.startsWith("Loading user session:")
+        ? `Loading user session: ${sessionUser}... OK`
+        : line,
+    );
 
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reducedMotion) {
@@ -60,7 +68,7 @@ export class DesktopView {
       return;
     }
 
-    for (const line of BOOT_LINES) {
+    for (const line of bootLines) {
       await sleep(160);
       const row = document.createElement("div");
       row.textContent = line;

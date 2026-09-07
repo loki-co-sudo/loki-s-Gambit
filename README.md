@@ -39,7 +39,10 @@ public/       manifest.json, service-worker.js, favicon.svg/ico, apple-touch-ico
 
 ## ゲームシステム(タイトル → デスクトップ → メール → ターミナル)
 
-- 起動直後は **タイトル画面**。ENTERをタップすると、**「サイバー空間に潜り込む」演出**が2段階で再生される(`prefers-reduced-motion`設定時は全てスキップして即座に遷移する):
+- 起動直後は **タイトル画面**。ボタンは **NEW GAME**(常時)と **CONTINUE**(オートセーブがある時だけ表示、`docs/15` item 11)。
+  - **CONTINUE**: 直前のセーブを復元して続きから。
+  - **NEW GAME**: まず「識別名（空欄可）」の入力へ切り替わる(`docs/15` item 12)。空欄なら既定表記のまま。セーブがある場合は「現在の進行は上書きされます。」の警告を出す。「開始」で潜り込み演出へ。入力した名前は `GameState.data.playerName` に入り、デスクトップ起動ログの `Loading user session: <名前>... OK` に反映される(現状はここだけ。M13 の「外部協力者」表記等への差し込みは後続)。
+- CONTINUE / NEW GAME どちらを押しても、**「サイバー空間に潜り込む」演出**が2段階で再生される(`prefers-reduced-motion`設定時は全てスキップして即座に遷移する):
   1. **diving(~1550ms)**: 画面中心から放射状に粒子が飛び出す「トンネルを飛び抜ける」表現(`MatrixRain.accelerate`/`drawDiveFrame`)。速度は一瞬で最大にならず`diveRampMs`(既定1200ms)かけてじわっと立ち上がり、画面の縁を暗くするビネット(`.title-view::after`)が中心に向かって閉じていくことでトンネルが画面いっぱいに広がる。**diving開始の瞬間から文字が途切れず流れ続けるよう、粒子の初期位置を中心付近だけでなく画面全域(中心〜外縁)にあらかじめ分散させてある**(全粒子が中心付近から発生すると、外側へ広がりきるまでの間画面の大部分が文字のない「隙間」になってしまうため)。
   2. **fading(~600ms)**: トンネルが画面を満たした状態から`.dive-fade`でゆっくり暗転し、タイトル画面を隠してデスクトップ画面の起動シーケンスへつなぐ。
 - 続いて **デスクトップ画面**(`src/ui/desktopView.ts`)が表示される。「LOKI OS v3.1.4 booting...」のような簡易ブート文言が数行流れた後(`DesktopView.bootAndShow`)、PCのデスクトップのようにアイコン(**MAIL / CHAT / BANK / NEWS / TRAINING**)とタスクバー(常時更新される時計付き)が現れる。**PCが起動する感じ**を演出するための画面で、まだ何のアプリも開いていない状態を表す。ブート文言のオーバーレイは`pointer-events: none`にしてあり、表示中でも下のアイコンへのタップは妨げない。
@@ -430,9 +433,13 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
   - **v2の状態(`docs/10`)**: `assistanceMode`(guided / independent、入力支援。Phase 3でUI配線済み。下記「入力方式」参照)、`routeLock`(none / normal / successor / true / contractor)、`trueEvidence`(True Endの4知識条件。Phase 4で`observeEvidence`から配線済み。上記「True Endの証拠観測」)、`successorTrace`(Successorの必須Trace、Phase 5)、`garethChainStatus` + `garethConsecutiveSkips`(Gareth chain、遷移はPhase 5)。到達エンディングは `resolveEnding()` が `routeLock` / `garethChainStatus` から判定する(旧 `isTrueEndReachable()` は撤去)。
   - **検知ゲージ(`detectionGauge`)**: フェーズ2.5(2026-07-28)実装済み(詳細は上記「検知ゲージ」)。Phase 2で旧 `advancedPlayerFlags`(quietApproach 等)は撤去した。
   - **撤去した旧フラグ(Phase 2、2026-09-06)**: `AdvancedPlayerFlags`(exploredOptional / coveredTracks / quietApproach / demonstratedQuietApproach)、`EndingFlags`(trueEndKeyItemObtained / badEndTriggered)、`BaitChainProgress`。いずれも旧True End判定・旧「バッドエンド」判定のためのもので、v2では Evidence Observation / Gareth状態機械 に置き換わる(`docs/10`「Old True End stateは廃止対象」)。隠しファイル `cat` のフック(`applyCatDiscovery`、`src/commands/basic.ts`)は **Phase 4 でフックごと撤去**し、内容ベースの `observeEvidence()`(`ctx.printContent` 経由)へ置き換えた。
-  - `SessionState`・`MissionManager`・`BankManager`・`ChatManager`・`NewsManager`は現状`GameState`に含めず、`main.ts`で個別にインスタンス化したままにしてある。「静的な提示テキスト」と「動的な進捗フラグ」が未分離のため、含めた完全な集約・セーブ対応はPhase 6。
-- **`MetaProgress`(`src/state/metaProgress.ts`、2026-09-06新設)**: 周回をまたいで残る情報(過去のエンディング・重要選択など、`docs/06`)。`GameState`と明確に分離する。Phase 2 時点では型と器のみで、`main.ts`からのインスタンス化・localStorage永続化・archive表示への反映はPhase 6。
-- **`VirtualFileSystem.toJSON`/`fromJSON`(`src/fs/vfs.ts`)**: プレイヤーの改変(ファイル作成・削除等)を含めVFS全体とカレントディレクトリをまるごと直列化・復元できる。内部で`Map`を配列に変換している。
+  - `MissionManager`・`BankManager`・`ChatManager`・`TrainingManager` は `GameState` には含めないまま、それぞれ **実行時の差分だけ**を書き出す `snapshot*()` / 戻す `restore*()` を持つ(`docs/15` item 11)。静的な定義(briefing / mail / drill 本文)は保存しないので、コンテンツ側の変更は古いセーブへそのまま反映される。`NewsManager` は可変状態を持たないので対象外。
+- **`SaveManager`(`src/state/saveManager.ts`、2026-09-07新設、`docs/15` §11 item 11)**: オートセーブ / ロード / 周回。
+  - **オートセーブ1枠**(`localStorage["lokis-gambit:save"]`)。画面遷移・ミッション完了のたびに 500ms デバウンスで書き込み、`beforeunload` / `visibilitychange`(hidden)で即フラッシュ。手動セーブ UI は無い。
+  - `load()` は `GameState` + `session.baseVfs`(`VirtualFileSystem.replaceState`)+ 各マネージャの `restore*()` へ流し込む。各 `restore*()` は `markCompleted` / `addMessage` 等の**イベント発火経路を通らず直接代入**するため、復元時に過去ミッションの Mission Clear 演出・Insight 通知・CHAT トーストは再生されない(**restore-safe**、`docs/15` §12)。壊れている / バージョン不一致 / セーブ無しなら `false` を返し、呼び出し元は新規開始する(`docs/11`)。
+  - **MetaProgress は保存だけ**(`localStorage["lokis-gambit:meta"]`、別キー = NEW GAME でも残る)。エンディング到達時に `appendRun(RunSummary)` で1周ぶんの要約(ending / playerName / True・Successor の発見)を積む。archive 表現への反映は後続 item。
+- **`MetaProgress`(`src/state/metaProgress.ts`)**: 周回をまたいで残る情報(`docs/06`)。`GameState` と分離。`SaveManager` が `META_KEY` で永続化する。
+- **`VirtualFileSystem.toJSON`/`fromJSON`/`replaceState`(`src/fs/vfs.ts`)**: プレイヤーの改変を含め VFS 全体と cwd を直列化・復元できる。`replaceState` は参照を差し替えられない `session.baseVfs` の中身だけ入れ替える。
 
 ## テストモード(隠しコマンド、2026-07-29新設)
 

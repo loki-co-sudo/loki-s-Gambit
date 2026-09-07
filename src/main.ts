@@ -20,6 +20,7 @@ import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
 import { decayDetectionGauge, GameState, resolveEnding } from "./state/gameState";
 import { lockRoute } from "./state/routeDecision";
+import { SaveManager } from "./state/saveManager";
 import { sleep } from "./util/sleep";
 import { BankView } from "./ui/bankView";
 import { ChatView } from "./ui/chatView";
@@ -520,21 +521,47 @@ function fadeOutAudio(el: HTMLAudioElement, durationMs: number): Promise<void> {
  * 参照)の初期化を両方行う。潜り込み演出が終わってゲームプレイへ入る瞬間に、mp3をフェードアウト
  * させながらBgmEngineをフェードイン(`reveal`)し、クロスフェードする。
  */
-function setupTitleScreen(
-  onDive: () => void,
-  bgm: BgmEngine,
-  titleBgm: HTMLAudioElement | null,
-  /** 隠しコマンド`teston`が入力された瞬間に呼ばれる(2026-07-29新設、ユーザー要望)。
-   *  プレイテストのたびに序盤ミッションから積み直す手間を省くための、画面上には一切
-   *  表示されないテストモードの起動トリガー。 */
-  onTestModeActivated: () => void,
-): void {
+interface TitleScreenOptions {
+  /** セーブがある = CONTINUE ボタンを出す(`docs/15` item 11)。 */
+  hasSave: boolean;
+  /** CONTINUE / NEW GAME どちらかで潜り込み演出が終わったら呼ばれる。
+   *  `mode` が "new" のとき `playerName` は入力された識別名(空文字可)。 */
+  onStart: (mode: "continue" | "new", playerName: string) => void;
+  bgm: BgmEngine;
+  titleBgm: HTMLAudioElement | null;
+  /** 隠しコマンド`teston`が入力された瞬間に呼ばれる(2026-07-29新設、ユーザー要望)。 */
+  onTestModeActivated: () => void;
+}
+
+function setupTitleScreen(opts: TitleScreenOptions): void {
+  const { hasSave, onStart, bgm, titleBgm, onTestModeActivated } = opts;
   const titleView = document.getElementById("title-view");
   const canvas = document.getElementById("matrix-bg");
-  const startButton = document.getElementById("start-button");
+  const startButton = document.getElementById("start-button"); // NEW GAME
+  const continueButton = document.getElementById("continue-button");
+  const titleMenu = document.getElementById("title-menu");
+  const nameTerminal = document.getElementById("name-terminal");
+  const nameTerminalScreen = document.getElementById("name-terminal-screen");
+  const nameTerminalRow = document.getElementById("name-terminal-row");
+  const nameTerminalInput = document.getElementById("name-terminal-input") as HTMLInputElement | null;
   const diveFade = document.getElementById("dive-fade");
   const titleHeading = document.querySelector(".title-heading");
-  if (!titleView || !(canvas instanceof HTMLCanvasElement) || !startButton || !diveFade) return;
+  if (
+    !titleView ||
+    !(canvas instanceof HTMLCanvasElement) ||
+    !startButton ||
+    !diveFade ||
+    !continueButton ||
+    !titleMenu ||
+    !nameTerminal ||
+    !nameTerminalScreen ||
+    !nameTerminalRow ||
+    !nameTerminalInput
+  ) {
+    return;
+  }
+
+  if (hasSave) continueButton.classList.remove("hidden");
 
   const rain = new MatrixRain(canvas);
   rain.start();
@@ -547,6 +574,7 @@ function setupTitleScreen(
   let testModeKeyBuffer = "";
   const handleTestModeKeydown = (e: KeyboardEvent) => {
     if (e.key.length !== 1) return;
+    if (e.target === nameTerminalInput) return; // 識別名の入力欄への打鍵はテストコードに数えない
     testModeKeyBuffer = (testModeKeyBuffer + e.key.toLowerCase()).slice(-TEST_MODE_CODE.length);
     if (testModeKeyBuffer === TEST_MODE_CODE) {
       testModeKeyBuffer = "";
@@ -609,56 +637,108 @@ function setupTitleScreen(
     });
   }
 
-  startButton.addEventListener(
-    "click",
-    () => {
-      document.removeEventListener("keydown", handleTestModeKeydown);
-      // ENTERを押した時点でタイトル画面の役目は終わるため、上記フォールバックが
-      // ゲームプレイ中に誤発火しないよう念のためここでも確実に外す。
-      removeUnmuteListeners?.();
-      bgm.start();
-      if (titleBgm) {
-        titleBgm.muted = false;
-        if (titleBgm.paused) {
-          // ミュート自動再生自体が拒否されていた場合のフォールバック(確実にユーザー操作内で再試行)。
-          titleBgm.currentTime = 0;
-          void titleBgm.play().catch(() => {
-            /* 自動再生が拒否された場合でもゲーム進行自体は妨げない */
-          });
-        }
+  // CONTINUE / NEW GAME どちらから来ても、共通の「潜り込み」演出を1回だけ再生してから `then` を呼ぶ。
+  let dived = false;
+  const beginDive = (then: () => void): void => {
+    if (dived) return;
+    dived = true;
+    document.removeEventListener("keydown", handleTestModeKeydown);
+    // タイトル画面の役目はここで終わるため、BGMフォールバックがゲームプレイ中に誤発火しないよう外す。
+    removeUnmuteListeners?.();
+    bgm.start();
+    if (titleBgm) {
+      titleBgm.muted = false;
+      if (titleBgm.paused) {
+        titleBgm.currentTime = 0;
+        void titleBgm.play().catch(() => {
+          /* 自動再生が拒否された場合でもゲーム進行自体は妨げない */
+        });
       }
+    }
 
-      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-      if (reducedMotion) {
-        rain.stop();
-        rain.clear();
-        titleView.classList.add("hidden");
-        if (titleBgm) void fadeOutAudio(titleBgm, 300);
-        bgm.reveal();
-        onDive();
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    if (reducedMotion) {
+      rain.stop();
+      rain.clear();
+      titleView.classList.add("hidden");
+      if (titleBgm) void fadeOutAudio(titleBgm, 300);
+      bgm.reveal();
+      then();
+      return;
+    }
+
+    titleView.classList.add("diving");
+    rain.accelerate();
+
+    void (async () => {
+      await sleep(1200); // トンネルが急に始まらず、じわっと立ち上がる
+      await sleep(350); // 画面いっぱいに広がった状態をひと呼吸見せる
+
+      titleView.classList.add("fading");
+      if (titleBgm) void fadeOutAudio(titleBgm, 600); // 暗転(600ms)にあわせてタイトル曲もクロスフェードで消す
+      bgm.reveal();
+      await sleep(600); // ゆっくり暗転する
+
+      rain.stop();
+      rain.clear();
+      titleView.classList.add("hidden");
+      then();
+    })();
+  };
+
+  continueButton.addEventListener("click", () => beginDive(() => onStart("continue", "")));
+
+  // NEW GAME: 潜り込み演出のあと、いつものターミナル画面に寄せた識別名入力画面へ。
+  // ここで Enter を押すとデスクトップ起動シーケンスへ進む(空欄なら既定表記のまま)。
+  const showNameTerminal = (): void => {
+    const introLines = [
+      "LOKI OS 3.1.4",
+      "new session — no operator profile on this device.",
+      ...(hasSave ? ["warning: 既存の進行は、この新規セッションで上書きされます。"] : []),
+      "",
+      "識別名を入力してください（空欄可）。Enter で開始します。",
+    ];
+    let i = 0;
+    const typeNext = () => {
+      if (i >= introLines.length) {
+        nameTerminalInput.focus();
         return;
       }
+      const line = document.createElement("div");
+      line.className = "name-terminal__line";
+      if (introLines[i].startsWith("warning:")) line.classList.add("name-terminal__line--warn");
+      line.textContent = introLines[i];
+      nameTerminalScreen.insertBefore(line, nameTerminalRow);
+      nameTerminalScreen.scrollTop = nameTerminalScreen.scrollHeight;
+      i += 1;
+      window.setTimeout(typeNext, 110);
+    };
+    nameTerminal.classList.remove("hidden");
+    typeNext();
+  };
 
-      titleView.classList.add("diving");
-      rain.accelerate();
+  startButton.addEventListener("click", () => {
+    titleMenu.classList.add("hidden");
+    beginDive(showNameTerminal);
+  });
 
-      void (async () => {
-        await sleep(1200); // トンネルが急に始まらず、じわっと立ち上がる
-        await sleep(350); // 画面いっぱいに広がった状態をひと呼吸見せる
-
-        titleView.classList.add("fading");
-        if (titleBgm) void fadeOutAudio(titleBgm, 600); // 暗転(600ms)にあわせてタイトル曲もクロスフェードで消す
-        bgm.reveal();
-        await sleep(600); // ゆっくり暗転する
-
-        rain.stop();
-        rain.clear();
-        titleView.classList.add("hidden");
-        onDive();
-      })();
-    },
-    { once: true },
-  );
+  let nameSubmitted = false;
+  nameTerminalInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || nameSubmitted) return;
+    e.preventDefault();
+    nameSubmitted = true;
+    const name = nameTerminalInput.value.trim();
+    // 打ったコマンド行のように、入力を確定表示してから遷移する。
+    const echo = document.createElement("div");
+    echo.className = "name-terminal__line";
+    echo.textContent = `identify:~$ ${name}`;
+    nameTerminalScreen.insertBefore(echo, nameTerminalRow);
+    nameTerminalRow.classList.add("hidden");
+    window.setTimeout(() => {
+      nameTerminal.classList.add("hidden");
+      onStart("new", name);
+    }, 400);
+  });
 }
 
 // (Phase 5 Step 2+3: playMemoryHintSequence(旧ボス3クリア直後の /root/memory 探索への
@@ -695,6 +775,8 @@ interface EndingEpilogueDeps {
   chat: ChatManager;
   /** TRUE で表層 UI(ヘッダ + 各ビュー)を畳む。overlay が全画面を覆うので視覚的な保険。 */
   hideShell: () => void;
+  /** 到達エンディングを1周ぶんの記録として MetaProgress に積む(`docs/15` item 11)。 */
+  onEnding: (ending: Ending) => void;
 }
 
 /**
@@ -704,6 +786,7 @@ interface EndingEpilogueDeps {
  * (いずれも仮。トーン監修は別途)。
  */
 async function runEndingEpilogue(ending: Ending, deps: EndingEpilogueDeps): Promise<void> {
+  deps.onEnding(ending);
   if (ending === "contractor") {
     // CONTRACTOR: 残金振込 → Gareth から次の案件(`docs/13`。金額 / 文面は仮)。
     deps.bank.deposit("Gareth 最終案件 残金", 18000);
@@ -827,6 +910,17 @@ function main(): void {
   const trainingManager = new TrainingManager();
   // 上級者フラグ・検知ゲージ等の新規状態の集約先(design memo「セーブ・ニューゲーム」参照)。
   const gameState = new GameState();
+  // オートセーブ / ロード / 周回(`docs/15` §11 item 11)。`gameStarted` が true になって初めて保存する
+  // (タイトル画面のセットアップ中に走る showView("mail") で空のセーブを作らないためのガード)。
+  const saveManager = new SaveManager({
+    gameState,
+    session,
+    missions,
+    bank: bankManager,
+    chat: chatManager,
+    training: trainingManager,
+  });
+  let gameStarted = false;
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
   const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
   const staticNoise = new StaticNoiseOverlay(staticNoiseCanvas);
@@ -852,6 +946,21 @@ function main(): void {
     bank: bankManager,
     chat: chatManager,
     hideShell: () => root.classList.add("ending-shell-hidden"),
+    onEnding: (ending) => {
+      // 1周ぶんの要約を MetaProgress へ(`docs/06`。関係/行動選択の記録と archive 反映は後続 item)。
+      saveManager.appendRun({
+        ending,
+        playerName: gameState.data.playerName,
+        majorRelationshipChoices: {},
+        majorActionChoices: {},
+        trueDiscoveries: Object.entries(gameState.data.trueEvidence)
+          .filter(([, v]) => v)
+          .map(([k]) => k),
+        successorDiscoveries: [...gameState.data.observedTraceArtifacts],
+        afterWorkDestination: null,
+      });
+      saveManager.flush();
+    },
   };
   // True Endの証拠を初めて観測したときの一言解釈(`docs/08` Insight Notification、Phase 4)。
   const insightView = new InsightNotificationView({ toastEl: insightToast, bodyEl: insightToastBody });
@@ -889,6 +998,10 @@ function main(): void {
     if (mission.insightOnComplete) {
       insightView.show(mission.insightOnComplete);
     }
+  });
+  // ミッション完了は取りこぼしたくない節目なのでオートセーブを即スケジュールする(`docs/15` item 11)。
+  missions.onMissionCompleted(() => {
+    if (gameStarted) saveManager.scheduleSave();
   });
   const missionNav = new MissionNav({
     overlayEl: missionNavOverlay,
@@ -997,6 +1110,8 @@ function main(): void {
     bank.render();
     news.render();
     training.render();
+    // 画面遷移のたびにオートセーブをスケジュールする(実書き込みは 500ms デバウンス、`docs/15` item 11)。
+    if (gameStarted) saveManager.scheduleSave();
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
     // タップして初めてフォーカスされる。
   }
@@ -1350,15 +1465,38 @@ function main(): void {
     });
   }
 
-  setupTitleScreen(
-    () => {
-      void desktop.bootAndShow();
-      // BGMの再生開始(ENTERクリック時)と同時に、以後いつでもミュート切替できるようボタンを見せる。
+  // タブを閉じる / バックグラウンドに回す直前に、デバウンス待ちのセーブを取りこぼさず書き込む。
+  window.addEventListener("beforeunload", () => {
+    if (gameStarted) saveManager.flush();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (gameStarted && document.visibilityState === "hidden") saveManager.flush();
+  });
+
+  setupTitleScreen({
+    hasSave: saveManager.hasSave(),
+    onStart: (mode, playerName) => {
+      let restored = false;
+      if (mode === "continue") {
+        restored = saveManager.load();
+      }
+      if (!restored) {
+        // NEW GAME、または CONTINUE のロードに失敗 → まっさらから始める。
+        saveManager.clearSave();
+        gameState.data.playerName = playerName;
+      }
+      gameStarted = true;
+      // 復元 / 初期化した状態を全ビューへ反映してからデスクトップ起動シーケンスへ。
+      showView("mail");
+      void desktop.bootAndShow(gameState.data.playerName || undefined);
+      // 以後いつでもミュート切替できるようボタンを見せる。
       bgmToggle?.classList.remove("hidden");
+      // 開始直後にいちど保存しておく(NEW GAME は空セーブ、CONTINUE は現状の再書き込み)。
+      saveManager.scheduleSave();
     },
     bgm,
     titleBgm,
-    () => {
+    onTestModeActivated: () => {
       missions.testModeUnlockAll = true;
       // 本編では初回接触まで隠れている Nadia / Owen も、テストモードでは一覧に出す
       // (本編挙動とは分離。トーン調整パス 2026-09-07)。
@@ -1381,7 +1519,7 @@ function main(): void {
         },
       };
     },
-  );
+  });
 }
 
 main();
