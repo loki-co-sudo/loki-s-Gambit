@@ -92,8 +92,9 @@ export function openGarethFinalOffer(gs: GameState): boolean {
  * これ以降 AEGIS Final へは進まない(`docs/10` `docs/13`)。`resolveEnding` が
  * `garethChainStatus === "contractor"` を最優先で拾う。
  *
- * 重要: `final_offer` を経ていない呼び出しは no-op。
- * 旧 `gig-final-handoff` は現状この関数を呼ぶが、正式G_KEYではないため早期lockさせない。
+ * 重要: `final_offer` を経ていない呼び出しは no-op。Ch2 の Gareth 案件(chapter2.ts の
+ * g01〜g04)は `recordGarethCompletion` で `active` までしか進めない。CONTRACTOR は
+ * Ch7 で新規実装する正式な G_KEY(`openGarethFinalOffer` → `lockContractor`)だけが確定させる。
  */
 export function lockContractor(gs: GameState): boolean {
   if (gs.data.garethChainStatus !== "final_offer") return false;

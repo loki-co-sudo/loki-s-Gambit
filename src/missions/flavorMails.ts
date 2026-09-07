@@ -251,7 +251,8 @@ export const FLAVOR_MAILS: Mission[] = [
   // --- 本編中に届く未読メール。進行に同期していても、内容まで本編へ奉仕させない。 ---
   flavorMail({
     id: "flavor-story-01",
-    displayOrder: 25.1,
+    // 07/18 13:00 = g02-recon(25.5, 07/17 18:20)より後、persistence-check(26, 07/18 20:00)より前。
+    displayOrder: 25.7,
     timestamp: "07/18 13:00",
     fromName: "City Dental",
     from: "reminders@citydental.example",

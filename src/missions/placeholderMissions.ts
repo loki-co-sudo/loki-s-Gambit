@@ -91,10 +91,10 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   // M02 OPEN PORT / M03 FIRST REPORT は Phase 5 Step 5 unit 1 で本実装へ差し替え済み
   // (`chapter1.ts` の CHAPTER1_MISSIONS)。前提チェーンの1つ前は log-analysis のまま。
   // --- Chapter 2 SIDE JOBS ---
-  // M04 EXPOSED REPOSITORY は Phase 5 Step 5 unit 3 で本実装へ差し替え済み
-  // (`chapter2.ts` の CHAPTER2_MISSIONS)。前提チェーンの1つ前は m03-first-report のまま。
-  // (M05 EASY MONEY = gig-osint-intake / M06 PRIVILEGE = privilege-escalation /
-  //  Ch2 practice = persistence-check / K01 CLEAN TRACE = repeat-offender は既存ミッション)
+  // Chapter 2 SIDE JOBS は `chapter2.ts` の CHAPTER2_MISSIONS で本実装済み
+  // (M04 EXPOSED REPOSITORY / G01 EASY MONEY / M06 PRIVILEGE / G02〜G04)。
+  // 前提チェーンの1つ前は m03-first-report のまま。persistence-check(Ch2 practice)/
+  // repeat-offender(K01 CLEAN TRACE)は missionManager.ts の既存ミッション。
   // --- Chapter 3 SHADOW ---
   // M08 INCIDENT RESPONSE は Phase 5 Step 5 unit 4 で本実装へ差し替え済み
   // (`chapter3.ts` の CHAPTER3_MISSIONS、kind: "defense")。前提チェーンの1つ前は
@@ -162,5 +162,6 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
     displayOrder: 70,
     timestamp: "08/03 09:00",
   }),
-  // (G_KEY = gig-final-handoff ほか / FINAL LOKI'S GAMBIT = final-showdown は既存ミッション)
+  // (G_KEY は Ch7 で新規実装予定(旧 gig-* 連鎖は撤去済み)。
+  //  FINAL LOKI'S GAMBIT = final-showdown は missionManager.ts の既存ミッション)
 ];

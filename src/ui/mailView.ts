@@ -4,14 +4,6 @@ function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
-/** 移行期間中だけ missionManager.ts に残る旧 handler / Meridian メールをUIから完全に隠す。 */
-function isRetiredLegacyMission(mission: Mission): boolean {
-  return (
-    mission.mail.from === "handler@shadow-net.onion" ||
-    mission.mail.from.endsWith("@meridian-research.biz")
-  );
-}
-
 export class MailView {
   private selectedId: string | null = null;
 
@@ -24,7 +16,7 @@ export class MailView {
   render(): void {
     this.container.replaceChildren();
     const selected = this.selectedId
-      ? this.missions.missions.find((m) => m.id === this.selectedId && !isRetiredLegacyMission(m))
+      ? this.missions.missions.find((m) => m.id === this.selectedId)
       : undefined;
     if (selected && !(selected.accepted && !selected.completed)) {
       this.selectedId = null;
@@ -37,24 +29,17 @@ export class MailView {
     }
   }
 
+  /** 受信トレイのゲーティング判定。判定ロジック本体は `MissionManager.isInboxVisible` に
+   *  一本化しており(fixメモ D-2)、TERMINAL の `missions` コマンドと同じ結果になる。 */
   private isVisible(missionId: string): boolean {
-    const mission = this.missions.missions.find(
-      (m) => m.id === missionId && !isRetiredLegacyMission(m),
-    );
-    return !!mission && this.missions.isInboxVisible(missionId);
+    return this.missions.isInboxVisible(missionId);
   }
 
   private buildList(): HTMLElement {
     const wrapper = document.createElement("div");
     wrapper.className = "mail-app";
 
-    // 現行chapter2.tsが旧M06と同じ互換IDを持つため、旧送信元を落としてからIDも重複排除する。
-    const seen = new Set<string>();
-    const visibleMissions = this.missions.missions.filter((m) => {
-      if (isRetiredLegacyMission(m) || !this.isVisible(m.id) || seen.has(m.id)) return false;
-      seen.add(m.id);
-      return true;
-    });
+    const visibleMissions = this.missions.missions.filter((m) => this.isVisible(m.id));
 
     const header = document.createElement("div");
     header.className = "mail-app-header";
@@ -125,9 +110,7 @@ export class MailView {
   }
 
   private buildDetail(missionId: string): HTMLElement {
-    const mission = this.missions.missions.find(
-      (m) => m.id === missionId && !isRetiredLegacyMission(m),
-    );
+    const mission = this.missions.missions.find((m) => m.id === missionId);
     if (!mission) {
       this.selectedId = null;
       return this.buildList();

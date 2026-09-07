@@ -237,7 +237,9 @@ const G03_DIRECTORY: Mission = {
     subject: "アクセス引き継ぎ",
     preview: "古いアカウントが一つ必要になった。材料は前と同じ場所。",
     timestamp: "07/20 13:10",
-    displayOrder: 31,
+    // 受信トレイ順と世界内時刻を一致させる: 07/20 13:10 は flavor-story-02(31.1, 07/20 10:00)
+    // と k02-loki(32, 07/21 09:00)の間。前提 g02-recon(25.5)より後。
+    displayOrder: 31.2,
     body: [
       "古い環境の引き継ぎが止まってる。",
       "",
@@ -286,7 +288,9 @@ const G04_FOOTHOLD: Mission = {
     subject: "前の続き",
     preview: "t.abara の件。その情報で一つだけ確認してほしい。",
     timestamp: "07/24 16:55",
-    displayOrder: 40,
+    // 受信トレイ順(displayOrder 降順)と世界内時刻を一致させる: 07/24 16:55 は
+    // m11-cat-and-mouse(42, 07/24 09:00)と k03-old-habits(43, 07/25 09:00)の間。
+    displayOrder: 42.5,
     body: [
       "前の続き。",
       "",

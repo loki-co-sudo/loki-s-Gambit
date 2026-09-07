@@ -127,15 +127,12 @@ Garethは主人公を成長させる教師でも、悪へ誘う案内役でも�
 - G03
 - G04
 
-旧 `missionManager.ts` 内の `handler@shadow-net.onion` / `@meridian-research.biz` ブロックは、物理削除までの互換残骸としてコード上には残っている。
-
-ただし以下でプレイヤー可視面から除外済み。
-
-- `src/ui/mailView.ts`: 旧送信元メールを受信トレイ/詳細から除外。互換ID重複も排除。
-- `src/commands/mission.ts`: `missions` / `mail` / submit候補から旧送信元を除外。
-
-旧ブロックが存在することを、シナリオ/セリフの参照元にしてはいけない。
-最終的には `missionManager.ts` から物理削除し、旧テスト/READMEも現行IDへ同期する。
+旧 `missionManager.ts` 内の `handler@shadow-net.onion` / `@meridian-research.biz` ブロック
+(旧 `privilege-escalation` 重複 + `gig-osint-intake`〜`gig-final-handoff`)は
+**2026-09-07 に物理削除済み**。プレイヤー可視面の除外フィルタ(`mailView.ts` / `mission.ts` の
+`isRetiredLegacyMission`)と互換ID重複排除も一緒に撤去した。テスト(`missionChain` /
+`missionGraph` / `mission`)と README も現行 ID へ同期済み。詳細は
+`docs/15_実装ロードマップ.md` §6「runtime移行状態」。
 
 ## ルート安全柵
 
@@ -148,7 +145,7 @@ Ch2移行の残りを優先する。
 
 - K01 CLEAN TRACE の旧「巷でLokiと呼ばれる腕利き」説明を、観測事実中心へ低温化する。
 - persistence-check のMAIL/CHATをMaya/ARGUS側の実務文面へ寄せるか再確認する。
-- `missionManager.ts` 旧handler/Meridianブロックの物理撤去とテスト同期。
+- ~~`missionManager.ts` 旧handler/Meridianブロックの物理撤去とテスト同期。~~(2026-09-07 完了)
 - G_KEYはCh7/AEGIS Final直前にのみ新規実装し、G04から直接繋がない。
 
 その後、Ch6以降も同じ順序で「セリフ/進行監修 → コード → docs同期」を行う。

@@ -85,7 +85,7 @@ describe("missions command — 受信トレイのゲーティング (fixメモ D
       env.missions.markCompleted(id);
     }
     await runLine("missions", env.ctx);
-    expect(env.lines.join("\n")).toContain("特権昇格");
+    expect(env.lines.join("\n")).toContain("権限設定レビュー");
   });
 
   it("accept() しても、前提未完了なら missions には出さない(mailコマンドが依存する不変条件)", async () => {
@@ -203,8 +203,8 @@ describe("Chapter 2 M04 EXPOSED REPOSITORY (Phase 5 Step 5 unit 3)", () => {
     env.missions.accept("m04-exposed-repo");
     await runLine("submit /backup", env.ctx);
     expect(m(env, "m04-exposed-repo")?.completed).toBe(false);
-    // 無害パスの誤答には「実害はない」と返す。
-    expect(env.lines.join("\n")).toContain("実害はない");
+    // 無害パスの誤答には「今回の報告対象ではない」と返す(採点調ではなく次に確認すべき事実を返す)。
+    expect(env.lines.join("\n")).toContain("今回の報告対象ではない");
     await runLine("submit /.git", env.ctx);
     expect(m(env, "m04-exposed-repo")?.completed).toBe(true);
   });
@@ -214,7 +214,7 @@ describe("Chapter 2 M04 EXPOSED REPOSITORY (Phase 5 Step 5 unit 3)", () => {
     env.missions.accept("m04-exposed-repo");
     await runLine("submit .git", env.ctx);
     expect(m(env, "m04-exposed-repo")?.completed).toBe(false);
-    expect(env.lines.join("\n")).toContain("submit /.git");
+    expect(env.lines.join("\n")).toContain("パス形式");
   });
 
   it("依頼者は Maya チャンネル、前提は m03-first-report、本編スパインの id/表示順を維持", () => {
@@ -933,8 +933,9 @@ describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
     const visibleIds = () => chat.channels.filter((c) => !c.hidden).map((c) => c.id);
     expect(visibleIds()).not.toContain("nadia");
     expect(visibleIds()).not.toContain("owen");
-    // maya / jack / security-team は最初から見える。
-    expect(visibleIds()).toEqual(expect.arrayContaining(["maya", "jack", "security-team"]));
+    // maya / jack は最初から見える。security-team も初回接触前は hidden(監修: 初回接触前CHAT非表示)。
+    expect(visibleIds()).toEqual(expect.arrayContaining(["maya", "jack"]));
+    expect(visibleIds()).not.toContain("security-team");
 
     chat.addMessage("nadia", "はじめまして。");
     expect(visibleIds()).toContain("nadia");
@@ -987,7 +988,7 @@ describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
       expect(text.includes(w), `M08 に断定表現 "${w}" が残っている`).toBe(false);
     }
     // タイミングが近いことには触れてよい(時系列の事実)。
-    expect(text).toContain("数日後");
+    expect(text).toContain("数日");
   });
 
   it("missionClearLabelFor は kind / id から非空ラベルを返す(全ミッションで total)", () => {

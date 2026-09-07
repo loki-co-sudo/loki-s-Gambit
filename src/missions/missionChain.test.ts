@@ -11,7 +11,8 @@ import { GameState, resolveEnding } from "../state/gameState";
 /**
  * Phase 5 Step 4 チェックポイントの土台テスト。ブラウザ通しプレイの前に、
  *  (1) 本編スパインを頭から順に完了させると、次のミッションが受信トレイに現れる（詰みなし）
- *  (2) gig 連鎖を全部 `submit` で完遂すると `resolveEnding` が "contractor" を返す
+ *  (2) Ch2 の Gareth 案件(g01〜g04)を全部 `submit` で完遂しても、`resolveEnding` は
+ *      "normal" のまま(CONTRACTOR lock は Ch7 の正式 G_KEY だけ、docs/16 ルート安全柵)
  * をコード側で保証する。ブラウザ実プレイはこれが通っている前提で「実際に画面で見えるか」を確認する。
  */
 
@@ -82,28 +83,28 @@ describe("mission chain — Step 4 チェックポイント", () => {
     }
   });
 
-  it("gig 連鎖を全部 submit で完遂すると resolveEnding が contractor を返す", async () => {
+  it("Ch2 の Gareth 案件(g01〜g04)を全部 submit しても contractor には lock しない(active 止まり)", async () => {
+    // 監修方針(docs/16「ルート安全柵」/ roadmap §1.5): CONTRACTOR lock は Ch7 の正式な
+    // G_KEY final offer を経たときだけ。Ch2 の g01〜g04 完遂は garethChainStatus を
+    // active に進めるだけで、resolveEnding は normal のまま。
     const gameState = new GameState();
     const { ctx, missions } = createCtx(gameState);
-    // gig 連鎖の前提 `m04-exposed-repo` までを完了扱いにする（本編側）。
+    // Gareth 案件の前提 `m04-exposed-repo` までを完了扱いにする（本編側）。
     for (const id of ["onboarding", "oliver-archive-hunt", "defense-tutorial", "log-analysis", "m02-open-port", "m03-first-report", "m04-exposed-repo"]) {
       missions.markCompleted(id);
     }
     const gigChain: Array<[string, string]> = [
-      ["gig-osint-intake", "RELAY-4471"],
-      ["gig-recon-sweep", "/vpn-portal"],
-      ["gig-directory-pull", "t.abara"],
-      ["gig-vpn-foothold", "10.0.9.0/24"],
-      ["gig-config-exfil", "TDS-VAULT-0417"],
-      ["gig-agent-install", "AGENT-88F1-SYNC"],
-      ["gig-final-handoff", "PKG-7734-COMPLETE"],
+      ["g01-easy-money", "RELAY-4471"],
+      ["g02-recon", "/vpn-portal"],
+      ["g03-directory", "t.abara"],
+      ["g04-foothold", "10.0.9.0/24"],
     ];
     for (const [id, answer] of gigChain) {
       missions.accept(id);
       await runLine(`submit ${answer}`, ctx);
       expect(missions.missions.find((m) => m.id === id)?.completed, `${id} が完了していない`).toBe(true);
     }
-    expect(gameState.data.garethChainStatus).toBe("contractor");
-    expect(resolveEnding(gameState)).toBe("contractor");
+    expect(gameState.data.garethChainStatus).toBe("active");
+    expect(resolveEnding(gameState)).toBe("normal");
   });
 });

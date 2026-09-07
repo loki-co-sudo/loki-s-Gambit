@@ -1,16 +1,4 @@
 import { Command } from "../shell/context";
-import type { Mission } from "../missions/missionManager";
-
-/**
- * 旧 Ch2 / Meridian 実装は物理削除までの移行期間だけ missionManager.ts に残る。
- * プレイヤー可視面では現行 SoT の chapter2.ts だけを使うため、ここで退役済み送信元を除外する。
- */
-function isRetiredLegacyMission(mission: Mission): boolean {
-  return (
-    mission.mail.from === "handler@shadow-net.onion" ||
-    mission.mail.from.endsWith("@meridian-research.biz")
-  );
-}
 
 export const submit: Command = {
   name: "submit",
@@ -23,9 +11,7 @@ export const submit: Command = {
     {
       label: "解答",
       getChoices: (ctx) => {
-        const candidates = ctx.missions.missions.filter(
-          (m) => !isRetiredLegacyMission(m) && m.accepted && !m.completed && m.submit,
-        );
+        const candidates = ctx.missions.missions.filter((m) => m.accepted && !m.completed && m.submit);
         const pool = new Set(candidates.flatMap((m) => [m.submit!.answer, ...(m.submit!.decoys ?? [])]));
         const discovered = ctx.gameState?.data.discoveredAnswers ?? [];
         return discovered.filter((value) => pool.has(value));
@@ -74,12 +60,10 @@ export const missionsCmd: Command = {
   name: "missions",
   summary: "ミッション一覧と進捗を表示する",
   run(_args, ctx) {
-    // flavor mail(kind: "info")と退役済みCh2/Meridianを除外し、受信トレイと同じゲーティングを使う。
+    // flavor mail(kind: "info")は受注・完了の概念を持たない読み物メールのため除外。
+    // 受信トレイのゲーティング(isInboxVisible)を通ったものだけ表示する(fixメモ D-2)。
     const visible = ctx.missions.missions.filter(
-      (m) =>
-        m.kind !== "info" &&
-        !isRetiredLegacyMission(m) &&
-        ctx.missions.isInboxVisible(m.id),
+      (m) => m.kind !== "info" && ctx.missions.isInboxVisible(m.id),
     );
     if (visible.length === 0) {
       ctx.print("表示できるミッションはありません。");
@@ -97,9 +81,7 @@ export const mailCmd: Command = {
   name: "mail",
   summary: "受注中のミッションのメール本文を表示する",
   run(_args, ctx) {
-    const active = ctx.missions.missions.filter(
-      (m) => !isRetiredLegacyMission(m) && m.accepted && !m.completed,
-    );
+    const active = ctx.missions.missions.filter((m) => m.accepted && !m.completed);
     if (active.length === 0) {
       ctx.print("現在受注中のミッションはありません。MAILで確認してください。");
       return;
