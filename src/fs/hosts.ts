@@ -1,6 +1,7 @@
 import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
+import { createArgusWebhostFileSystem } from "./argusWebhost";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createCorpsecFusionFileSystem } from "./corpsecFusion";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
@@ -224,6 +225,20 @@ export const HOSTS: HostDef[] = [
     sshUser: "analyst",
     sshPassword: "Corpsec-Fusion-2026",
     buildFs: createCorpsecFusionFileSystem,
+  },
+  {
+    // M14 WEB INCIDENT 用。Maya (ARGUS) の顧客の小さな公開サイト (nginx + PHP-FPM)。
+    // ホスティング業者から webshell 混入の連絡が来た状態。SSH 認証情報は依頼メール本文
+    // (ARGUS が発行した調査用アカウント。hydra は使わない)。80 は公開サイトなので開けてある。
+    ip: "10.0.2.47",
+    hostname: "argus-webhost",
+    ports: [
+      { port: 22, service: "ssh" },
+      { port: 80, service: "http" },
+    ],
+    sshUser: "webadmin",
+    sshPassword: "Argus-WebHost-2026",
+    buildFs: createArgusWebhostFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。

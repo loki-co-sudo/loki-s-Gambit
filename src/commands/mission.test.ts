@@ -9,7 +9,7 @@ import { PLACEHOLDER_MISSIONS } from "../missions/placeholderMissions";
 import { HOSTS } from "../fs/hosts";
 import { createDropzoneFileSystem } from "../fs/dropzone";
 import { createCorpsecIntelFileSystem } from "../fs/corpsecIntel";
-import { GameState } from "../state/gameState";
+import { GameState, recordDiscoveredAnswers } from "../state/gameState";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -411,6 +411,151 @@ describe("Chapter 5 K04 THE GAMBIT (Phase 5 Step 5 unit 13)", () => {
     for (const w of ["プレースホルダー", "未実装", "K04", "M13", "罠", "跳躍", "時間が飛"]) {
       expect(text.includes(w), `K04 の本文に "${w}" が混入`).toBe(false);
     }
+  });
+});
+
+describe("Chapter 6 M14 WEB INCIDENT", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const m14 = () => new MissionManager().missions.find((x) => x.id === "m14-web-incident");
+
+  it("submit thumb.php で完了、投稿口 avatar-upload.php は不正解で「入口」と補正する", async () => {
+    const env = createTestContext();
+    env.missions.accept("m14-web-incident");
+    await runLine("submit avatar-upload.php", env.ctx);
+    expect(m(env, "m14-web-incident")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("投稿口");
+    await runLine("submit thumb.php", env.ctx);
+    expect(m(env, "m14-web-incident")?.completed).toBe(true);
+  });
+
+  it("正規の画像(profile_9f3c.png)は不正解で「画像」とアクセスパターンを見るよう促す", async () => {
+    const env = createTestContext();
+    env.missions.accept("m14-web-incident");
+    await runLine("submit profile_9f3c.png", env.ctx);
+    expect(m(env, "m14-web-incident")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("画像");
+  });
+
+  it("接続元 IP を submit すると「IP だ」と補正する", async () => {
+    const env = createTestContext();
+    env.missions.accept("m14-web-incident");
+    await runLine("submit 203.0.113.42", env.ctx);
+    expect(m(env, "m14-web-incident")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("接続元 IP");
+  });
+
+  it("誤答の system 文に「不正解:」「惜しい:」の採点調プレフィックスを使わない", () => {
+    const cfg = m14()!.submit!;
+    for (const flag of ["avatar-upload.php", "profile_9f3c.png", "203.0.113.42", "foo.php"]) {
+      const msg = cfg.incorrectMessage(flag);
+      expect(msg.startsWith("不正解:"), `"${flag}" の誤答文が採点調`).toBe(false);
+      expect(msg.startsWith("惜しい:"), `"${flag}" の誤答文が採点調`).toBe(false);
+    }
+  });
+
+  it("依頼者は Maya、前提は k04-the-gambit、id/表示順/報酬を維持し仮ミッション一覧から外れている", () => {
+    const mission = m14();
+    expect(mission?.mail.from).toBe("maya.whitmore@argus-sec.example");
+    expect(mission?.submit?.successChat?.channelId).toBe("maya");
+    expect(mission?.requiresMissionId).toBe("k04-the-gambit");
+    expect(mission?.mail.displayOrder).toBe(60);
+    expect(mission?.submit?.answer).toBe("thumb.php");
+    expect(mission?.submit?.reward).toBe(350);
+    // independent モードでも access.log / ls から解答トークンが拾えるので briefing 自動表示は不要。
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m14-web-incident")).toBe(false);
+    // プレイヤー可視テキストにスロット符牒・時間跳躍を出さない(Ch6 は日常業務トーン)。
+    const text = [
+      ...(mission?.briefing ?? []),
+      ...(mission?.mail.body ?? []),
+      mission?.mail.subject ?? "",
+      mission?.mail.preview ?? "",
+      mission?.title ?? "",
+      mission?.submit?.successChat?.text ?? "",
+    ].join("\n");
+    for (const w of ["プレースホルダー", "未実装", "M14", "K04", "時間が飛", "跳躍", "失神", "疲労"]) {
+      expect(text.includes(w), `M14 の外向きテキストに "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("argus-webhost (10.0.2.47) の VFS が M14 の前提を満たす(3トークン literal / webshell に eval / Trace マーカー無し)", () => {
+    const host = HOSTS.find((h) => h.hostname === "argus-webhost");
+    expect(host?.ip).toBe("10.0.2.47");
+    const vfs = host!.buildFs();
+    const accessLog = vfs.readFile("/var/log/nginx/access.log");
+    expect(accessLog.ok).toBe(true);
+    const shell = vfs.readFile("/var/www/html/uploads/thumb.php");
+    expect(shell.ok).toBe(true);
+    const avatar = vfs.readFile("/var/www/html/account/avatar-upload.php");
+    expect(avatar.ok).toBe(true);
+    const png = vfs.readFile("/var/www/html/uploads/profile_9f3c.png");
+    expect(png.ok).toBe(true);
+    // submit ビルダー(independent)は discoveredAnswers にある値しか出せない。
+    // 3トークンはすべて access.log 本文に literal で現れる必要がある。
+    const logText = accessLog.ok ? accessLog.content : "";
+    for (const token of ["thumb.php", "avatar-upload.php", "profile_9f3c.png"]) {
+      expect(logText.includes(token), `access.log に "${token}" が literal で無い`).toBe(true);
+    }
+    // webshell は攻撃者入力を実行する(cat で一目で分かる)。正規ハンドラには eval が無い。
+    const shellText = shell.ok ? shell.content : "";
+    expect(shellText).toContain("eval($_POST[");
+    const avatarText = avatar.ok ? avatar.content : "";
+    expect(avatarText.includes("eval("), "正規の avatar-upload.php に eval が混入").toBe(false);
+    // Ch6 に Successor Trace マーカーは置かない。
+    const allFiles = [logText, shellText, avatarText, png.ok ? png.content : ""].join("\n");
+    for (const marker of ["keep-reversible", "static-second-hop", "phase-locked"]) {
+      expect(allFiles.includes(marker), `argus-webhost に Trace マーカー "${marker}" が混入`).toBe(false);
+    }
+  });
+
+  it("解答/decoy が他ミッションの解答・decoy と部分文字列衝突しない(両方向)", () => {
+    const mine = ["thumb.php", "avatar-upload.php", "profile_9f3c.png"];
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "m14-web-incident" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of mine) {
+      for (const b of others) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+  });
+
+  it("access.log を1行ずつ scan すると、独立モードの submit 候補が M14 の3トークンちょうどになる", () => {
+    // independent モードの submit ビルダー(commands/mission.ts の getChoices)は
+    // discoveredAnswers ∩ (受注中ミッションの answer+decoy プール) を候補に出す。
+    // scanLine と同じ candidates(全 submit ミッションの answer+decoy)で access.log を
+    // 舐めたとき、M14 のプールに入るのはちょうど3トークンで、他ミッションの解答は
+    // 1つも紛れ込まないことを固定する。
+    const mgr = new MissionManager();
+    const candidates = mgr.missions
+      .filter((x) => x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])]);
+    const vfs = HOSTS.find((h) => h.hostname === "argus-webhost")!.buildFs();
+    const log = vfs.readFile("/var/log/nginx/access.log");
+    expect(log.ok).toBe(true);
+    const gs = new GameState();
+    for (const line of (log.ok ? log.content : "").split("\n")) {
+      recordDiscoveredAnswers(gs, line, candidates);
+    }
+    const m14pool = new Set([
+      mgr.missions.find((x) => x.id === "m14-web-incident")!.submit!.answer,
+      ...mgr.missions.find((x) => x.id === "m14-web-incident")!.submit!.decoys!,
+    ]);
+    const offered = gs.data.discoveredAnswers.filter((v) => m14pool.has(v));
+    expect(new Set(offered)).toEqual(new Set(["thumb.php", "avatar-upload.php", "profile_9f3c.png"]));
+    // access.log の本文が他ミッションの「正解」を literal で含まないこと。
+    // (scanLine の記録側は全 submit ミッションの decoy まで広く舐める設計なので、
+    //  2〜3文字の decoy が timestamp 等に偶然一致するのは許容。ここで固定するのは
+    //  「VFS に他ミッションの答えを紛れ込ませない」という本質的な制約。)
+    const foreignAnswers = mgr.missions
+      .filter((x) => x.id !== "m14-web-incident" && x.submit)
+      .map((x) => x.submit!.answer)
+      .filter((a) => a.length >= 4);
+    const leaked = foreignAnswers.filter((a) => gs.data.discoveredAnswers.includes(a));
+    expect(leaked, `access.log に他ミッションの正解が混入: ${leaked.join(", ")}`).toEqual([]);
   });
 });
 

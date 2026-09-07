@@ -3,6 +3,7 @@ import { CHAPTER2_MISSIONS } from "./chapter2";
 import { CHAPTER3_MISSIONS } from "./chapter3";
 import { CHAPTER4_MISSIONS } from "./chapter4";
 import { CHAPTER5_MISSIONS } from "./chapter5";
+import { CHAPTER6_MISSIONS } from "./chapter6";
 import { FLAVOR_MAILS } from "./flavorMails";
 import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
@@ -362,6 +363,10 @@ export class MissionManager {
     // M13 CORRELATION(`m13-correlation`、unit 12。新規ホスト corpsec-fusion、submit TA-0019。
     // 3指標の相関 = K04 の餌。successorTrace 非依存)。詳細は `chapter5.ts`。
     ...CHAPTER5_MISSIONS.map((m) => ({ ...m })),
+    // Chapter 6 INDEPENDENT: M14 WEB INCIDENT(`m14-web-incident`、依頼者 Maya、
+    // 新規ホスト argus-webhost 10.0.2.47、submit thumb.php。K04 後の日常業務トーン、
+    // Successor/Hidden 観測点なし)。詳細は `chapter6.ts`。
+    ...CHAPTER6_MISSIONS.map((m) => ({ ...m })),
     {
       id: "persistence-check",
       title: "追加調査: target-serverの置き土産",
