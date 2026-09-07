@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GameState } from "./gameState";
 import {
+  advanceGarethArrest,
   lockContractor,
   lockRoute,
   openGarethFinalOffer,
@@ -131,5 +132,36 @@ describe("Gareth chain(docs/13)", () => {
     recordGarethSkip(gs);
     expect(openGarethFinalOffer(gs)).toBe(false);
     expect(gs.data.garethChainStatus).toBe("arrest_pending");
+  });
+
+  it("advanceGarethArrest: arrest_pending → arrested、以降 CONTRACTOR は不可", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    recordGarethSkip(gs);
+    recordGarethSkip(gs);
+    expect(advanceGarethArrest(gs)).toBe(true);
+    expect(gs.data.garethChainStatus).toBe("arrested");
+    // 2回目は no-op(冪等)。
+    expect(advanceGarethArrest(gs)).toBe(false);
+    // arrested からは final_offer も contractor も開かない。
+    expect(openGarethFinalOffer(gs)).toBe(false);
+    expect(lockContractor(gs)).toBe(false);
+  });
+
+  it("advanceGarethArrest: arrest_pending 以外では no-op", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    expect(advanceGarethArrest(gs)).toBe(false);
+    expect(gs.data.garethChainStatus).toBe("active");
+  });
+
+  it("1回スルー → gig 完遂でカウンタ0 → arrest_pending にならない(復帰可能)", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    recordGarethSkip(gs);
+    recordGarethCompletion(gs); // gig を1本やった
+    recordGarethSkip(gs); // これで通算2回目だが連続ではない
+    expect(gs.data.garethChainStatus).toBe("active");
+    expect(gs.data.garethConsecutiveSkips).toBe(1);
   });
 });

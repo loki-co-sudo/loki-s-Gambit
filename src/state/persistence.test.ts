@@ -107,6 +107,36 @@ describe("MissionManager snapshot / restore", () => {
     b.restoreRunState([{ id: "does-not-exist", accepted: true, completed: true, read: true, onAcceptFired: true }]);
     expect(b.missions.every((m) => !m.completed)).toBe(true);
   });
+
+  it("retired フラグをラウンドトリップし、retired ミッションは受信トレイに出ない", () => {
+    const a = new MissionManager();
+    a.markCompleted("onboarding");
+    a.markCompleted("oliver-archive-hunt");
+    a.markCompleted("defense-tutorial");
+    a.markCompleted("log-analysis");
+    a.markCompleted("m02-open-port");
+    a.markCompleted("m03-first-report");
+    a.markCompleted("m04-exposed-repo");
+    // ここで g01-easy-money が受注可能に。
+    expect(a.isInboxVisible("g01-easy-money")).toBe(true);
+    expect(a.hasPendingGig()).toBe(true);
+
+    const retired = a.retireUnstartedGigs();
+    expect(retired).toBeGreaterThan(0);
+    expect(a.isInboxVisible("g01-easy-money")).toBe(false);
+    expect(a.hasPendingGig()).toBe(false);
+
+    const b = new MissionManager();
+    b.restoreRunState(JSON.parse(JSON.stringify(a.snapshotRunState())));
+    expect(b.missions.find((m) => m.id === "g01-easy-money")!.retired).toBe(true);
+  });
+
+  it("retireUnstartedGigs は受注済み / 完了済みの gig は撤収しない", () => {
+    const a = new MissionManager();
+    a.accept("g01-easy-money");
+    a.retireUnstartedGigs();
+    expect(a.missions.find((m) => m.id === "g01-easy-money")!.retired).toBeFalsy();
+  });
 });
 
 describe("VirtualFileSystem replaceState", () => {

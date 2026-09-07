@@ -159,6 +159,20 @@ export const CONTROL_SESSION_LOG = `[controller] 23:41:02  pause
 [controller] 23:43:19  subject resumed. no operator note.
 `;
 
+/**
+ * CONTROL ログ本文。NEW GAME の識別名(`GameState.data.playerName`、`docs/15` item 12)が
+ * あれば最終行の "no operator note" を "operator handle: <name>" に差し替える
+ * (P960 の制御記録に主人公の名が載っている、という True ルートの含み。空なら従来どおり)。
+ * 判定に使うマーカー `assistance.profile = reduced` は不変。
+ */
+export function controlSessionLog(playerName = ""): string {
+  if (!playerName) return CONTROL_SESSION_LOG;
+  return CONTROL_SESSION_LOG.replace(
+    "subject resumed. no operator note.",
+    `subject resumed. operator handle: ${playerName}.`,
+  );
+}
+
 // 偽next(design memo「途中に行き止まりの偽next」)。トーンは本物と同じ「個人的な独白」
 // だが、内容自体は他愛のない話に終始し、この先にnextは無い(見分け方は中身の意味ではなく
 // 構造——奥に何も続かない、という事実そのもの)。

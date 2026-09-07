@@ -61,8 +61,22 @@ INC-2026-014  ○     ○     ○    自社監視サーバー。先の封じ込�
 明確に分かれる。指標が1つだけ偶然一致する事案は無かった。
 `;
 
-// On-path。corpsec の統合評価。仮説3案 + 判定 + 前向きの一文 + 出典の種。
-const ASSESSMENT = `# 統合評価 — 「ロキ」関連事案
+/**
+ * On-path。corpsec の統合評価。仮説3案 + 判定 + 前向きの一文 + 出典の種。
+ * 「出典」節は NEW GAME の識別名(`GameState.data.playerName`、`docs/15` item 12)を織り込む:
+ * 3指標を報告した「外部協力者」= 主人公なので、識別名があれば handle として1度だけ出す
+ * (K04 が主人公を狙う理由の種。明言はしない)。空なら従来どおり匿名。
+ */
+function buildAssessment(playerName: string): string {
+  const source = playerName
+    ? `- 本評価で用いた3指標は、それぞれ別の照合作業で、同一の外部協力者(handle: ${playerName})から
+  報告された。事案横断での統合は、その協力者の観点に依っている。`
+    : `- 本評価で用いた3指標は、それぞれ別の照合作業で、同一の外部協力者から報告された。
+  事案横断での統合は、その協力者の観点に依っている。`;
+  return ASSESSMENT_HEAD + source + ASSESSMENT_TAIL;
+}
+
+const ASSESSMENT_HEAD = `# 統合評価 — 「ロキ」関連事案
 
 ## 仮説
 - H1 (TA-0019): 単一の行為者。3指標は同一人物の運用上の癖であり、手口(侵入経路)が
@@ -83,8 +97,9 @@ const ASSESSMENT = `# 統合評価 — 「ロキ」関連事案
   なる可能性が高い。監視を厚くすること。
 
 ## 出典
-- 本評価で用いた3指標は、それぞれ別の照合作業で、同一の外部協力者から報告された。
-  事案横断での統合は、その協力者の観点に依っている。
+`;
+
+const ASSESSMENT_TAIL = `
 
 ## 提出
 - マトリクスが支持する仮説の脅威プロファイル ID を submit で報告すること
@@ -101,14 +116,14 @@ INC-2024-198  2024-05  小売 EC            別件(金銭目的、指標なし)
 INC-2023-140  2023-08  大学研究網         別件(署名別人、指標なし)
 `;
 
-export function createCorpsecFusionFileSystem(): VirtualFileSystem {
+export function createCorpsecFusionFileSystem(playerName = ""): VirtualFileSystem {
   const root = dir("/", [
     dir("srv", [
       dir("fusion", [
         dir("loki", [
           file("README.txt", README),
           file("matrix.md", MATRIX),
-          file("assessment.md", ASSESSMENT),
+          file("assessment.md", buildAssessment(playerName)),
           file("incidents.csv", INCIDENTS),
         ]),
       ]),

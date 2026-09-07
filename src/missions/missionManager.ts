@@ -67,6 +67,10 @@ export interface Mission {
   completed: boolean;
   /** メール詳細を開いたかどうか(既読)。ミッション受注(accepted)とは別の契機。 */
   read: boolean;
+  /** 撤収済み = 受信トレイに出さない(2026-09-07新設)。Gareth 逮捕(`arrest_pending` → `arrested`、
+   *  `docs/13`)で、未受注のまま残っていた Gareth gig を OFFLINE 化するのに使う。
+   *  受注済み / 完了済みのミッションには立てない。 */
+  retired?: boolean;
   /** 省略時は既存の攻撃/ログ解析ミッション(TERMINAL)。"defense"は防御コンソールを起動する。
    *  "info"は受注・完了の概念を持たない読み物メール(2026-07-28新設、flavor mail)。
    *  MAIL上では「▶ ミッション開始」を出さず、既読/未読の切り替えのみで完結する。 */
@@ -175,10 +179,30 @@ export class MissionManager {
   isInboxVisible(missionId: string): boolean {
     const mission = this.missions.find((m) => m.id === missionId);
     if (!mission) return false;
+    if (mission.retired) return false; // Gareth 逮捕で撤収した gig(teston でも出さない)
     if (this.testModeUnlockAll) return true;
     const done = (id: string | undefined): boolean =>
       id === undefined || (this.missions.find((m) => m.id === id)?.completed ?? false);
     return done(mission.requiresMissionId) && done(mission.requiresAlsoMissionId);
+  }
+
+  /** Gareth 逮捕時に、未受注・未完了のまま残っている gig を撤収する(`docs/13`)。撤収した件数を返す。 */
+  retireUnstartedGigs(): number {
+    let n = 0;
+    for (const m of this.missions) {
+      if (m.isGig && !m.accepted && !m.completed && !m.retired) {
+        m.retired = true;
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  /** 受注可能な状態で放置されている Gareth gig があるか(スパイン checkpoint での skip 判定用)。 */
+  hasPendingGig(): boolean {
+    return this.missions.some(
+      (m) => m.isGig && !m.accepted && !m.completed && !m.retired && this.isInboxVisible(m.id),
+    );
   }
 
   private notifyCompleted(mission: Mission): void {
@@ -801,6 +825,7 @@ export class MissionManager {
       completed: m.completed,
       read: m.read,
       onAcceptFired: m.onAcceptFired ?? false,
+      retired: m.retired ?? false,
     }));
   }
 
@@ -819,6 +844,7 @@ export class MissionManager {
       m.completed = s.completed;
       m.read = s.read;
       m.onAcceptFired = s.onAcceptFired;
+      m.retired = s.retired ?? false;
     }
   }
 }
@@ -830,4 +856,5 @@ export interface MissionRunState {
   completed: boolean;
   read: boolean;
   onAcceptFired: boolean;
+  retired?: boolean;
 }

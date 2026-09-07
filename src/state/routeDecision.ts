@@ -73,9 +73,10 @@ export function recordGarethCompletion(gs: GameState): void {
 }
 
 /**
- * Gareth の案件を1回スルーした(次のメイン進行 checkpoint を越えた時点で呼ぶ想定。
- * メールを閉じた瞬間ではない——後で受けるつもりのプレイヤーを誤判定しないため、`docs/13`)。
- * 2回連続で `arrest_pending`(数ミッション後に NEWS 摘発 → OFFLINE、遷移は後続 Step)。
+ * Gareth の案件を1回スルーした(本編スパインの checkpoint = 非 gig ミッションを1本完了した時点で、
+ * 受注可能な Gareth gig を放置していたら呼ぶ。メールを閉じた瞬間ではない——後で受けるつもりの
+ * プレイヤーを誤判定しないため、`docs/13`)。2回連続で `arrest_pending`。
+ * gig を1本でも完遂すれば `recordGarethCompletion` がカウンタを0へ戻す(= 復帰可能)。
  */
 export function recordGarethSkip(gs: GameState): void {
   if (gs.data.garethChainStatus !== "active") return;
@@ -83,6 +84,18 @@ export function recordGarethSkip(gs: GameState): void {
   if (gs.data.garethConsecutiveSkips >= 2) {
     gs.data.garethChainStatus = "arrest_pending";
   }
+}
+
+/**
+ * `arrest_pending` を `arrested` へ進める(`arrest_pending` になった後、次の checkpoint で呼ぶ想定。
+ * `docs/13`「数ミッション後に NEWS 摘発 → OFFLINE」)。実際の NEWS / CHAT / 残り gig の撤収は
+ * 呼び出し元(main.ts)が行う。確定できたら true(冪等)。
+ * `arrested` になると `openGarethFinalOffer` / `lockContractor` は永久に false = CONTRACTOR 不可。
+ */
+export function advanceGarethArrest(gs: GameState): boolean {
+  if (gs.data.garethChainStatus !== "arrest_pending") return false;
+  gs.data.garethChainStatus = "arrested";
+  return true;
 }
 
 /**

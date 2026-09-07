@@ -10,7 +10,7 @@ import {
   createShockBossScenario,
   DefenseScenario,
 } from "./defense/engine";
-import { CONTROL_LOG_PATH, CONTROL_SESSION_LOG, createInitialFileSystem } from "./fs/world";
+import { controlSessionLog, CONTROL_LOG_PATH, createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "./missions/chapter1";
 import { ChatManager } from "./missions/chatManager";
@@ -19,7 +19,7 @@ import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
 import { decayDetectionGauge, GameState, resolveEnding } from "./state/gameState";
-import { lockRoute } from "./state/routeDecision";
+import { advanceGarethArrest, lockRoute, recordGarethSkip } from "./state/routeDecision";
 import { SaveManager } from "./state/saveManager";
 import { sleep } from "./util/sleep";
 import { BankView } from "./ui/bankView";
@@ -1000,8 +1000,27 @@ function main(): void {
     }
   });
   // ミッション完了は取りこぼしたくない節目なのでオートセーブを即スケジュールする(`docs/15` item 11)。
-  missions.onMissionCompleted(() => {
-    if (gameStarted) saveManager.scheduleSave();
+  // あわせて Gareth chain の「スルー」判定をここで行う(`docs/13` / `docs/15` §9)。本編スパインの
+  // checkpoint = 非 gig ミッションを1本完了した時点で、受注可能な Gareth gig を放置していたら skip。
+  missions.onMissionCompleted((mission) => {
+    if (!gameStarted) return;
+    saveManager.scheduleSave();
+    if (mission.isGig) return; // gig 自体の完了は checkpoint ではない(スルーの逆)
+    const d = gameState.data;
+    if (d.garethChainStatus === "arrest_pending") {
+      // arrest_pending のまま次の checkpoint を越えた = 逮捕成立。Gareth OFFLINE。
+      if (advanceGarethArrest(gameState)) {
+        missions.retireUnstartedGigs();
+        chatManager.addMessage(
+          "gig-broker",
+          "……こっちの都合で、しばらく連絡できなくなる。受けかけの話は無し。あとは自分でやれ。",
+        );
+        saveManager.scheduleSave();
+      }
+    } else if (d.garethChainStatus === "active" && missions.hasPendingGig()) {
+      recordGarethSkip(gameState);
+      saveManager.scheduleSave();
+    }
   });
   const missionNav = new MissionNav({
     overlayEl: missionNavOverlay,
@@ -1315,7 +1334,7 @@ function main(): void {
               gameState.data.assistanceMode = "independent";
               // CONTROL(True Endの証拠、`docs/07`)はショックの制御側の記録なので、ここで
               // 初めて自分のマシンに出現させる(それ以前に見えると中央ギミックのリーク)。
-              session.baseVfs.writeFile(CONTROL_LOG_PATH, CONTROL_SESSION_LOG);
+              session.baseVfs.writeFile(CONTROL_LOG_PATH, controlSessionLog(gameState.data.playerName));
               terminal.applyAssistanceMode("independent");
               defenseConsole.applyAssistanceMode("independent");
               trainingConsole.applyAssistanceMode("independent");

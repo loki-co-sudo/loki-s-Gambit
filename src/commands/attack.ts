@@ -51,7 +51,7 @@ export const ssh: Command = {
           hostname: host.hostname,
           user: host.sshUser,
           isRoot: false,
-          vfs: host.buildFs(),
+          vfs: host.buildFs(ctx.gameState?.data.playerName || undefined),
         });
         return;
       }

@@ -34,7 +34,9 @@ export interface HostDef {
   ports: HostPort[];
   sshUser: string;
   sshPassword: string;
-  buildFs: () => VirtualFileSystem;
+  /** `playerName` は NEW GAME の識別名(`GameState.data.playerName`)。多くのホストは無視し、
+   *  一部だけ本文に織り込む(現状 corpsec-fusion の assessment.md、`docs/15` item 12)。 */
+  buildFs: (playerName?: string) => VirtualFileSystem;
   /** gobusterが発見するWebパス一覧。未指定のホストはgobuster側の簡易フォールバック出力を使う。 */
   webPaths?: { path: string; status: number }[];
   /** curlで特定パスにアクセスした際に返す本文(行配列)。未定義のパスは汎用フォールバック
