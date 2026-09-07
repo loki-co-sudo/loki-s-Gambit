@@ -45,9 +45,8 @@ public/       manifest.json, service-worker.js, favicon.svg/ico, apple-touch-ico
     - デスクトップ起動ログの `Loading user session: <名前>... OK`(`DesktopView.bootAndShow(sessionUser)`)
     - M13 CORRELATION の `assessment.md`「出典」節 —「同一の外部協力者(handle: <名前>)から報告された」(`createCorpsecFusionFileSystem(playerName)`。SSH 時に `ctx.gameState.data.playerName` を渡す)
     - ショック後に出現する CONTROL ログの最終行 —「subject resumed. profile alias: <名前>.」(`controlSessionLog(playerName)`)。P960 内部用語では SUBJECT=主人公 / OPERATOR=外部制御側なので、入力名は operator ではなく subject の profile alias として載る(True 後の再読で用語矛盾にならないため)
-- CONTINUE / NEW GAME どちらを押しても、**「サイバー空間に潜り込む」演出**が2段階で再生される(`prefers-reduced-motion`設定時は全てスキップして即座に遷移する):
-  1. **diving(~1550ms)**: 画面中心から放射状に粒子が飛び出す「トンネルを飛び抜ける」表現(`MatrixRain.accelerate`/`drawDiveFrame`)。速度は一瞬で最大にならず`diveRampMs`(既定1200ms)かけてじわっと立ち上がり、画面の縁を暗くするビネット(`.title-view::after`)が中心に向かって閉じていくことでトンネルが画面いっぱいに広がる。**diving開始の瞬間から文字が途切れず流れ続けるよう、粒子の初期位置を中心付近だけでなく画面全域(中心〜外縁)にあらかじめ分散させてある**(全粒子が中心付近から発生すると、外側へ広がりきるまでの間画面の大部分が文字のない「隙間」になってしまうため)。
-  2. **fading(~600ms)**: トンネルが画面を満たした状態から`.dive-fade`でゆっくり暗転し、タイトル画面を隠してデスクトップ画面の起動シーケンスへつなぐ。
+- **タイトルのビジュアル（2026-09-08更新）**: 黒と淡いグリーンの二段ロゴ、細い円弧、周辺に流れる控えめなコード背景を採用。ボタンはキーボードフォーカスを明示し、スマートフォン縦画面・横画面に対応する。
+- CONTINUE / NEW GAME どちらからも、約2.15秒の潜り込み演出を再生する。ロゴが奥へ収束し、円弧が広がり、細い光跡と小さな文字片が中心から加速する（約1550ms）。続く600msの暗転で、NEW GAMEは識別名入力、CONTINUEは復元へ接続する。Canvasは描画密度を最大2倍に対応し、加速量をフレーム間隔で補正する。`prefers-reduced-motion: reduce` では背景アニメーションと潜り込みを省略する。
 - 続いて **デスクトップ画面**(`src/ui/desktopView.ts`)が表示される。「LOKI OS v3.1.4 booting...」のような簡易ブート文言が数行流れた後(`DesktopView.bootAndShow`)、PCのデスクトップのようにアイコン(**MAIL / CHAT / BANK / NEWS / TRAINING**)とタスクバー(常時更新される時計付き)が現れる。**PCが起動する感じ**を演出するための画面で、まだ何のアプリも開いていない状態を表す。ブート文言のオーバーレイは`pointer-events: none`にしてあり、表示中でも下のアイコンへのタップは妨げない。
 - デスクトップの「MAIL」アイコンをタップすると、そこで初めて今までの **MAIL**(受信トレイ)アプリ画面に切り替わる。一般的なメールアプリを模したUI(送信者アイコン・件名・プレビュー・時刻、未読は太字)で、各ミッションが1通のメールとして届く。
 - メールを開くと本文(依頼内容のストーリー)が表示され、本文中の「▶ ミッション開始」リンクをクリックするとミッションを受諾できる。受信トレイは一般的なメールアプリと同様、**新しいメールが上にくる順**で並ぶ(`MailView`が`mail.displayOrder`で降順ソート。表示用の`mail.timestamp`文字列とは独立管理、詳細は後述)。

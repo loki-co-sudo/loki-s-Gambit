@@ -17,6 +17,7 @@ export class MatrixRain {
   private height = 0;
   private animationId: number | null = null;
   private lastFrameTime = 0;
+  private frameDelta = 16;
   private shouldRun = false;
   /** タイトル→メール遷移時の「サイバー空間に潜り込む」演出中はtrue。通常の雨ではなく中心から放射するトンネル演出に切り替える。 */
   private diving = false;
@@ -49,10 +50,14 @@ export class MatrixRain {
   }
 
   private resize(): void {
-    this.width = this.canvas.width = window.innerWidth;
-    this.height = this.canvas.height = window.innerHeight;
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const columnCount = Math.ceil(this.width / this.fontSize);
-    this.columnDrops = new Array(columnCount).fill(0).map(() => Math.floor(Math.random() * -80));
+    this.columnDrops = new Array(columnCount).fill(0).map(() => Math.floor(Math.random() * this.height / this.fontSize));
   }
 
   start(): void {
@@ -95,6 +100,7 @@ export class MatrixRain {
       this.animationId = requestAnimationFrame(loop);
       const interval = this.diving ? this.divingFrameIntervalMs : this.frameIntervalMs;
       if (time - this.lastFrameTime < interval) return;
+      this.frameDelta = Math.min(time - this.lastFrameTime, 50);
       this.lastFrameTime = time;
       this.drawFrame();
     };
@@ -151,32 +157,41 @@ export class MatrixRain {
     const elapsed = performance.now() - this.diveStartTime;
     const rampProgress = Math.min(1, elapsed / this.diveRampMs);
     const eased = rampProgress * rampProgress; // ease-in: 急に始まらず、じわっと加速する
-    const baseSpeed = 3 + eased * 30;
+    const baseSpeed = (0.8 + eased * 32) * this.frameDelta / 16.667;
 
-    // 残像はやや長め(薄い上塗り)にして、粒子が光の筋のように尾を引くようにする。
-    ctx.fillStyle = `rgba(3, 6, 4, ${0.24 - eased * 0.12})`;
+    ctx.fillStyle = "#030809";
+    ctx.fillRect(0, 0, this.width, this.height);
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxDistance * .65);
+    glow.addColorStop(0, `rgba(111, 186, 153, ${.06 + eased * .1})`);
+    glow.addColorStop(1, "rgba(3, 8, 9, 0)");
+    ctx.fillStyle = glow;
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
     for (const p of this.diveParticles) {
-      // 中心に近いほどゆっくり、外側(=手前)に来るほど速くなる=遠近感のある加速。
-      p.distance += baseSpeed * (0.35 + p.distance / maxDistance);
+      p.distance += baseSpeed * (0.15 + p.distance / maxDistance);
       if (p.distance > maxDistance) {
-        p.distance = 0;
+        p.distance = maxDistance * .035;
         p.angle = Math.random() * Math.PI * 2;
         p.glyph = randomGlyph();
-        continue;
       }
-
       const t = p.distance / maxDistance;
-      const size = 6 + t * 46;
       const x = cx + Math.cos(p.angle) * p.distance;
       const y = cy + Math.sin(p.angle) * p.distance;
-
-      ctx.font = `${size}px monospace`;
-      ctx.fillStyle = t > 0.6 ? "#e8fff0" : "rgba(60, 220, 120, 0.85)";
-      ctx.fillText(p.glyph, x, y);
+      const tail = Math.max(1, p.distance - (8 + eased * 180) * t);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(p.angle) * tail, cy + Math.sin(p.angle) * tail);
+      ctx.lineTo(x, y);
+      ctx.strokeStyle = `rgba(148, 207, 182, ${Math.min(.7, t * .7)})`;
+      ctx.lineWidth = .5 + t * .9;
+      ctx.stroke();
+      // Small fragments keep the data-space identity without oversized glyphs.
+      if (p.angle % .7 < .12) {
+        ctx.font = `${8 + t * 5}px monospace`;
+        ctx.fillStyle = `rgba(176, 218, 193, ${t * .6})`;
+        ctx.fillText(p.glyph, x, y);
+      }
     }
   }
 }

@@ -55,8 +55,7 @@ button {
   display: none !important;
 }
 
-/* --- Title screen: this is the only place the Matrix rain / CRT effect plays --- */
-
+/* --- Title: restrained phosphor, orbital geometry and cinematic depth --- */
 .title-view {
   position: fixed;
   inset: 0;
@@ -64,124 +63,110 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #000;
+  background: #030809;
   overflow: hidden;
+  isolation: isolate;
 }
-
 #matrix-bg {
   position: absolute;
   inset: 0;
   z-index: 0;
-  width: 100vw;
-  height: 100vh;
-  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: .32;
+  mask-image: radial-gradient(ellipse, transparent 24%, #000 85%);
+  transition: opacity 900ms ease, mask-image 900ms;
 }
-
 .crt-overlay {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: repeating-linear-gradient(
-      to bottom,
-      rgba(0, 0, 0, 0.25) 0,
-      rgba(0, 0, 0, 0.25) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.55) 100%);
-  mix-blend-mode: multiply;
-  animation: flicker 6s infinite;
+  background: radial-gradient(ellipse at 50% 44%, #12352b55, transparent 62%),
+    repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 4px);
 }
-
-@keyframes flicker {
-  0%,
-  96%,
-  100% {
-    opacity: 1;
-  }
-  97% {
-    opacity: 0.92;
-  }
-  98% {
-    opacity: 0.98;
-  }
+.title-orbit {
+  position: absolute;
+  width: min(76vw, 690px);
+  aspect-ratio: 1;
+  border: 1px solid #92c6af1c;
+  border-radius: 50%;
+  transform: rotate(-35deg);
+  pointer-events: none;
+  box-shadow: 0 0 100px #368d7010, inset 0 0 100px #368d7010;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .crt-overlay {
-    animation: none;
-  }
+.title-orbit::before, .title-orbit::after, .title-orbit span {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  inset: 18px;
+  border: 1px solid transparent;
+  border-top-color: #9bc5b04d;
+  border-bottom-color: #9bc5b024;
 }
-
+.title-orbit::after { inset: -38px; border-top-color: #9bc5b01c; transform: rotate(95deg); }
+.title-orbit span { inset: 8px; border-top-color: #b7e1cb22; transform: rotate(45deg); }
 .title-content {
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
-  padding: 24px;
+  padding: 32px 24px;
   text-align: center;
 }
-
+.title-eyebrow { margin: 0 0 28px; color: #8ca89f; font-size: 10px; letter-spacing: .34em; }
 .title-heading {
   margin: 0;
-  color: var(--fg-bright);
-  text-shadow: var(--glow);
-  font-size: clamp(28px, 8vw, 48px);
-  letter-spacing: 0.1em;
+  color: #e6ede5;
+  font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 900;
+  line-height: .88;
+  letter-spacing: -.055em;
+  text-shadow: 0 2px 30px #030809;
 }
-
-/* 隠しコマンド`teston`成功時の控えめな確認手段(2026-07-29新設、ユーザー要望)。
-   文言は増やさず、タイトル文字を赤く染めるだけにして「隠しコマンド」の性質を保つ。 */
-.title-heading--test-mode {
-  color: #ff5c5c;
-  text-shadow: 0 0 4px rgba(255, 92, 92, 0.8), 0 0 12px rgba(255, 92, 92, 0.35);
-}
-
-.title-tagline {
-  margin: 0;
-  color: var(--fg-dim);
-  letter-spacing: 0.15em;
-  font-size: 13px;
-}
-
+.title-heading span { display: block; }
+.title-heading__first { font-size: clamp(58px, 10vw, 130px); }
+.title-heading__last { font-size: clamp(68px, 12vw, 156px); color: #a5c5b2; }
+.title-heading--test-mode, .title-heading--test-mode .title-heading__last { color: #ff5c5c; }
+.title-tagline { margin: 28px 0 42px; color: #9aafa5; font-size: 10px; letter-spacing: .24em; }
+.title-menu { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .start-button {
-  background: transparent;
-  color: var(--fg);
-  border: 1px solid var(--fg);
-  border-radius: 4px;
-  padding: 10px 32px;
-  font-size: 14px;
-  letter-spacing: 0.2em;
-  text-shadow: var(--glow);
-  box-shadow: 0 0 12px rgba(57, 255, 106, 0.4);
-  animation: pulse 2.2s ease-in-out infinite;
+  position: relative;
+  min-width: 228px;
+  min-height: 48px;
+  padding: 14px 36px;
+  border: 1px solid #a7cdbb66;
+  border-radius: 0;
+  background: #081611dc;
+  color: #d1e5d8;
+  font-size: 11px;
+  letter-spacing: .24em;
+  cursor: pointer;
+  transition: background 180ms, border-color 180ms, transform 180ms;
 }
-
-@keyframes pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 8px rgba(57, 255, 106, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 18px rgba(57, 255, 106, 0.7);
-  }
+.start-button::after { content: ""; position: absolute; right: 18px; top: 20px; width: 6px; height: 6px; border-top: 1px solid #91b8a2; border-right: 1px solid #91b8a2; }
+.start-button:hover { background: #1c362c; border-color: #bfdbc9; transform: translateY(-2px); }
+.start-button:focus-visible { outline: 2px solid #e1f6e9; outline-offset: 5px; }
+.start-button:active { transform: translateY(0); }
+.title-corner { position: absolute; z-index: 2; font-size: 10px; letter-spacing: .18em; color: #8ca79a; }
+.title-corner--top { top: max(28px, env(safe-area-inset-top)); left: 32px; }
+.title-corner--top span { color: #425d50; margin: 0 10px; }
+.title-corner--bottom { bottom: max(28px, env(safe-area-inset-bottom)); right: 32px; }
+.title-corner i { display: inline-block; width: 4px; height: 4px; background: #a7d6b9; margin: 0 8px 2px 0; }
+@media (max-width: 600px) {
+  .title-orbit { width: 115vw; }
+  .title-corner--top { left: 20px; }
+  .title-corner--bottom { right: 20px; }
+  .title-tagline { font-size: 9px; letter-spacing: .16em; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .start-button {
-    animation: none;
-  }
-}
-
-/* --- タイトルの CONTINUE / NEW GAME(`docs/15` item 11) --- */
-.title-menu {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+@media (max-height: 560px) {
+  .title-heading__first { font-size: 52px; }
+  .title-heading__last { font-size: 64px; }
+  .title-eyebrow { margin-bottom: 16px; }
+  .title-tagline { margin: 16px 0 20px; }
+  .title-menu { flex-direction: row; }
+  .start-button { min-width: 160px; }
 }
 
 /* --- NEW GAME 後の識別名入力: いつものターミナル画面に寄せた専用画面(`docs/15` item 12) --- */
@@ -265,55 +250,29 @@ button {
   font: inherit;
 }
 
-/* --- 「サイバー空間に潜り込む」演出: ENTERタップ後、画面中心から放射状のトンネルが --- */
-/* じわっと形成され(diving)、画面いっぱいに広がったところでゆっくり暗転する(fading)、 */
-/* という2段階で構成する。この後、デスクトップの起動シーケンス(PCが立ち上がる演出)へつながる。 */
+/* Click: collapse the identity into a vanishing point, accelerate, then fade. */
 .title-view.diving .title-content {
-  transition: opacity 380ms ease-out, transform 380ms ease-out;
+  transition: opacity 480ms ease-in, transform 700ms cubic-bezier(.6, 0, .8, .3), filter 650ms;
   opacity: 0;
-  transform: scale(0.88);
+  transform: scale(.72);
+  filter: blur(8px);
+  pointer-events: none;
 }
-
-.title-view.diving .crt-overlay {
-  transition: opacity 400ms ease-out;
-  opacity: 0;
-}
-
-.title-view.diving #matrix-bg {
-  transition: transform 1550ms cubic-bezier(0.32, 0, 0.66, 1), filter 1550ms ease-in;
-  transform: scale(1.6);
-  filter: brightness(1.8) saturate(1.25);
-}
-
-/* 画面の縁を徐々に暗くして中心だけが明るく残る「トンネルの奥をのぞき込む」ような歪みを作る。 */
+.title-view.diving .title-corner { opacity: 0; transition: opacity 200ms; }
+.title-view.diving .title-orbit { transform: rotate(25deg) scale(2.8); opacity: 0; transition: transform 1500ms cubic-bezier(.65, 0, .9, .4), opacity 1400ms ease-in; }
+.title-view.diving #matrix-bg { opacity: 1; mask-image: none; }
 .title-view::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 1;
   pointer-events: none;
-  background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0.92) 100%);
-  opacity: 0;
-  transition: opacity 1550ms ease-in;
+  background: radial-gradient(ellipse, transparent 20%, #020607b3 100%);
 }
-
-.title-view.diving::after {
-  opacity: 1;
-}
-
-/* トンネルが画面いっぱいに広がった後、ここでゆっくり暗転させてからデスクトップの起動画面へ渡す。 */
-.dive-fade {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  background: #000;
-  opacity: 0;
-}
-
-.title-view.fading .dive-fade {
-  opacity: 1;
-  transition: opacity 600ms ease-in;
+.dive-fade { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: #000; opacity: 0; }
+.title-view.fading .dive-fade { opacity: 1; transition: opacity 600ms ease-in; }
+@media (prefers-reduced-motion: reduce) {
+  .title-view *, .title-view *::after { animation: none !important; transition: none !important; }
 }
 
 /* --- デスクトップ画面: タイトル画面とメール画面(MAILアプリ)の間に挟む「PCのデスクトップ」。 --- */
