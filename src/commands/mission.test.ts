@@ -802,6 +802,127 @@ describe("Chapter 6 M16 FORENSICS", () => {
   });
 });
 
+describe("Chapter 6 C03 AFTERMATH", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const c03 = () => new MissionManager().missions.find((x) => x.id === "c03-aftermath");
+  const POOL = ["OP-DUNLIN", "OP-GODWIT", "OP-CURLEW", "OP-REDSHANK"];
+
+  it("submit OP-DUNLIN で完了、動機が読めるデコイは不正解で「読める」と返す", async () => {
+    const env = createTestContext();
+    env.missions.accept("c03-aftermath");
+    for (const d of ["OP-GODWIT", "OP-CURLEW", "OP-REDSHANK"]) {
+      await runLine(`submit ${d}`, env.ctx);
+      expect(m(env, "c03-aftermath")?.completed).toBe(false);
+    }
+    expect(env.lines.join("\n")).toContain("読める");
+    await runLine("submit OP-DUNLIN", env.ctx);
+    expect(m(env, "c03-aftermath")?.completed).toBe(true);
+  });
+
+  it("小文字 op-dunlin は「大文字のまま」で補正する", () => {
+    const cfg = c03()!.submit!;
+    expect(cfg.incorrectMessage("op-dunlin")).toContain("大文字");
+  });
+
+  it("誤答の system 文に「不正解:」「惜しい:」の採点調プレフィックスを使わない", () => {
+    const cfg = c03()!.submit!;
+    for (const flag of ["OP-GODWIT", "OP-CURLEW", "OP-REDSHANK", "op-dunlin", "OP-XXX", "foo"]) {
+      const msg = cfg.incorrectMessage(flag);
+      expect(msg.startsWith("不正解:"), `"${flag}" の誤答文が採点調`).toBe(false);
+      expect(msg.startsWith("惜しい:"), `"${flag}" の誤答文が採点調`).toBe(false);
+    }
+  });
+
+  it("依頼者は Owen、前提は m16-forensics、報酬なし、id/表示順を維持し仮ミッション一覧から外れている", () => {
+    const mission = c03();
+    expect(mission?.mail.from).toBe("o.shaw@met-cyber.example");
+    expect(mission?.submit?.successChat?.channelId).toBe("owen");
+    expect(mission?.requiresMissionId).toBe("m16-forensics");
+    expect(mission?.mail.displayOrder).toBe(63);
+    expect(mission?.submit?.answer).toBe("OP-DUNLIN");
+    expect(mission?.submit?.reward).toBe(0);
+    expect(mission?.submit?.successChatExtra).toBeUndefined();
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "c03-aftermath")).toBe(false);
+    const text = [
+      ...(mission?.briefing ?? []),
+      ...(mission?.mail.body ?? []),
+      mission?.mail.subject ?? "",
+      mission?.mail.preview ?? "",
+      mission?.title ?? "",
+      mission?.submit?.successChat?.text ?? "",
+      ...mission!.submit!.successBanner!,
+    ].join("\n");
+    for (const w of ["プレースホルダー", "未実装", "C03", "K04", "P960", "TA-0019", "時間が飛", "跳躍", "ショック", "ロキ", "Loki"]) {
+      expect(text.includes(w), `C03 の外向きテキストに "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("報酬 0 なので submit 正解時に BANK 行を出さない", async () => {
+    const env = createTestContext();
+    env.missions.accept("c03-aftermath");
+    await runLine("submit OP-DUNLIN", env.ctx);
+    expect(env.lines.join("\n")).not.toContain("[BANK]");
+  });
+
+  it("met-aftermath (10.0.3.12) の VFS が C03 の前提を満たす(4トークン literal / actor 名なし / 他ミッション解答なし)", () => {
+    const host = HOSTS.find((h) => h.hostname === "met-aftermath");
+    expect(host?.ip).toBe("10.0.3.12");
+    const vfs = host!.buildFs();
+    const wholeHost = vfs.walkFiles("/").map((f) => f.file.content).join("\n");
+    for (const token of POOL) {
+      expect(wholeHost.includes(token), `met-aftermath に "${token}" が literal で無い`).toBe(true);
+    }
+    // 行為ベースの要約に actor / プロファイル名 / スロット符牒 は書かない。
+    for (const w of ["TA-0019", "Loki", "ロキ", "nightjar", "C03", "P960", "authorized_keys"]) {
+      expect(wholeHost.includes(w), `met-aftermath の VFS に "${w}" が混入`).toBe(false);
+    }
+    const foreignAnswers = new MissionManager().missions
+      .filter((x) => x.id !== "c03-aftermath" && x.submit)
+      .map((x) => x.submit!.answer)
+      .filter((a) => a.length >= 4);
+    const leaked = foreignAnswers.filter((a) => wholeHost.includes(a));
+    expect(leaked, `met-aftermath に他ミッションの正解が混入: ${leaked.join(", ")}`).toEqual([]);
+  });
+
+  it("解答/decoy が他ミッションの解答・decoy と部分文字列衝突しない(両方向)", () => {
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "c03-aftermath" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of POOL) {
+      for (const b of others) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+  });
+
+  it("ホスト全体を1行ずつ scan すると、独立モードの submit 候補が C03 の4トークンちょうどになる", () => {
+    const mgr = new MissionManager();
+    const candidates = mgr.missions
+      .filter((x) => x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])]);
+    const vfs = HOSTS.find((h) => h.hostname === "met-aftermath")!.buildFs();
+    const gs = new GameState();
+    for (const { file } of vfs.walkFiles("/")) {
+      for (const line of file.content.split("\n")) {
+        recordDiscoveredAnswers(gs, line, candidates);
+      }
+    }
+    const pool = new Set(POOL);
+    const offered = gs.data.discoveredAnswers.filter((v) => pool.has(v));
+    expect(new Set(offered)).toEqual(new Set(POOL));
+    const foreignAnswers = mgr.missions
+      .filter((x) => x.id !== "c03-aftermath" && x.submit)
+      .map((x) => x.submit!.answer)
+      .filter((a) => a.length >= 4);
+    const leaked = foreignAnswers.filter((a) => gs.data.discoveredAnswers.includes(a));
+    expect(leaked, `met-aftermath に他ミッションの正解が混入: ${leaked.join(", ")}`).toEqual([]);
+  });
+});
+
 describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () => {
   const m = (env: ReturnType<typeof createTestContext>, id: string) =>
     env.missions.missions.find((x) => x.id === id);

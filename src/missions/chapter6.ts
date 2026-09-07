@@ -36,6 +36,21 @@ import type { Mission } from "./missionManager";
  * - independent モードの submit ビルダーは discoveredAnswers にある値しか候補に出せない。
  *   3トークンはすべて access.log 本文と `ls uploads/` / `ls account/` に literal で現れる。
  *
+ * C03 AFTERMATH:
+ * - C02 OWEN SHAW の反転。C02 は「筋の通った3件に金銭目的の1件が混じる」= 悪目立ちする
+ *   1件を選ぶ。C03 は「4件とも動機が読める侵入だが、1件だけ全域の権限を得たのに
+ *   持ち出しも破壊も実効的な再訪もなく、目的が読めない」= その1件を選ぶ。
+ * - 新規ホスト met-aftermath (10.0.3.12) の /srv/aftermath/OP-*.md 4件を「侵入後の行動」
+ *   (持ち出し / 永続化 / 改変)で読み比べ、`submit OP-DUNLIN`。
+ *   デコイ = OP-GODWIT(闇市場向け一括持ち出し=金銭)/ OP-CURLEW(休眠型永続化=長期
+ *   アクセス確保)/ OP-REDSHANK(ログ破壊+改ざん=妨害と誇示)。
+ * - 依頼者 Owen。報酬なし(`reward: 0`、Owen は買収されない。C02 と同じ)。
+ *   successChat で「4件のうち1件は主人公が対応した件」と明かし、他と同じ目で読んだかを
+ *   見ていた、と告げる(`docs/14` 4.6 = 正当な仕事も証拠として評価)。C04(Ch7 の
+ *   限定協力)への布石は「頼む」ではなく「一緒に見る」。
+ * - 事後要約は行為ベースのみ。actor 名 / プロファイル名 / 「ロキ」は書かない。
+ * - Successor 必須 Trace / Hidden の観測点は置かない。時間跳躍・ショック・P960 に触れない。
+ *
  * M16 FORENSICS:
  * - M14 の続き。侵入者は webshell 経由で webadmin のログイン鍵を増やし、そのまま
  *   SSH ログインした。その時間帯 (27/Jul 03:00-04:00) の auth.log セグメントだけが
@@ -287,4 +302,88 @@ const M16_FORENSICS: Mission = {
   },
 };
 
-export const CHAPTER6_MISSIONS: Mission[] = [M14_WEB_INCIDENT, M15_PRIVILEGE_II, M16_FORENSICS];
+const C03_AFTERMATH: Mission = {
+  id: "c03-aftermath",
+  title: "事後要約の照合: 動機の読めない1件",
+  briefing: [
+    "ロンドン警視庁の Owen Shaw から事後要約の照合依頼。met-aftermath (10.0.3.12) に SSH 接続せよ(認証情報は依頼メール本文)。",
+    "/srv/aftermath/ の OP-*.md 4件を読め(cd / ls / cat / grep が使える)。",
+    "侵入経路ではなく「侵入後の行動」を見比べよ。持ち出し・永続化・改変のどれかで動機が読める件が3つある。",
+    "残る1件は、全域の権限を得たのに持ち出しも破壊も実効的な再訪もなく、目的が読めない。その事案コードを `submit <コード>` で報告せよ(コードは OP-HERON の形式。大文字のまま)。",
+  ],
+  mail: {
+    fromName: "Owen Shaw",
+    from: "o.shaw@met-cyber.example",
+    subject: "事後要約をもう1件",
+    preview: "前に聞いたことは、まだ気にしています。それとは別に、4件見てほしい。",
+    timestamp: "08/02 09:00",
+    displayOrder: 63,
+    body: [
+      "Owenです。",
+      "",
+      "前に聞いたことは、まだ気にしています。それとは別に、見てほしいものがある。",
+      "",
+      "匿名化した事後要約を4件置きました。侵入経路ではなく、",
+      "入ったあとに何をしたかで見比べてください。",
+      "",
+      "前回は、筋の通った3件に1件だけ筋の悪いのが混じっていました。",
+      "今回は逆です。筋の悪いのは混じっていません。1件だけ、筋そのものが無い。",
+      "",
+      "met-aftermath (10.0.3.12)",
+      "ssh guest@10.0.3.12",
+      "パスワード: Met-Aftermath-2026",
+      "",
+      "読み取り専用です。",
+      "",
+      "- O. Shaw",
+    ],
+  },
+  accepted: false,
+  completed: false,
+  read: false,
+  requiresMissionId: "m16-forensics",
+  submit: {
+    answer: "OP-DUNLIN",
+    decoys: ["OP-GODWIT", "OP-CURLEW", "OP-REDSHANK"],
+    successMessage:
+      "報告を受理。OP-DUNLIN のみ、管理者相当の権限を得た後に持ち出し・実効的な永続化・改変のいずれも無い(到達可能だった機微データへのアクセス記録もなく、列挙のみ)。",
+    successBanner: [
+      "outlier : OP-DUNLIN — 権限取得後、持ち出し 0 / 改変なし / 機微データ領域へのアクセス記録なし(列挙系コマンドのみ)。cron 1件は対応側が同セッションで除去、C2 再接続なし",
+      "basis   : 侵入後の行動。他3件は 闇市場向けの一括持ち出し / 検知回避の休眠型永続化 / ログ破壊と改ざん のいずれかで動機が読める",
+      "status  : accepted",
+    ],
+    incorrectMessage: (flag) => {
+      const p = flag.trim().toUpperCase().replace(/^OP[-\s]?/, "OP-");
+      if (p === "OP-DUNLIN") {
+        return "事案コードは大文字のまま提出する(submit OP-DUNLIN)。";
+      }
+      if (p === "OP-GODWIT") {
+        return `${flag} は顧客データを一括で持ち出し、闇市場に流している。動機は金銭で、読める。目的が読めない1件を探す。`;
+      }
+      if (p === "OP-CURLEW") {
+        return `${flag} は検知を避ける休眠型の永続化を残している。長期アクセスの確保が目的で、読める。目的が読めない1件を探す。`;
+      }
+      if (p === "OP-REDSHANK") {
+        return `${flag} はログを破壊し、ポータルを改ざんしている。妨害と誇示が目的で、読める。目的が読めない1件を探す。`;
+      }
+      return "報告値を確認できない。/srv/aftermath/ の OP-*.md 4件を「侵入後の行動」で読み比べ、全域の権限を得たのに持ち出しも破壊も再訪もない1件を submit する。";
+    },
+    reward: 0,
+    rewardLabel: "",
+    successChat: {
+      channelId: "owen",
+      text: "OP-DUNLIN。こっちも同じところで止まっていました。入って、全部見て、何も持たずに出ていく——盗みでも、嫌がらせでもない。あの4件のうち1件は、あなたが対応した件です。匿名化はしてある。承知の上で混ぜた。他と同じ目で読むか、それが知りたかった。読んでくれましたね。動機が読めないものは、追い方も変わる。次は、頼むんじゃなくて、一緒に見ることになるかもしれない。",
+    },
+    incorrectChat: (flag) => ({
+      channelId: "owen",
+      text: `${flag} は動機が見えます。私が引っかかっているのは、動機が見えない方です。侵入後の行動だけ、もう一度。`,
+    }),
+  },
+};
+
+export const CHAPTER6_MISSIONS: Mission[] = [
+  M14_WEB_INCIDENT,
+  M15_PRIVILEGE_II,
+  M16_FORENSICS,
+  C03_AFTERMATH,
+];

@@ -4,6 +4,7 @@ import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createArgusWebhostFileSystem } from "./argusWebhost";
 import { createArgusHardeningFileSystem } from "./argusHardening";
 import { createArgusLogstoreFileSystem } from "./argusLogstore";
+import { createMetAftermathFileSystem } from "./metAftermath";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createCorpsecFusionFileSystem } from "./corpsecFusion";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
@@ -262,6 +263,17 @@ export const HOSTS: HostDef[] = [
     sshUser: "webadmin",
     sshPassword: "Argus-LogStore-2026",
     buildFs: createArgusLogstoreFileSystem,
+  },
+  {
+    // C03 AFTERMATH 用。Owen Shaw の Met 事後要約共有ボリューム(C02 の met-case-share
+    // 10.0.3.10 とは別ホスト。理由は metAftermath.ts の冒頭コメント参照)。読み取り専用。
+    // SSH 認証情報は依頼メール本文。
+    ip: "10.0.3.12",
+    hostname: "met-aftermath",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "guest",
+    sshPassword: "Met-Aftermath-2026",
+    buildFs: createMetAftermathFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。

@@ -367,8 +367,10 @@ export class MissionManager {
     // 10.0.2.47、submit thumb.php)、M15 PRIVILEGE II(`m15-privilege-ii`、新規ホスト
     // argus-hardening 10.0.2.48、SUID 攻撃面、submit /usr/local/bin/logwrap)、
     // M16 FORENSICS(`m16-forensics`、新規ホスト argus-logstore 10.0.2.49、認証ログの
-    // 改ざん検出、submit auth.log-2026072703)。いずれも依頼者 Maya、K04 後の日常業務トーン、
-    // Successor/Hidden 観測点なし。詳細は `chapter6.ts`。
+    // 改ざん検出、submit auth.log-2026072703)、C03 AFTERMATH(`c03-aftermath`、依頼者 Owen、
+    // 新規ホスト met-aftermath 10.0.3.12、C02 の反転 = 動機が読めない1件、submit OP-DUNLIN、
+    // 報酬なし)。M14〜M16 は依頼者 Maya。いずれも K04 後の日常業務トーン、Successor/Hidden
+    // 観測点なし。詳細は `chapter6.ts`。
     ...CHAPTER6_MISSIONS.map((m) => ({ ...m })),
     {
       id: "persistence-check",
