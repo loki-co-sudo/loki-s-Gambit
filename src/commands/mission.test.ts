@@ -9,7 +9,8 @@ import { PLACEHOLDER_MISSIONS } from "../missions/placeholderMissions";
 import { HOSTS } from "../fs/hosts";
 import { createDropzoneFileSystem } from "../fs/dropzone";
 import { createCorpsecIntelFileSystem } from "../fs/corpsecIntel";
-import { GameState, recordDiscoveredAnswers } from "../state/gameState";
+import { GameState, recordDiscoveredAnswers, resolveEnding } from "../state/gameState";
+import { openGarethFinalOffer, recordGarethCompletion } from "../state/routeDecision";
 import { CommandContext, RequestLineOptions } from "../shell/context";
 import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
@@ -1049,6 +1050,188 @@ describe("Chapter 7 C04 TEMPORARY ALLIANCE", () => {
       .filter((a) => a.length >= 4);
     const leaked = foreignAnswers.filter((a) => gs.data.discoveredAnswers.includes(a));
     expect(leaked, `met-jointreview に他ミッションの正解が混入: ${leaked.join(", ")}`).toEqual([]);
+  });
+});
+
+describe("Chapter 7 G05 FINAL KEY (G_KEY / CONTRACTOR)", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const g05 = () => new MissionManager().missions.find((x) => x.id === "g05-final-key")!;
+  const POOL = ["svc-fedsync", "svc-billing-ro", "svc-health"];
+
+  it("二重ゲート: c04-temp-alliance と g04-foothold の両方が完了して初めて受信トレイに出る", () => {
+    const mgr = new MissionManager();
+    const setDone = (id: string) => {
+      const mm = mgr.missions.find((x) => x.id === id)!;
+      mm.completed = true;
+    };
+    expect(mgr.isInboxVisible("g05-final-key")).toBe(false);
+    setDone("c04-temp-alliance");
+    expect(mgr.isInboxVisible("g05-final-key"), "c04 だけでは出ない").toBe(false);
+    setDone("g04-foothold");
+    expect(mgr.isInboxVisible("g05-final-key"), "両方完了で出る").toBe(true);
+  });
+
+  it("安全柵: Gareth chain(g04)未完了なら G_KEY は不可視、final-showdown は可視", () => {
+    const mgr = new MissionManager();
+    mgr.missions.find((x) => x.id === "c04-temp-alliance")!.completed = true;
+    // g04-foothold は未完了のまま。
+    expect(mgr.isInboxVisible("g05-final-key")).toBe(false);
+    expect(mgr.isInboxVisible("final-showdown")).toBe(true);
+  });
+
+  it("final-showdown は G_KEY を前提にしない(G_KEY はスパイン節ではなく分岐)", () => {
+    const final = new MissionManager().missions.find((x) => x.id === "final-showdown");
+    expect(final?.requiresMissionId).toBe("c04-temp-alliance");
+    expect(final?.requiresAlsoMissionId).toBeUndefined();
+  });
+
+  it("onAccept: garethChainStatus が active なら前金 £12,000 入金 + final_offer + CHAT", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs); // inactive -> active
+    const deposits: Array<[string, number]> = [];
+    const chats: Array<[string, string]> = [];
+    g05().onAccept!({
+      gameState: gs,
+      depositToBank: (label, amount) => deposits.push([label, amount]),
+      sendChat: (channelId, text) => chats.push([channelId, text]),
+    });
+    expect(gs.data.garethChainStatus).toBe("final_offer");
+    expect(deposits).toEqual([["Gareth 最終案件 前金", 12000]]);
+    expect(chats[0][0]).toBe("gig-broker");
+  });
+
+  it("onAccept: garethChainStatus が active でなければ何もしない(前金入金なし)", () => {
+    const gs = new GameState(); // inactive のまま
+    const deposits: Array<[string, number]> = [];
+    g05().onAccept!({
+      gameState: gs,
+      depositToBank: (label, amount) => deposits.push([label, amount]),
+      sendChat: () => {},
+    });
+    expect(gs.data.garethChainStatus).toBe("inactive");
+    expect(deposits).toEqual([]);
+  });
+
+  it("submit.onCorrect: final_offer から lockContractor で contractor 確定、resolveEnding が contractor", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs);
+    expect(openGarethFinalOffer(gs)).toBe(true); // active -> final_offer
+    g05().submit!.onCorrect!(gs);
+    expect(gs.data.garethChainStatus).toBe("contractor");
+    expect(resolveEnding(gs)).toBe("contractor");
+  });
+
+  it("final_offer を経ていない submit.onCorrect は no-op(lockContractor が弾く)", () => {
+    const gs = new GameState();
+    recordGarethCompletion(gs); // active どまり
+    g05().submit!.onCorrect!(gs);
+    expect(gs.data.garethChainStatus).toBe("active");
+    expect(resolveEnding(gs)).toBe("normal");
+  });
+
+  it("submit svc-fedsync で完了、絞られたデコイは不正解で「跨げない/触れられない」と返す", async () => {
+    const env = createTestContext();
+    env.missions.accept("g05-final-key");
+    await runLine("submit svc-billing-ro", env.ctx);
+    expect(m(env, "g05-final-key")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("跨げない");
+    await runLine("submit svc-health", env.ctx);
+    expect(m(env, "g05-final-key")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("触れられない");
+    await runLine("submit svc-fedsync", env.ctx);
+    expect(m(env, "g05-final-key")?.completed).toBe(true);
+  });
+
+  it("誤答の system 文に「不正解:」「惜しい:」の採点調プレフィックスを使わない", () => {
+    const cfg = g05().submit!;
+    for (const flag of ["svc-billing-ro", "svc-health", "svc-xxx", "foo"]) {
+      const msg = cfg.incorrectMessage(flag);
+      expect(msg.startsWith("不正解:")).toBe(false);
+      expect(msg.startsWith("惜しい:")).toBe(false);
+    }
+  });
+
+  it("isGig / 二重前提 / 表示順 / 報酬0(前金は onAccept)/ 仮ミッション一覧から外れている", () => {
+    const mission = g05();
+    expect(mission.isGig).toBe(true);
+    expect(mission.requiresMissionId).toBe("c04-temp-alliance");
+    expect(mission.requiresAlsoMissionId).toBe("g04-foothold");
+    expect(mission.mail.displayOrder).toBe(72);
+    expect(mission.submit!.answer).toBe("svc-fedsync");
+    expect(mission.submit!.reward).toBe(0);
+    expect(mission.mail.fromName).toBe("Gareth Vane");
+    expect(mission.submit!.successChat?.channelId).toBe("gig-broker");
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "g05-final-key")).toBe(false);
+    const text = [
+      ...mission.briefing,
+      ...mission.mail.body,
+      mission.mail.subject,
+      mission.mail.preview,
+      mission.title,
+      mission.submit!.successChat?.text ?? "",
+      ...mission.submit!.successBanner,
+    ].join("\n");
+    for (const w of ["プレースホルダー", "未実装", "G_KEY", "K04", "P960", "CONTRACTOR", "時間が飛"]) {
+      expect(text.includes(w), `G_KEY の外向きテキストに "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("partner-gw (10.0.9.5) の VFS が G_KEY の前提を満たす(3トークン literal / 含みは1行 / 他ミッション解答なし)", () => {
+    const host = HOSTS.find((h) => h.hostname === "partner-gw");
+    expect(host?.ip).toBe("10.0.9.5");
+    const vfs = host!.buildFs();
+    const wholeHost = vfs.walkFiles("/").map((f) => f.file.content).join("\n");
+    for (const token of POOL) {
+      expect(wholeHost.includes(token), `partner-gw に "${token}" が literal で無い`).toBe(true);
+    }
+    // 含み(AEGIS 連携試行)は VFS に1回だけ、事実として。断罪の語・攻撃手順の語・符牒は不可。
+    expect(wholeHost.includes("aegis-partner-pilot")).toBe(true);
+    for (const w of ["G_KEY", "CONTRACTOR", "買い手", "時間が飛", "跳躍", "P960"]) {
+      expect(wholeHost.includes(w), `partner-gw の VFS に "${w}" が混入`).toBe(false);
+    }
+    const foreignAnswers = new MissionManager().missions
+      .filter((x) => x.id !== "g05-final-key" && x.submit)
+      .map((x) => x.submit!.answer)
+      .filter((a) => a.length >= 4);
+    const leaked = foreignAnswers.filter((a) => wholeHost.includes(a));
+    expect(leaked, `partner-gw に他ミッションの正解が混入: ${leaked.join(", ")}`).toEqual([]);
+  });
+
+  it("解答/decoy が他ミッションの解答・decoy と部分文字列衝突しない(両方向)", () => {
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "g05-final-key" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of POOL) {
+      for (const b of others) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+  });
+
+  it("ホスト全体を1行ずつ scan すると、独立モードの submit 候補が G_KEY の3トークンちょうどになる", () => {
+    const mgr = new MissionManager();
+    const candidates = mgr.missions
+      .filter((x) => x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])]);
+    const vfs = HOSTS.find((h) => h.hostname === "partner-gw")!.buildFs();
+    const gs = new GameState();
+    for (const { file } of vfs.walkFiles("/")) {
+      for (const line of file.content.split("\n")) {
+        recordDiscoveredAnswers(gs, line, candidates);
+      }
+    }
+    const pool = new Set(POOL);
+    const offered = gs.data.discoveredAnswers.filter((v) => pool.has(v));
+    expect(new Set(offered)).toEqual(new Set(POOL));
+    const foreignAnswers = mgr.missions
+      .filter((x) => x.id !== "g05-final-key" && x.submit)
+      .map((x) => x.submit!.answer)
+      .filter((a) => a.length >= 4);
+    const leaked = foreignAnswers.filter((a) => gs.data.discoveredAnswers.includes(a));
+    expect(leaked, `partner-gw に他ミッションの正解が混入: ${leaked.join(", ")}`).toEqual([]);
   });
 });
 

@@ -656,7 +656,7 @@ function setupTitleScreen(
  * `lockRoute` を通して `routeLock` を立てる。`trace`(successor)/`connect`(true)は4条件が揃った
  * プレイヤーだけが成功する = **play では NORMAL のみ到達可能**(Trace 観測点・Evidence 配線の
  * 実装は後続 Step)。テストではルート判定を全経路検証済み。CONTRACTOR は G_KEY ミッション
- * (後続 Step)で `garethChainStatus` が立つ。
+ * (`g05-final-key`)の submit 正解時に `lockContractor` で `garethChainStatus` が `contractor` へ立つ。
  * エピローグ専用ビューは設けず ThoughtWindow で完結させる。旧実装にあった
  * `unlockPartsMode()` / `enableFusedMode()`(入力方式によるエンディング演出)は Phase 3 で撤去し、
  * 入力支援は `assistanceMode`(guided / independent)へ一本化した。
@@ -1107,6 +1107,17 @@ function main(): void {
     // `mail`コマンドの「素通しなし」の前提になっているため、入口側でも明示的に弾く。
     if (!missions.isInboxVisible(missionId)) return;
     missions.accept(missionId);
+
+    // 受注の瞬間に副作用があるミッション(G_KEY = 受諾前に前金を BANK へ、`docs/13`)。
+    // 1回だけ。この後の startMission → showView("terminal") で BANK/CHAT は再描画される。
+    if (mission.onAccept && !mission.onAcceptFired) {
+      mission.onAcceptFired = true;
+      mission.onAccept({
+        gameState,
+        depositToBank: (label, amount) => bankManager.deposit(label, amount),
+        sendChat: (channelId, text) => chatManager.addMessage(channelId, text),
+      });
+    }
 
     if (mission.kind === "defense") {
       const isFinalShowdown = mission.id === "final-showdown";

@@ -53,6 +53,12 @@ describe("mission graph (Phase 5 Step 2+3 章立て再構成)", () => {
       if (m.requiresMissionId) {
         expect(byId.has(m.requiresMissionId), `${m.id} の前提 ${m.requiresMissionId} が存在しない`).toBe(true);
       }
+      if (m.requiresAlsoMissionId) {
+        expect(
+          byId.has(m.requiresAlsoMissionId),
+          `${m.id} の2本目の前提 ${m.requiresAlsoMissionId} が存在しない`,
+        ).toBe(true);
+      }
     }
   });
 
@@ -127,13 +133,15 @@ describe("mission graph (Phase 5 Step 2+3 章立て再構成)", () => {
 
   it("(e) 前提エッジは child.displayOrder > parent.displayOrder", () => {
     for (const m of mgr.missions) {
-      if (!m.requiresMissionId) continue;
-      const parent = byId.get(m.requiresMissionId);
-      if (!parent) continue;
-      expect(
-        m.mail.displayOrder,
-        `${m.id}(${m.mail.displayOrder}) は前提 ${parent.id}(${parent.mail.displayOrder}) より後に表示されるべき`,
-      ).toBeGreaterThan(parent.mail.displayOrder);
+      for (const parentId of [m.requiresMissionId, m.requiresAlsoMissionId]) {
+        if (!parentId) continue;
+        const parent = byId.get(parentId);
+        if (!parent) continue;
+        expect(
+          m.mail.displayOrder,
+          `${m.id}(${m.mail.displayOrder}) は前提 ${parent.id}(${parent.mail.displayOrder}) より後に表示されるべき`,
+        ).toBeGreaterThan(parent.mail.displayOrder);
+      }
     }
   });
 

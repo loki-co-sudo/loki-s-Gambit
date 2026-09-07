@@ -84,6 +84,11 @@ export interface Mission {
   /** このIDのミッションが完了するまで、受信トレイにメールを表示しない(2026-07-27新設のゲーティング)。
    *  未指定なら常時表示(ミッション0等、前提を持たないもの)。 */
   requiresMissionId?: string;
+  /** `requiresMissionId` に加えて完了が必要な2本目の前提(2026-09-07新設、G_KEY 用)。
+   *  `requiresMissionId` が単数のため、「本編スパイン上の時期(例: c04-temp-alliance 完了 = Ch7)」と
+   *  「特定の分岐を最後まで進めた(例: g04-foothold 完了 = Gareth chain を G04 まで)」の
+   *  両方でゲートしたいミッションだけが使う。両方が完了して初めて受信トレイに出る。 */
+  requiresAlsoMissionId?: string;
   /** submit以外の経路(sudo成功・防御コンソールクリア等)で完了するミッションの報酬(£)。
    *  submitで完了するミッションは`submit.reward`/`submit.rewardLabel`を使う(両方は持たない)。
    *  金額とラベルを1オブジェクトにして「片方だけ設定」を型で防ぐ。
@@ -115,6 +120,22 @@ export interface Mission {
    *  submit ミッションの `submit.successChat` にあたるもの。防御ミッションは submit を持たないため
    *  Mission 直下に置き、main.ts の防御コンソール onFinish(勝利)から `reward` と一緒に発火する。 */
   completionChat?: { channelId: string; text: string };
+  /** ミッション受注(= MAIL で「ミッション開始」を押した瞬間)の副作用(2026-09-07新設、G_KEY 用)。
+   *  受諾前に前金を BANK へ入金する(`docs/13` / Gareth 3.8「まだ受けるとは言ってない」「知ってる」)
+   *  ような、受注そのものに意味がある稀なミッションだけが使う。main.ts の accept ハンドラが
+   *  `onAcceptFired` を見て1回だけ呼ぶ。`submit.onCorrect` と対になる契機。 */
+  onAccept?: (ctx: MissionAcceptContext) => void;
+  /** `onAccept` を発火済みか(冪等ガード。main.ts が立てる)。 */
+  onAcceptFired?: boolean;
+}
+
+/** `Mission.onAccept` に渡す最小限のコンテキスト(2026-09-07新設)。
+ *  BankManager / ChatManager の型を missionManager が直接 import すると循環しやすいため、
+ *  必要な操作だけを関数として受け取る。 */
+export interface MissionAcceptContext {
+  gameState: GameState | undefined;
+  depositToBank: (label: string, amount: number) => void;
+  sendChat: (channelId: string, text: string) => void;
 }
 
 export type MissionPrintFn = (line: string) => void;
@@ -155,9 +176,9 @@ export class MissionManager {
     const mission = this.missions.find((m) => m.id === missionId);
     if (!mission) return false;
     if (this.testModeUnlockAll) return true;
-    if (!mission.requiresMissionId) return true;
-    const prerequisite = this.missions.find((m) => m.id === mission.requiresMissionId);
-    return prerequisite?.completed ?? false;
+    const done = (id: string | undefined): boolean =>
+      id === undefined || (this.missions.find((m) => m.id === id)?.completed ?? false);
+    return done(mission.requiresMissionId) && done(mission.requiresAlsoMissionId);
   }
 
   private notifyCompleted(mission: Mission): void {
@@ -376,7 +397,10 @@ export class MissionManager {
     // Chapter 7 CHECKMATE: C04 TEMPORARY ALLIANCE(`c04-temp-alliance`、依頼者 Owen、
     // 新規ホスト met-jointreview 10.0.3.13、身元リードの絞り込み = 期間内に結果が出る1本、
     // submit LEAD-RELAY、報酬なし。LEAD-BROKER で Nadia 疑惑を最大化するが未解決のまま。
-    // final-showdown の前提)。詳細は `chapter7.ts`。
+    // final-showdown の前提)。G05 FINAL KEY(`g05-final-key`、Gareth 最終案件 = CONTRACTOR
+    // 決定 Key Mission。`requiresMissionId: c04` + `requiresAlsoMissionId: g04-foothold` で
+    // 二重ゲート。`onAccept` で前金 £12,000 入金 + `openGarethFinalOffer`、`submit.onCorrect`
+    // で `lockContractor`。submit svc-fedsync、新規ホスト partner-gw 10.0.9.5)。詳細は `chapter7.ts`。
     ...CHAPTER7_MISSIONS.map((m) => ({ ...m })),
     {
       id: "persistence-check",

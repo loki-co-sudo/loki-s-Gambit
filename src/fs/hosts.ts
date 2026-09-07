@@ -6,6 +6,7 @@ import { createArgusHardeningFileSystem } from "./argusHardening";
 import { createArgusLogstoreFileSystem } from "./argusLogstore";
 import { createMetAftermathFileSystem } from "./metAftermath";
 import { createMetJointReviewFileSystem } from "./metJointReview";
+import { createPartnerGatewayFileSystem } from "./partnerGateway";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createCorpsecFusionFileSystem } from "./corpsecFusion";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
@@ -285,6 +286,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "guest",
     sshPassword: "Met-JointReview-2026",
     buildFs: createMetJointReviewFileSystem,
+  },
+  {
+    // G_KEY(Gareth 最終案件)用。連携ゲートウェイ。g04-foothold で特定した制限区画
+    // 10.0.9.0/24 の中に置く。SSH 認証情報は Gareth の依頼メール本文(Vane 発行の監査用)。
+    ip: "10.0.9.5",
+    hostname: "partner-gw",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "svc-audit",
+    sshPassword: "Vane-Audit-2026",
+    buildFs: createPartnerGatewayFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。
