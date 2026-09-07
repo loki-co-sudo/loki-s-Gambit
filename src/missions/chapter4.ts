@@ -54,9 +54,9 @@ const M10_MALWARE_TRACE: Mission = {
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase();
       if (p === "emberjack" || p === "nullforge") {
-        return `不正解: ${flag} は report.txt で「不一致」と結論されている候補だ。突き合わせの結果をもう一度読め。`;
+        return `${flag} は report.txt では不一致です。比較結果をもう一度確認してください。`;
       }
-      return "不正解: /srv/samples/INC-2026-014/report.txt の「系統の特定」節を読み、突き合わせで一致した系統名を submit せよ。";
+      return "/srv/samples/INC-2026-014/report.txt の「系統の特定」節を確認してください。";
     },
     reward: 400,
     rewardLabel: "系統特定報酬(監視サーバー検体の解析)",
@@ -122,12 +122,12 @@ const C02_OWEN_SHAW: Mission = {
     incorrectMessage: (flag) => {
       const p = flag.trim().toUpperCase().replace(/^OP[-\s]?/, "OP-");
       if (p === "OP-MAGPIE") {
-        return "惜しい: 事案コードは大文字のまま提出せよ(submit OP-MAGPIE)。";
+        return "事案コードは大文字のまま提出してください(submit OP-MAGPIE)。";
       }
       if (p === "OP-HERON" || p === "OP-LAPWING" || p === "OP-KESTREL") {
-        return `不正解: ${flag} は他の2件と筋が合う — 持ち出しは説明責任に関わる文書だけ、システムは原状復帰、短い声明を残置。筋が違う1件を探せ。`;
+        return `${flag} は他の2件と同じ側です。侵入後の行動をもう一度見比べてください。`;
       }
-      return "不正解: /srv/cases/ の OP-*.md 4件を、侵入後の行動(持ち出し・原状回復・声明の有無)で読み比べ、1件だけ浮くものを submit せよ。";
+      return "/srv/cases/ の OP-*.md 4件を、侵入後の行動で見比べてください。";
     },
     reward: 0,
     rewardLabel: "",
@@ -191,9 +191,9 @@ const M11_CAT_AND_MOUSE: Mission = {
       const p = flag.trim();
       const exitIps = ["91.219.28.14", "103.26.128.55", "146.70.99.18", "45.77.12.30", "185.220.101.47"];
       if (exitIps.includes(p) || /^\d{1,3}(\.\d{1,3}){3}$/.test(p)) {
-        return `不正解: ${flag} は観測窓ごとに入れ替わる出口だ。4つの窓すべてで不変なのは中継側の要素。relay-path.md の結論を読め。`;
+        return `${flag} は観測窓ごとに入れ替わる出口です。relay-path.md の中継側を確認してください。`;
       }
-      return "不正解: /srv/netint/loki/relay-path.md を読み、4つの観測窓すべてで不変だった中継点の台帳名を submit せよ。";
+      return "/srv/netint/loki/relay-path.md で、4つの観測窓に残る中継点を確認してください。";
     },
     reward: 400,
     rewardLabel: "経路照合報酬(「ロキ」の通信インフラ)",
@@ -256,12 +256,12 @@ const K03_OLD_HABITS: Mission = {
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase();
       if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(p)) {
-        return `不正解: ${flag} は壁時計の時刻そのものだ。出口の地理で揺れる。中継チェーンが初出した時刻からの経過で正規化し直せ。`;
+        return `${flag} は壁時計の時刻です。中継チェーン初出からの経過で見直してください。`;
       }
       if (p === "kingfisher" || p === "redwing") {
-        return `不正解: ${flag} は alignment.md で棄却された仮説だ(中継の組み替えを跨ぐと崩れる)。4事案すべてで崩れなかったパターンの符牒を submit せよ。`;
+        return `${flag} は alignment.md では残っていません。中継の組み替えを跨いだ結果を確認してください。`;
       }
-      return "不正解: /srv/timeline/loki/alignment.md の作業メモを読み、正規化後に4事案すべてで一致したパターンの追跡符牒を submit せよ。";
+      return "/srv/timeline/loki/alignment.md の正規化結果を確認してください。";
     },
     reward: 0,
     rewardLabel: "",
