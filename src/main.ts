@@ -49,6 +49,7 @@ import { MissionNav } from "./ui/missionNav";
 import { TrainingConsole } from "./ui/trainingConsole";
 import { TrainingView } from "./ui/trainingView";
 import "./style.css";
+import "./ui/workstation.css";
 
 type ViewName = "mail" | "chat" | "bank" | "news" | "training" | "training-console" | "terminal" | "defense";
 
@@ -198,14 +199,15 @@ function buildLayout(root: HTMLElement): AppLayout {
       <div class="app-header__left">
         <button type="button" id="app-menu-btn" class="app-menu-btn" aria-label="メニューを開く" aria-expanded="false">&#9776;</button>
         <nav id="app-menu" class="app-menu hidden">
-          <button type="button" class="app-menu__item" data-tab="mail">&#9993; MAIL</button>
-          <button type="button" class="app-menu__item" data-tab="chat">&#128172; CHAT</button>
-          <button type="button" class="app-menu__item" data-tab="bank">&#163; BANK</button>
-          <button type="button" class="app-menu__item" data-tab="news">&#128240; NEWS</button>
-          <button type="button" class="app-menu__item" data-tab="training">&#127919; TRAINING</button>
-          <button type="button" class="app-menu__item" data-tab="terminal">&gt;_ TERMINAL</button>
+          <button type="button" class="app-menu__item" data-tab="mail"><svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg> MAIL</button>
+          <button type="button" class="app-menu__item" data-tab="chat"><svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3H3V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg> CHAT</button>
+          <button type="button" class="app-menu__item" data-tab="bank"><svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5H3Zm2 3v7m5-7v7m4-7v7m5-7v7M3 21h18"/></svg> BANK</button>
+          <button type="button" class="app-menu__item" data-tab="news"><svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h3v4H8zM14 11h2m-2 4h2M8 18h8"/></svg> NEWS</button>
+          <button type="button" class="app-menu__item" data-tab="training"><svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 7v5c0 5-9 9-9 9s-9-4-9-9V7l9-4Z"/><path d="m8 12 3 3 5-6"/></svg> TRAINING</button>
+          <button type="button" class="app-menu__item" data-tab="terminal"><svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 4 3-4 3m7 0h4"/></svg> TERMINAL</button>
         </nav>
       </div>
+      <div id="app-window-title" class="app-window-title">LOKI OS</div>
       <div class="app-header__right">
         <button type="button" class="app-ctrl-btn" aria-label="minimize">&#8722;</button>
         <button type="button" class="app-ctrl-btn" aria-label="maximize">&#9633;</button>
@@ -1167,6 +1169,8 @@ function main(): void {
     bankView.classList.toggle("hidden", backdrop !== "bank");
     newsView.classList.toggle("hidden", backdrop !== "news");
     trainingView.classList.toggle("hidden", backdrop !== "training");
+    const windowTitle = document.getElementById("app-window-title");
+    if (windowTitle) windowTitle.textContent = `${view === "training-console" ? "TRAINING" : view.toUpperCase()} — LOKI OS`;
     tabMail.classList.toggle("active", view === "mail");
     tabChat.classList.toggle("active", view === "chat");
     tabBank.classList.toggle("active", view === "bank");
