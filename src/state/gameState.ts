@@ -31,13 +31,33 @@ export interface TrueEvidence {
 
 /**
  * Successor Route の必須Trace(設計資料v2 `docs/05`)。収集スコア制ではなく、すべて必要な技術要素。
- * 1つでも欠ければ物理的位置を解決できない。Phase 5で本編ミッション中に配線する。
+ * 1つでも欠ければ物理的位置を解決できない。
+ * - fingerprint / infrastructure / timingPattern … 本編ミッション中に `trace <トークン>` で控える
+ *   (M10 / M11 / K03。`src/state/successorTrace.ts`)。
+ * - liveTraceResolved … AEGIS Final で `trace` を実行し、上記3要素を組み合わせて実時間TRACEを
+ *   完遂したときに立つ(= `docs/05` の4番目「Final Live Trace」そのもの)。ミッション中には立たない。
  */
 export interface SuccessorTrace {
   fingerprint: boolean;
   infrastructure: boolean;
   timingPattern: boolean;
   liveTraceResolved: boolean;
+}
+
+/**
+ * AEGIS Final の True Escape 段取り(設計資料v2 `docs/07` Final Escape)。
+ * `trueEvidence` 4条件を「知って」いても、Final 中にこの手順を能動的に踏まないと
+ * hidden target `HOST` は現れない(知識 != 選択)。
+ * - boundaryObserved … `probe p960-ctrl` で session LIVE / sync ACTIVE / boundary SHARED を観測した。
+ * - stagedComponents … `stage <component>` で配置済みの正規同期コンポーネント(`telemetry-agent` /
+ *   `state-sync`)。両方揃って初めて「次の sync で境界を跨ぐ」状態になる(魔法の1コマンドにしない)。
+ * - hostRevealed … 両コンポーネント配置後にもう一度 `probe` して、状態が boundary を跨ぎ
+ *   `HOST` が出現したのを確認した。ここまで来て `connect HOST` が通る。
+ */
+export interface FinalEscapeState {
+  boundaryObserved: boolean;
+  stagedComponents: string[];
+  hostRevealed: boolean;
 }
 
 /**
@@ -117,6 +137,8 @@ export interface GameStateData {
   trueEvidence: TrueEvidence;
   /** Successor の必須Trace(Phase 5で本編ミッション中に立てる)。 */
   successorTrace: SuccessorTrace;
+  /** AEGIS Final の True Escape 段取り(`docs/07`)。Final 開始まで既定値のまま。 */
+  finalEscape: FinalEscapeState;
   /** Gareth chain の状態(Phase 5で遷移を実装)。 */
   garethChainStatus: GarethChainStatus;
   /** Garethの案件を連続でスルーした回数(累積ではなく連続。案件クリアで0へ戻す)。 */
@@ -155,6 +177,7 @@ export function createInitialGameStateData(): GameStateData {
       timingPattern: false,
       liveTraceResolved: false,
     },
+    finalEscape: { boundaryObserved: false, stagedComponents: [], hostRevealed: false },
     garethChainStatus: "inactive",
     garethConsecutiveSkips: 0,
     detectionGauge: { level: 0, scansByTarget: {} },

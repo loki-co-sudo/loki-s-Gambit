@@ -295,13 +295,15 @@ export function createBoss3StoryScenario(): DefenseScenario {
  * への攻撃。ボス2(なりすまし)の偽装とボス3(幾重の永続化)の多重根絶を組み合わせた総力戦の
  * 静的シナリオに、Phase 5 で `routeActions: true` を付けた。
  * - `block`(既存)で悪性のプロセス・通信・永続化をすべて断てば通常勝利 → NORMAL。
- * - `trace`(`successorTrace` 4要素が必要)で物理的位置を解決 → SUCCESSOR。
- * - `connect HOST`(`trueEvidence` 4条件が必要)で hidden target へ接続 → TRUE。
- * ルート確定は `src/state/routeDecision.ts` の `lockRoute` が一元管理する(知識 ≠ 選択)。
- * `nginx: worker process`(ボス2型の偽装)と `rsync-daemon` の重複PID(ボス3型)を仕込んである。
- * NOTE: 骨組み段階。TRUST PROPAGATION 表示は DefenseConsole 側で `onStageAdvance` に相乗り
- * させた仮組み。`docs/07` の「telemetry コンポーネントを stage → 次の sync で HOST 出現」の
- * 段取りは後続 Step で `connect` の前段として作る(現状は 4 Evidence を前提に直接 `connect`)。
+ * - `trace`(ミッション中に控えた3要素 fingerprint / infrastructure / timingPattern が必要)で
+ *   実時間TRACEを完遂 → SUCCESSOR(`trace` の成功が `docs/05` の4番目 Final Live Trace)。
+ * - `probe p960-ctrl` → `stage telemetry-agent` / `stage state-sync` → 再度 `probe` で hidden
+ *   target `HOST` 出現 → `connect HOST`(`trueEvidence` 4条件が前提)→ TRUE(`docs/07` Final Escape)。
+ * ルート確定は `src/state/routeDecision.ts` の `lockRoute` が一元管理する(知識 ≠ 選択)。段取りの
+ * 進捗は `GameState.data.finalEscape` に持つ。`nginx: worker process`(ボス2型の偽装)と
+ * `rsync-daemon` の重複PID(ボス3型)を仕込んである。
+ * NOTE: TRUST PROPAGATION 表示は DefenseConsole 側で `onStageAdvance` に相乗りさせた簡易実装
+ * (侵攻が一段進むごとに federation の1地域が COMPROMISED になる賭け金の時計)。
  */
 export function createAegisFinalScenario(): DefenseScenario {
   return {

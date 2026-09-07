@@ -27,26 +27,35 @@ export function allTrueEvidence(gs: GameState): boolean {
   return e.residual && e.control && e.bridge && e.window;
 }
 
-export function allSuccessorTrace(gs: GameState): boolean {
+/** 本編ミッション中に控える3要素(`docs/05` の 1〜3)。AEGIS Final で `trace` を選べる前提。 */
+export function allSuccessorTraceGathered(gs: GameState): boolean {
   const t = gs.data.successorTrace;
-  return t.fingerprint && t.infrastructure && t.timingPattern && t.liveTraceResolved;
+  return t.fingerprint && t.infrastructure && t.timingPattern;
+}
+
+/** 3要素 + Final Live Trace 完遂(`liveTraceResolved`)まで揃った状態。TRACE が実際に解決した後だけ true。 */
+export function allSuccessorTrace(gs: GameState): boolean {
+  return allSuccessorTraceGathered(gs) && gs.data.successorTrace.liveTraceResolved;
 }
 
 /**
  * AEGIS Final 中の行動でルートを確定する。確定できたら true。
  *
  * - `routeLock` が既に `none` 以外なら何もしない(冪等、二重確定を防ぐ)。
- * - `trace`(→ successor): `successorTrace` 4要素すべてが必要(`docs/05`「一つでも欠ければ
- *   物理的位置を解決できない」)。TRACE を「開始」しただけでは lock しない——この関数が
- *   呼ばれる = 解決まで完遂した、という意味。
+ * - `trace`(→ successor): ミッション中に控えた3要素(fingerprint / infrastructure /
+ *   timingPattern)が必要(`docs/05`「一つでも欠ければ物理的位置を解決できない」)。この関数が
+ *   呼ばれる = Final でその3要素を組み合わせた実時間TRACEを完遂した、という意味なので、成功時に
+ *   `liveTraceResolved` を立てる(= `docs/05` の4番目 Final Live Trace)。
  * - `connect`(→ true): `trueEvidence` 4条件すべてが必要(`docs/07`)。`CONNECT -> HOST` の
- *   成功に相当。
+ *   成功に相当。Final 中の段取り(`probe` → `stage` ×2 → HOST 出現)は `commands.ts` 側で
+ *   `finalEscape` を見て制御し、ここは知識条件だけを最終ゲートとして確認する。
  * - `block`(→ normal): 前提なし。True 条件を知っていても BLOCK すれば NORMAL(`docs/10`)。
  */
 export function lockRoute(gs: GameState, action: FinalAction): boolean {
   if (gs.data.routeLock !== "none") return false;
-  if (action === "trace" && !allSuccessorTrace(gs)) return false;
+  if (action === "trace" && !allSuccessorTraceGathered(gs)) return false;
   if (action === "connect" && !allTrueEvidence(gs)) return false;
+  if (action === "trace") gs.data.successorTrace.liveTraceResolved = true;
   gs.data.routeLock = ACTION_TO_ROUTE[action];
   return true;
 }

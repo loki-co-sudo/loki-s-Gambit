@@ -268,7 +268,7 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 
 ## ラスボスと3エンディング(2026-07-28新設、プロトタイプ)
 
-> **設計資料v2への移行中(2026-09-06〜、Phase 5 Step 1完了時点)**: v2では **4ルート**(`RouteLock = normal / successor / true / contractor`)で、Gareth Ending(旧「バッドエンド」)は BAD END とは呼ばない。エンディング判定は `resolveEnding()`(`src/state/gameState.ts`)に一本化(優先順位 CONTRACTOR > TRUE > SUCCESSOR > NORMAL、`docs/10`)。ルート確定は `src/state/routeDecision.ts` の `lockRoute()` が一元管理する(下記)。**play で実際に到達できるのは当面 NORMAL のみ**——`trace`(SUCCESSOR)は `successorTrace` 4要素、`connect HOST`(TRUE)は `trueEvidence` 4条件が前提。`successorTrace` の観測点は Phase 5 Step 5 で本編ミッションに1要素ずつ配置していく(unit 7 で Fingerprint = M10(`keep-reversible`)、unit 9 で Infrastructure = M11(`static-second-hop`)、unit 10 で Timing Pattern = K03(`phase-locked`)+ `trace` コマンド。残り Final Live Trace は AEGIS Final)。CONTRACTOR は G_KEY ミッション(`g05-final-key`、2026-09-07 実装)完遂で `garethChainStatus === "contractor"` が立つ。テストではルート判定を全経路検証済み。
+> **設計資料v2への移行中(2026-09-06〜、Phase 5 Step 1完了時点)**: v2では **4ルート**(`RouteLock = normal / successor / true / contractor`)で、Gareth Ending(旧「バッドエンド」)は BAD END とは呼ばない。エンディング判定は `resolveEnding()`(`src/state/gameState.ts`)に一本化(優先順位 CONTRACTOR > TRUE > SUCCESSOR > NORMAL、`docs/10`)。ルート確定は `src/state/routeDecision.ts` の `lockRoute()` が一元管理する(下記)。**SUCCESSOR は play で到達可能**——`successorTrace` の3観測点(Fingerprint = M10 `keep-reversible` / Infrastructure = M11 `static-second-hop` / Timing Pattern = K03 `phase-locked`)を `trace <特徴>` で控え、AEGIS Final で防御コマンド `trace` を実行すると SUCCESSOR 確定(`trace` の成功が4番目 Final Live Trace)。**TRUE の機構も実装済み**——`trueEvidence` 4条件を観測後、AEGIS Final で `probe p960-ctrl` → `stage` ×2 → `probe` → `connect HOST` の段取り(`GameState.data.finalEscape`)を踏むと TRUE 確定。ただし `trueEvidence` の4観測点は現状スケルトン配置のまま(各章ホストへの再配置は Phase 5 後続 Step)。CONTRACTOR は G_KEY ミッション(`g05-final-key`、2026-09-07 実装)完遂で `garethChainStatus === "contractor"` が立つ。テストではルート判定を全経路検証済み。
 
 ### AEGIS Final のルート確定(2026-09-06、Phase 5 Step 1、`docs/04` `docs/05` `docs/07` `docs/10`)
 
@@ -276,12 +276,15 @@ MAILに次ぐ、デスクトップ上の3つの追加アプリ(いずれも読�
 - **CONTRACTOR は AEGIS Final へ進まない**(`docs/10` `docs/13`): G_KEY 完遂で `garethChainStatus === "contractor"` が立っていたら、`main.ts` の `onStartMission` が Final をスキップして直接エンディング分岐へ。
 - **Final 中の3つの帰結**(防御コマンド `src/defense/commands.ts`、`finalOnly: true` で AEGIS Final のシナリオでのみ有効。ボス1〜3では一覧・パーツ・実行すべて不可):
   - `block`(既存コマンド): 悪性のプロセス・通信・永続化をすべて断って通常勝利 → **NORMAL**。`main.ts` が勝利時に `routeLock === "none"` なら `lockRoute(gs, "block")` を呼ぶ。
-  - `trace`(この防御コマンドは AEGIS Final 専用。本編ミッション中に手がかりを控える通常の `trace <特徴>` コマンド〔`src/commands/trace.ts`〕とは別物): `successorTrace` 4要素(fingerprint / infrastructure / timing / liveTrace)がすべて揃っていれば物理的位置を解決 → **SUCCESSOR**。欠けていれば `docs/05` 相当の失敗メッセージを出し fight は継続(「その手があること」に気づける = Successor が Normal の次に見つかりやすい理由)。
-  - `connect HOST`: `trueEvidence` 4条件がすべて揃っていれば hidden target `HOST` がパーツ選択に出現し、接続で **TRUE** 確定。揃っていなければ `HOST` は存在しない。
+  - `trace`(この防御コマンドは AEGIS Final 専用。本編ミッション中に手がかりを控える通常の `trace <特徴>` コマンド〔`src/commands/trace.ts`〕とは別物): 本編ミッション中に控えた3要素(`successorTrace.fingerprint` / `infrastructure` / `timingPattern`、M10 / M11 / K03)がすべて揃っていれば、それらを組み合わせて実時間TRACEを完遂 → **SUCCESSOR**。この `trace` の成功そのものが `docs/05` の4番目「Final Live Trace」なので、成功時に `successorTrace.liveTraceResolved` を立てる(`lockRoute` 内)。3要素のどれかが欠けていれば `docs/05` 相当の失敗メッセージを出し fight は継続(「その手があること」に気づける = Successor が Normal の次に見つかりやすい理由)。
+  - `connect HOST`: `trueEvidence` 4条件を「知って」いるだけでは `HOST` は出ない。Final 中に段取りを踏む(`docs/07` Final Escape、`GameState.data.finalEscape` で進捗管理):
+    1. `probe p960-ctrl` — 知識4条件が揃っていれば `session LIVE / sync ACTIVE / boundary SHARED` を観測(`boundaryObserved`)。揃っていなければ経路自体が見つからない。
+    2. `stage telemetry-agent` / `stage state-sync` — 正規の同期コンポーネントを2つ配置(`docs/07`「魔法の1コマンド exploit にしない。複数の正規機能の組み合わせ」)。`boundaryObserved` 前は配置不可。
+    3. もう一度 `probe p960-ctrl` — 状態が boundary を跨ぎ hidden target `HOST` が出現(`hostRevealed`)。ここで初めて `connect HOST` がパーツ選択に出る/手打ちが通る。
+    4. `connect HOST` で **TRUE** 確定。
   - `trace` / `connect` の成功は `DefenseEngine.resolveExternally()` で全キルチェーンを潰さずに勝利判定する(悪性対象は書き換えない)。
-- **ルート確定は `lockRoute(gs, action)`(`src/state/routeDecision.ts`)に一元化**: 一度確定したら no-op(冪等)。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取らない限り NORMAL のまま(**知識 ≠ 選択**、`docs/09`)。`recordGarethCompletion` / `recordGarethSkip`(2回連続スルー → `arrest_pending`)/ `lockContractor` も同ファイルの純粋関数。
-- **TRUST PROPAGATION**(`docs/04`): AEGIS Final では侵攻が一段進むごとに地域を1つ `COMPROMISED` 表示する仮組み(`DefenseConsole.advanceTrustPropagation`、`onStageAdvance` に相乗り)。
-- **`connect` の前段**(`p960-ctrl LIVE` の観測 → telemetry コンポーネントを stage → 次の sync で `HOST` 出現、`docs/07`)は後続 Step。現状は 4 Evidence を前提に直接 `connect` できる骨組み。
+- **ルート確定は `lockRoute(gs, action)`(`src/state/routeDecision.ts`)に一元化**: 一度確定したら no-op(冪等)。`trace` は `allSuccessorTraceGathered`(3要素)を、`connect` は `allTrueEvidence`(4条件)を最終ゲートとして確認する。`trueEvidence` / `successorTrace` が揃っていても、Final 中に対応する行動を取らない限り NORMAL のまま(**知識 ≠ 選択**、`docs/09`)。`recordGarethCompletion` / `recordGarethSkip`(2回連続スルー → `arrest_pending`)/ `lockContractor` も同ファイルの純粋関数。
+- **TRUST PROPAGATION**(`docs/04`): AEGIS Final では侵攻が一段進むごとに federation の1地域が `COMPROMISED` になる賭け金の時計(`DefenseConsole.advanceTrustPropagation`、`onStageAdvance` に相乗り)。
 
 以下は旧プロトタイプの記述で、`docs/15_実装ロードマップ.md` Phase 5 の後続 Step で作り替える。
 
@@ -314,7 +317,7 @@ True End の知識条件は、旧実装の「特定コマンド・特定パス�
 - **配線**: `CommandContext` に `printContent(line)` を新設。`cat` と `grep` のヒット行だけがこれを通り、Terminal 側で `print` + `observeEvidence` を実行する。`echo` や「一致する行なし」等のエラーメッセージは素の `print` のままで、ユーザーが打った文字列が画面に出ても観測にはならない(`docs/10` が禁じるのは「コマンド名で固定した判定」で、内容ベースは可)。将来 `less` / `head` / `strings` を足したら `printContent` を使えば自動で qualify する。`ls` はファイル名しか出さないので立たない。
 - **4つの証拠(スケルトン配置、`docs/07`)**: RESIDUAL=`/mnt/runtime/.cache/71/.text`(前 Subject 71 の残骸)、BRIDGE=`/root/memory/.route`(`source=p960-ctrl` の制御経路)、WINDOW=`/root/memory/next/.frag`(Subject 71 の断片)、CONTROL=`/root/memory/.session.log`。**CONTROL だけは `shockOccurred` が立つまで存在しない**(ショックの制御側の記録なので、序盤に `ls -a` で見えると中央ギミックのリークになる。`main.ts` の shock ハンドラが `VirtualFileSystem.writeFile` で動的に追加し、`toJSON` で永続化される)。
 - **観測時の演出**: 初めて観測した証拠に応じて、主人公の一言解釈を Insight Notification(上記)で出す(仮テキスト)。
-- **これが揃っても自動で True にはならない**(`docs/09` 知識 != 選択)。AEGIS Final 中に防御コマンド `connect HOST` を能動的に実行して初めて `routeLock = "true"` になる(`lockRoute`、Phase 5 Step 1で配線済み。上記「AEGIS Final のルート確定」)。4条件が揃っていなければ `HOST` はパーツ選択に出ない。証拠の各章ホストへの再配置、BRIDGE の2段階化(別探索で `p960-ctrl` を発見)、CONTROL の「K04後に再探索」の文脈付け、`connect` の前段(telemetry stage → `HOST` 出現)は Phase 5 の後続 Step。
+- **これが揃っても自動で True にはならない**(`docs/09` 知識 != 選択)。AEGIS Final 中に `probe p960-ctrl` → `stage` ×2 → `probe` → `connect HOST` の段取りを能動的に踏んで初めて `routeLock = "true"` になる(`lockRoute` + `GameState.data.finalEscape`。上記「AEGIS Final のルート確定」の `connect HOST` 節)。4条件が揃っていなければ `probe` で経路が見つからず段取りに入れない。証拠の各章ホストへの再配置、BRIDGE の2段階化(別探索で `p960-ctrl` を発見)、CONTROL の「K04後に再探索」の文脈付けは Phase 5 の後続 Step(スケルトン配置のまま)。
 - **検証**(`src/state/evidence.test.ts`): マーカー判定・大小文字無視・冪等・`cat`/`grep` 配線・`echo` では立たないこと・grep 空振りでは立たないこと。さらに `docs/11` 明記の**統合ウォーク**——初期VFS(+shock後のCONTROL)の証拠4ファイル以外を全て `cat` して `trueEvidence` が全 false のまま、を検証。
 
 `submit`は現在、受注済み・未完了・かつ解答判定つきのミッションの中から、入力値と一致する解答を持つものを探して完了させる汎用実装(`MissionManager.submit`)になっている。成功時の演出(装飾ログ・CHATメッセージ・BANK報酬)は各ミッション定義の`submit`設定(`missions/missionManager.ts`)にひもづく。
@@ -437,6 +440,7 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 - タイトル画面が表示されている間にキーボードで**「teston」**と打つと(専用の入力欄は設けない。画面のどこかにフォーカスがある状態でそのまま打鍵するだけでよい)、MAILの受信トレイゲーティング(`Mission.requiresMissionId`)を無視して**全ミッションのメールが最初から受信トレイに並ぶ**テストモードが起動する(`MailView`が都度参照するクロージャ経由で判定、`main.ts`)。前提ミッションの完了状態そのものは変更しないため、各ミッションは通常どおり「▶ ミッション開始」から個別に受諾・攻略する形になる(自動クリアはしない)。裏バイト・Nadia の依頼・ボス訓練を含め、任意のミッションへ直接アクセスして検証できる。
 - 起動が成功したことを示す専用のUI・文言は表示しない(「隠しコマンド」の性質を保つため)が、**タイトルの文字が赤く染まる**ことで(`.title-heading--test-mode`)成功したかどうかだけ分かるようにしてある(2026-07-29、「隠しコマンドが成功したか分かりづらい」というフィードバックへの対応)。開発者向けにブラウザのコンソールにも`[test mode] all missions unlocked`とログを出す。
 - ENTERを押してタイトル画面を離れた後は、以後「teston」と打っても何も起きない(タイトル画面表示中のみキー入力を監視し、ENTER押下時にリスナーを解除する)。
+- **`window.__routeDebug`**(teston 起動時のみ設定、`main.ts`): AEGIS Final の `trace` / `probe` / `stage` / `connect` とエンディング分岐をプレイテストするための、ブラウザコンソール用のフック。`__routeDebug.fillTrueEvidence()` で `trueEvidence` 4条件を、`__routeDebug.fillSuccessorTrace()` で `successorTrace` の3観測点を一括で立てる。`__routeDebug.gameState` で現在の `GameState` を直接読める。本編プレイ(teston なし)には一切露出しない。
 
 ## 開発ルール
 

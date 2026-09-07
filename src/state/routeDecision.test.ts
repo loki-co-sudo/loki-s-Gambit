@@ -12,12 +12,13 @@ function withAllEvidence(gs: GameState): GameState {
   gs.data.trueEvidence = { residual: true, control: true, bridge: true, window: true };
   return gs;
 }
-function withAllTraces(gs: GameState): GameState {
+/** ミッション中に控える3要素だけ(Final Live Trace はまだ)。 */
+function withGatheredTraces(gs: GameState): GameState {
   gs.data.successorTrace = {
     fingerprint: true,
     infrastructure: true,
     timingPattern: true,
-    liveTraceResolved: true,
+    liveTraceResolved: false,
   };
   return gs;
 }
@@ -36,26 +37,30 @@ describe("lockRoute — AEGIS Final の行動でルート確定(docs/10 受け�
     expect(gs.data.routeLock).toBe("none");
   });
 
-  it("trace: successorTrace 4要素が揃っていれば successor へ確定", () => {
-    const gs = withAllTraces(new GameState());
+  it("trace: ミッション中の3要素が揃っていれば successor へ確定し、成功で liveTraceResolved が立つ", () => {
+    const gs = withGatheredTraces(new GameState());
+    expect(gs.data.successorTrace.liveTraceResolved).toBe(false);
     expect(lockRoute(gs, "trace")).toBe(true);
     expect(gs.data.routeLock).toBe("successor");
+    // `trace` の完遂そのものが docs/05 の4番目 Final Live Trace。
+    expect(gs.data.successorTrace.liveTraceResolved).toBe(true);
   });
 
-  it("trace: successorTrace が3つでは確定できず none のまま(TRACE開始だけでは lock しない)", () => {
+  it("trace: 3要素のうち1つでも欠ければ確定できず none のまま(TRACE開始だけでは lock しない)", () => {
     const gs = new GameState();
     gs.data.successorTrace = {
       fingerprint: true,
       infrastructure: true,
       timingPattern: false,
-      liveTraceResolved: true,
+      liveTraceResolved: false,
     };
     expect(lockRoute(gs, "trace")).toBe(false);
     expect(gs.data.routeLock).toBe("none");
+    expect(gs.data.successorTrace.liveTraceResolved).toBe(false);
   });
 
   it("知識 ≠ 選択: trueEvidence 4条件が揃っていても block すれば normal(docs/09)", () => {
-    const gs = withAllEvidence(withAllTraces(new GameState()));
+    const gs = withAllEvidence(withGatheredTraces(new GameState()));
     expect(lockRoute(gs, "block")).toBe(true);
     expect(gs.data.routeLock).toBe("normal");
   });

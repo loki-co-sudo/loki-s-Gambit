@@ -1343,6 +1343,23 @@ function main(): void {
       // 本編では初回接触まで隠れている Nadia / Owen も、テストモードでは一覧に出す
       // (本編挙動とは分離。トーン調整パス 2026-09-07)。
       chatManager.revealAllChannels();
+      // teston 時だけ、ルート分岐の状態をブラウザのコンソールから操作できるようにする
+      // (AEGIS Final の trace / probe / stage / connect とエンディング分岐のプレイテスト用。
+      //  本編プレイには一切露出しない。`window.__routeDebug` に置く)。
+      (window as unknown as Record<string, unknown>).__routeDebug = {
+        gameState,
+        fillTrueEvidence() {
+          gameState.data.trueEvidence = { residual: true, control: true, bridge: true, window: true };
+        },
+        fillSuccessorTrace() {
+          gameState.data.successorTrace = {
+            fingerprint: true,
+            infrastructure: true,
+            timingPattern: true,
+            liveTraceResolved: false,
+          };
+        },
+      };
     },
   );
 }

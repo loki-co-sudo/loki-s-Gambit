@@ -2,6 +2,10 @@ import { GameState } from "../state/gameState";
 import { allTrueEvidence, lockRoute } from "../state/routeDecision";
 import { DefenseEngine } from "./engine";
 
+/** True Escape で stage する正規の同期コンポーネント(`docs/07`「複数の正規機能の組み合わせ」。
+ *  1コマンドの魔法 exploit にせず、2つの正規機能を順に配置させる)。 */
+export const STAGE_COMPONENTS: readonly string[] = ["telemetry-agent", "state-sync"];
+
 export type DefensePrintFn = (line?: string) => void;
 
 export interface DefenseCommandContext {
@@ -236,9 +240,110 @@ export const trace: DefenseCommand = {
 };
 
 /**
- * AEGIS Final 専用。Live Session 中だけ現れる hidden target `HOST` へ接続する
- * (`docs/07`)。`trueEvidence` 4条件がすべて揃っていなければ `HOST` は存在しない
- * (パーツ選択に出ず、手打ちしても "no such target")。この CONNECT の成功が TRUE を確定する。
+ * AEGIS Final 専用。制御経路 `p960-ctrl` の状態を調べる(`docs/07` Final Escape)。
+ * True の知識4条件が揃っていないと経路自体が見えない。揃っていれば:
+ *   1回目 … session LIVE / sync ACTIVE / boundary SHARED を観測(`boundaryObserved`)。
+ *   `stage` ×2 の後にもう1回 … 状態が boundary を跨ぎ hidden target `HOST` が出現(`hostRevealed`)。
+ * 「p960-ctrl LIVE を強調しすぎない」ため、出力は状態行だけに留める。
+ */
+export const probe: DefenseCommand = {
+  name: "probe",
+  summary: "制御経路 p960-ctrl の状態を調べる(AEGIS Final)",
+  usage: "probe p960-ctrl",
+  finalOnly: true,
+  parts: [{ label: "対象", getChoices: () => ["p960-ctrl"] }],
+  run(args, ctx) {
+    if (args[0] !== "p960-ctrl") {
+      ctx.printError("probe: no such control path");
+      return;
+    }
+    if (!ctx.gameState) {
+      ctx.printError("probe: この状況では実行できない");
+      return;
+    }
+    const gs = ctx.gameState;
+    if (!allTrueEvidence(gs)) {
+      ctx.printError("probe: p960-ctrl への経路が見つからない。手がかりが足りない。");
+      return;
+    }
+    const esc = gs.data.finalEscape;
+    if (!esc.boundaryObserved) {
+      esc.boundaryObserved = true;
+      ctx.print("p960-ctrl : session LIVE / sync ACTIVE / boundary SHARED");
+      ctx.print("Live Session の間だけ、Controller と Subject の境界が共有されている。");
+      ctx.print("正規の同期コンポーネントを stage すれば、次の sync で状態がその境界を跨げる。");
+      return;
+    }
+    const remaining = STAGE_COMPONENTS.filter((c) => !esc.stagedComponents.includes(c));
+    if (remaining.length > 0) {
+      ctx.print(`p960-ctrl : boundary SHARED / staged ${esc.stagedComponents.length}/${STAGE_COMPONENTS.length}`);
+      ctx.print(`次の sync までに stage が必要: ${remaining.join(" / ")}`);
+      return;
+    }
+    if (!esc.hostRevealed) {
+      esc.hostRevealed = true;
+      ctx.print("次の sync が走った。state が boundary を跨いだ。");
+      ctx.print("hidden target: HOST");
+      return;
+    }
+    ctx.print("p960-ctrl : boundary SHARED / hidden target HOST reachable");
+  },
+};
+
+/**
+ * AEGIS Final 専用。正規の同期コンポーネント(`telemetry-agent` / `state-sync`)を配置する
+ * (`docs/07`「telemetry-agent を魔法の1コマンド exploit にしない。複数の正規機能の組み合わせ
+ * として見せる」)。`probe` で boundary SHARED を観測済みでないと配置できない。
+ */
+export const stage: DefenseCommand = {
+  name: "stage",
+  summary: "正規の同期コンポーネントを配置する(AEGIS Final)",
+  usage: "stage <component>",
+  finalOnly: true,
+  parts: [
+    {
+      label: "コンポーネント",
+      getChoices: (ctx) => {
+        const esc = ctx.gameState?.data.finalEscape;
+        if (!esc || !esc.boundaryObserved) return [];
+        return STAGE_COMPONENTS.filter((c) => !esc.stagedComponents.includes(c));
+      },
+    },
+  ],
+  run(args, ctx) {
+    if (!ctx.gameState) {
+      ctx.printError("stage: この状況では実行できない");
+      return;
+    }
+    const esc = ctx.gameState.data.finalEscape;
+    if (!esc.boundaryObserved) {
+      ctx.printError("stage: 先に probe p960-ctrl で境界の状態を確認する必要がある。");
+      return;
+    }
+    const component = args[0];
+    if (!component || !STAGE_COMPONENTS.includes(component)) {
+      ctx.printError(`stage: ${component ?? "(未指定)"} は同期コンポーネントではない`);
+      return;
+    }
+    if (esc.stagedComponents.includes(component)) {
+      ctx.print(`${component} はすでに配置済み。`);
+      return;
+    }
+    esc.stagedComponents.push(component);
+    ctx.print(`${component} を配置した。(${esc.stagedComponents.length}/${STAGE_COMPONENTS.length})`);
+    if (esc.stagedComponents.length === STAGE_COMPONENTS.length) {
+      ctx.print(
+        "telemetry-agent と state-sync が揃った。次の sync で状態が境界を跨ぐ——probe p960-ctrl で確認せよ。",
+      );
+    }
+  },
+};
+
+/**
+ * AEGIS Final 専用。Live Session 中だけ現れる hidden target `HOST` へ接続する(`docs/07`)。
+ * `probe` → `stage` ×2 → `probe` の段取りを踏んで `finalEscape.hostRevealed` が立って初めて
+ * `HOST` が接続先に現れる(パーツ選択に出ず、手打ちしても "no such target")。
+ * この CONNECT の成功が TRUE を確定する。
  */
 export const connect: DefenseCommand = {
   name: "connect",
@@ -248,11 +353,15 @@ export const connect: DefenseCommand = {
   parts: [
     {
       label: "接続先",
-      getChoices: (ctx) => (ctx.gameState && allTrueEvidence(ctx.gameState) ? ["HOST"] : []),
+      getChoices: (ctx) => (ctx.gameState?.data.finalEscape.hostRevealed ? ["HOST"] : []),
     },
   ],
   run(args, ctx) {
-    if (args[0] === "HOST" && ctx.gameState && lockRoute(ctx.gameState, "connect")) {
+    if (
+      args[0] === "HOST" &&
+      ctx.gameState?.data.finalEscape.hostRevealed &&
+      lockRoute(ctx.gameState, "connect")
+    ) {
       ctx.print("CONNECT -> HOST : established.");
       ctx.engine.resolveExternally();
       return;
@@ -261,7 +370,18 @@ export const connect: DefenseCommand = {
   },
 };
 
-const ALL_DEFENSE_COMMANDS: DefenseCommand[] = [ps, ss, crontab, kill, block, remove, trace, connect];
+const ALL_DEFENSE_COMMANDS: DefenseCommand[] = [
+  ps,
+  ss,
+  crontab,
+  kill,
+  block,
+  remove,
+  trace,
+  probe,
+  stage,
+  connect,
+];
 
 export const DEFENSE_COMMANDS: Map<string, DefenseCommand> = new Map(
   ALL_DEFENSE_COMMANDS.map((c) => [c.name, c]),
