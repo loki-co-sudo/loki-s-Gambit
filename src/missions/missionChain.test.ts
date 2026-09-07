@@ -99,9 +99,18 @@ describe("mission chain — Step 4 チェックポイント", () => {
       ["g03-directory", "t.abara"],
       ["g04-foothold", "10.0.9.0/24"],
     ];
+    const finCtx = {
+      gameState,
+      depositToBank: (label: string, amount: number) => ctx.bank.deposit(label, amount),
+      sendChat: (channelId: string, text: string) => ctx.chat.addMessage(channelId, text),
+    };
     for (const [id, answer] of gigChain) {
       missions.accept(id);
       await runLine(`submit ${answer}`, ctx);
+      // Gareth 案件も report 方式: submit では reportReady まで。完了報告の送信で正式完了 +
+      // recordGarethCompletion(onCorrect)が走る。
+      expect(missions.missions.find((m) => m.id === id)?.reportReady, `${id} が reportReady でない`).toBe(true);
+      missions.finalizeMission(id, finCtx);
       expect(missions.missions.find((m) => m.id === id)?.completed, `${id} が完了していない`).toBe(true);
     }
     expect(gameState.data.garethChainStatus).toBe("active");

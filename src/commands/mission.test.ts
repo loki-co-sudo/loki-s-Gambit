@@ -45,6 +45,17 @@ function createTestContext() {
   return { ctx, lines, missions, bank, chat, session };
 }
 
+/** report 方式のミッションは submit だけでは完了しない。技術条件達成後、完了報告メールの
+ *  「送信」= `finalizeMission` で初めて正式完了(報酬 / CHAT / 次ミッション解放 / onCorrect)。
+ *  テストではこの1行で「報告を送った」ことにする。 */
+function sendReport(env: ReturnType<typeof createTestContext>, missionId: string): void {
+  env.missions.finalizeMission(missionId, {
+    gameState: env.ctx.gameState,
+    depositToBank: (label: string, amount: number) => env.bank.deposit(label, amount),
+    sendChat: (channelId: string, text: string) => env.chat.addMessage(channelId, text),
+  });
+}
+
 // NOTE: タイトル文字列("最終局面"等)でのアサーションはPhase 5の章立て再構成で
 // ミッション名がv2コード(M06 PRIVILEGE等)に変わると壊れる。その際は
 // `missions.missions.find(m => m.id === ...)` のid基準のアサーションへ差し替えること
@@ -107,22 +118,29 @@ describe("completeRootEscalation — 報酬と冪等性 (fixメモ D-3)", () => 
     sendChat: (channelId: string, text: string) => env.chat.addMessage(channelId, text),
   });
 
-  it("初回は privilege-escalation を返す(現状 immediate 完了、reward.amount は 500)", () => {
+  it("初回は report 方式で reportReady まで(報酬・完了は完了報告の送信後)", () => {
     const env = createTestContext();
     const outcome = env.missions.completeRootEscalation(() => {}, fin(env));
+    expect(outcome?.mode).toBe("report");
     expect(outcome?.mission.id).toBe("privilege-escalation");
-    expect(outcome?.mission.reward?.amount).toBe(500);
-    expect(env.missions.missions.find((m) => m.id === "privilege-escalation")?.completed).toBe(true);
+    const m06 = () => env.missions.missions.find((m) => m.id === "privilege-escalation");
+    expect(m06()?.reportReady).toBe(true);
+    expect(m06()?.completed).toBe(false);
+    expect(env.bank.balance).toBe(0);
+    // 完了報告の送信で正式完了 + 報酬 500。
+    sendReport(env, "privilege-escalation");
+    expect(m06()?.completed).toBe(true);
+    expect(env.bank.balance).toBe(500);
   });
 
-  it("2回目は undefined(既に完了済み)", () => {
+  it("2回目の completeRootEscalation は undefined(既に reportReady)", () => {
     const env = createTestContext();
     env.missions.completeRootEscalation(() => {}, fin(env));
     const second = env.missions.completeRootEscalation(() => {}, fin(env));
     expect(second).toBeUndefined();
   });
 
-  it("sudo でのroot奪取で報酬が銀行口座に入金される", async () => {
+  it("sudo でのroot奪取は技術条件達成のみ。報酬は完了報告の送信後", async () => {
     const env = createTestContext();
     // target-server に user で入っている状態を作る(sudoの脆弱設定判定は hostname を見る)。
     env.session.pushHost({
@@ -133,8 +151,10 @@ describe("completeRootEscalation — 報酬と冪等性 (fixメモ D-3)", () => 
     });
     const balanceBefore = env.bank.balance;
     await runLine("sudo su", env.ctx);
+    expect(env.bank.balance).toBe(balanceBefore); // まだ入金なし
+    expect(env.missions.missions.find((m) => m.id === "privilege-escalation")?.reportReady).toBe(true);
+    sendReport(env, "privilege-escalation");
     expect(env.bank.balance).toBe(balanceBefore + 500);
-    expect(env.lines.join("\n")).toContain("+£500");
   });
 });
 
@@ -151,7 +171,11 @@ describe("Chapter 1 M02 OPEN PORT / M03 FIRST REPORT (Phase 5 Step 5 unit 1)", (
     expect(m(env, "m02-open-port")?.completed).toBe(false);
     // 非数値の誤答には「ポート番号で報告」と返す(「mysql は運用に必要」と言わない)。
     expect(env.lines.join("\n")).toContain("ポート番号で行う");
+    // report 方式: submit では reportReady まで。完了報告の送信で正式完了。
     await runLine("submit 3306", env.ctx);
+    expect(m(env, "m02-open-port")?.completed).toBe(false);
+    expect(m(env, "m02-open-port")?.reportReady).toBe(true);
+    sendReport(env, "m02-open-port");
     expect(m(env, "m02-open-port")?.completed).toBe(true);
   });
 
@@ -161,6 +185,8 @@ describe("Chapter 1 M02 OPEN PORT / M03 FIRST REPORT (Phase 5 Step 5 unit 1)", (
     await runLine("submit F-01", env.ctx);
     expect(m(env, "m03-first-report")?.completed).toBe(false);
     await runLine("submit F-02", env.ctx);
+    expect(m(env, "m03-first-report")?.reportReady).toBe(true);
+    sendReport(env, "m03-first-report");
     expect(m(env, "m03-first-report")?.completed).toBe(true);
   });
 
@@ -214,6 +240,8 @@ describe("Chapter 2 M04 EXPOSED REPOSITORY (Phase 5 Step 5 unit 3)", () => {
     // 無害パスの誤答には「今回の報告対象ではない」と返す(採点調ではなく次に確認すべき事実を返す)。
     expect(env.lines.join("\n")).toContain("今回の報告対象ではない");
     await runLine("submit /.git", env.ctx);
+    expect(m(env, "m04-exposed-repo")?.reportReady).toBe(true);
+    sendReport(env, "m04-exposed-repo");
     expect(m(env, "m04-exposed-repo")?.completed).toBe(true);
   });
 
@@ -312,6 +340,8 @@ describe("Chapter 5 M13 CORRELATION (Phase 5 Step 5 unit 12)", () => {
     expect(m(env, "m13-correlation")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("棄却");
     await runLine("submit TA-0019", env.ctx);
+    expect(m(env, "m13-correlation")?.reportReady).toBe(true);
+    sendReport(env, "m13-correlation");
     expect(m(env, "m13-correlation")?.completed).toBe(true);
   });
 
@@ -323,6 +353,8 @@ describe("Chapter 5 M13 CORRELATION (Phase 5 Step 5 unit 12)", () => {
     expect(Object.values(gs.data.successorTrace).every((v) => v === false)).toBe(true);
     env.missions.accept("m13-correlation");
     await runLine("submit TA-0019", env.ctx);
+    expect(m(env, "m13-correlation")?.reportReady).toBe(true);
+    sendReport(env, "m13-correlation");
     expect(m(env, "m13-correlation")?.completed).toBe(true);
   });
 
@@ -434,6 +466,8 @@ describe("Chapter 6 M14 WEB INCIDENT", () => {
     expect(m(env, "m14-web-incident")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("投稿口");
     await runLine("submit thumb.php", env.ctx);
+    expect(m(env, "m14-web-incident")?.reportReady).toBe(true);
+    sendReport(env, "m14-web-incident");
     expect(m(env, "m14-web-incident")?.completed).toBe(true);
   });
 
@@ -579,6 +613,8 @@ describe("Chapter 6 M15 PRIVILEGE II", () => {
     expect(m(env, "m15-privilege-ii")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("OS 標準");
     await runLine("submit /usr/local/bin/logwrap", env.ctx);
+    expect(m(env, "m15-privilege-ii")?.reportReady).toBe(true);
+    sendReport(env, "m15-privilege-ii");
     expect(m(env, "m15-privilege-ii")?.completed).toBe(true);
   });
 
@@ -703,6 +739,8 @@ describe("Chapter 6 M16 FORENSICS", () => {
     expect(m(env, "m16-forensics")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("消された側ではない");
     await runLine("submit auth.log-2026072703", env.ctx);
+    expect(m(env, "m16-forensics")?.reportReady).toBe(true);
+    sendReport(env, "m16-forensics");
     expect(m(env, "m16-forensics")?.completed).toBe(true);
   });
 
@@ -825,6 +863,8 @@ describe("Chapter 6 C03 AFTERMATH", () => {
     }
     expect(env.lines.join("\n")).toContain("読める");
     await runLine("submit OP-DUNLIN", env.ctx);
+    expect(m(env, "c03-aftermath")?.reportReady).toBe(true);
+    sendReport(env, "c03-aftermath");
     expect(m(env, "c03-aftermath")?.completed).toBe(true);
   });
 
@@ -945,6 +985,8 @@ describe("Chapter 7 C04 TEMPORARY ALLIANCE", () => {
       expect(m(env, "c04-temp-alliance")?.completed).toBe(false);
     }
     await runLine("submit LEAD-RELAY", env.ctx);
+    expect(m(env, "c04-temp-alliance")?.reportReady).toBe(true);
+    sendReport(env, "c04-temp-alliance");
     expect(m(env, "c04-temp-alliance")?.completed).toBe(true);
   });
 
@@ -1147,6 +1189,8 @@ describe("Chapter 7 G05 FINAL KEY (G_KEY / CONTRACTOR)", () => {
     expect(m(env, "g05-final-key")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("触れられない");
     await runLine("submit svc-fedsync", env.ctx);
+    expect(m(env, "g05-final-key")?.reportReady).toBe(true);
+    sendReport(env, "g05-final-key");
     expect(m(env, "g05-final-key")?.completed).toBe(true);
   });
 
@@ -1253,6 +1297,8 @@ describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () 
     await runLine("submit support", env.ctx);
     expect(m(env, "shadow-contact")?.completed).toBe(false);
     await runLine("submit l0ki_ghost", env.ctx);
+    expect(m(env, "shadow-contact")?.reportReady).toBe(true);
+    sendReport(env, "shadow-contact");
     expect(m(env, "shadow-contact")?.completed).toBe(true);
   });
 
@@ -1327,6 +1373,8 @@ describe("Chapter 3 K02 LOKI (Phase 5 Step 5 unit 6)", () => {
     await runLine("submit nullbyte", env.ctx);
     expect(m(env, "k02-loki")?.completed).toBe(false);
     await runLine("submit l0k1", env.ctx);
+    expect(m(env, "k02-loki")?.reportReady).toBe(true);
+    sendReport(env, "k02-loki");
     expect(m(env, "k02-loki")?.completed).toBe(true);
   });
 
@@ -1361,10 +1409,13 @@ describe("Chapter 3 K02 LOKI (Phase 5 Step 5 unit 6)", () => {
     expect(chat.channels.some((c) => c.id === "security-team")).toBe(true);
   });
 
-  it("successChatExtra は commands/mission.ts から発火し、両チャンネルが未読になる", async () => {
+  it("successChat / successChatExtra は完了報告の送信時に発火し、両チャンネルが未読になる", async () => {
     const env = createTestContext();
     env.missions.accept("k02-loki");
     await runLine("submit l0k1", env.ctx);
+    // submit だけでは CHAT は動かない(report 方式)。
+    expect(env.ctx.chat.channels.find((c) => c.id === "nadia")?.messages.length).toBe(0);
+    sendReport(env, "k02-loki");
     const nadia = env.ctx.chat.channels.find((c) => c.id === "nadia");
     const team = env.ctx.chat.channels.find((c) => c.id === "security-team");
     expect(nadia?.hasUnread).toBe(true);
@@ -1431,6 +1482,8 @@ describe("Chapter 4 M10 MALWARE TRACE (Phase 5 Step 5 unit 7)", () => {
     expect(m(env, "m10-malware-trace")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("不一致");
     await runLine("submit hollowrun", env.ctx);
+    expect(m(env, "m10-malware-trace")?.reportReady).toBe(true);
+    sendReport(env, "m10-malware-trace");
     expect(m(env, "m10-malware-trace")?.completed).toBe(true);
   });
 
@@ -1483,6 +1536,8 @@ describe("Chapter 4 C02 OWEN SHAW (Phase 5 Step 5 unit 8)", () => {
     expect(m(env, "c02-owen-shaw")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("筋が合う");
     await runLine("submit OP-MAGPIE", env.ctx);
+    expect(m(env, "c02-owen-shaw")?.reportReady).toBe(true);
+    sendReport(env, "c02-owen-shaw");
     expect(m(env, "c02-owen-shaw")?.completed).toBe(true);
     // Owen は協力者を買収しない(docs/14 4.9)。reward:0 なので BANK 行は出ない。
     expect(env.lines.join("\n")).not.toContain("[BANK]");
@@ -1565,6 +1620,8 @@ describe("Chapter 4 M11 CAT AND MOUSE (Phase 5 Step 5 unit 9)", () => {
     expect(m(env, "m11-cat-and-mouse")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("出口");
     await runLine("submit greyferry", env.ctx);
+    expect(m(env, "m11-cat-and-mouse")?.reportReady).toBe(true);
+    sendReport(env, "m11-cat-and-mouse");
     expect(m(env, "m11-cat-and-mouse")?.completed).toBe(true);
   });
 
@@ -1644,6 +1701,8 @@ describe("Chapter 4 K03 OLD HABITS (Phase 5 Step 5 unit 10)", () => {
     expect(m(env, "k03-old-habits")?.completed).toBe(false);
     expect(env.lines.join("\n")).toContain("棄却された仮説");
     await runLine("submit nightjar", env.ctx);
+    expect(m(env, "k03-old-habits")?.reportReady).toBe(true);
+    sendReport(env, "k03-old-habits");
     expect(m(env, "k03-old-habits")?.completed).toBe(true);
     // Owen は協力者を買収しない(docs/14 4.9)。reward:0 なので BANK 行は出ない。
     expect(env.lines.join("\n")).not.toContain("[BANK]");

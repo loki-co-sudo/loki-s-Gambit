@@ -173,6 +173,60 @@ export function missionCompletionMode(mission: Mission): "report" | "immediate" 
   return mission.completionMode ?? "immediate";
 }
 
+/**
+ * 通常案件(submit を持つ非防御・非 info ミッション)を既定で report 方式にする(2026-09-07、`docs/15`)。
+ * 個別に `completionMode: "immediate"` を明示したものはそのまま。配列は破壊的に書き換えて返す
+ * (呼び出し側はどのみち `{ ...m }` のコピー済み配列を渡すため副作用は閉じている)。
+ */
+function normalizeCompletionMode(missions: Mission[]): Mission[] {
+  for (const m of missions) {
+    if (m.submit && m.kind !== "defense" && m.kind !== "info" && !m.completionMode) {
+      m.completionMode = "report";
+    }
+  }
+  return missions;
+}
+
+/**
+ * 完了報告メールの内容を組み立てる(2026-09-07、`docs/15`)。プレイヤーは自由作文しない。
+ * `mission.completionReport` があればそれを使い、無ければ依頼メールと submit の finding から
+ * 最低限の固定文面を合成する(宛先は必ず実際の依頼者、件名は元メールへの返信)。
+ * `body` 内の `{name}` はプレイヤーの識別名(空なら中立の "外部協力者")へ置換する。
+ */
+export function buildCompletionReport(
+  mission: Mission,
+  playerName: string,
+): { toName: string; to: string; subject: string; body: string[] } {
+  const name = playerName.trim() || "外部協力者";
+  const subst = (s: string) => s.replace(/\{name\}/g, name);
+  const preset = mission.completionReport;
+  if (preset) {
+    return {
+      toName: preset.toName,
+      to: preset.to,
+      subject: preset.subject,
+      body: preset.body.map(subst),
+    };
+  }
+  const finding = (mission.submit?.successBanner ?? [])
+    .find((l) => /^\s*finding\s*:/i.test(l))
+    ?.replace(/^\s*finding\s*:\s*/i, "")
+    .trim();
+  return {
+    toName: mission.mail.fromName,
+    to: mission.mail.from,
+    subject: `Re: ${mission.mail.subject}`,
+    body: [
+      "確認結果を報告します。",
+      "",
+      finding && finding.length > 0 ? finding : "調査を完了しました。詳細は別途共有します。",
+      "",
+      "対応が必要な場合は指示をお願いします。",
+      `- ${name}`,
+    ],
+  };
+}
+
 /** `Mission.onAccept` に渡す最小限のコンテキスト(2026-09-07新設)。
  *  BankManager / ChatManager の型を missionManager が直接 import すると循環しやすいため、
  *  必要な操作だけを関数として受け取る。 */
@@ -249,7 +303,7 @@ export class MissionManager {
     for (const listener of this.completionListeners) listener(mission);
   }
 
-  readonly missions: Mission[] = [
+  readonly missions: Mission[] = normalizeCompletionMode([
     {
       id: "onboarding",
       title: "ミッション0: 初仕事 — 顧客サイトの公開前チェック",
@@ -793,7 +847,7 @@ export class MissionManager {
     // (flavor mail、2026-07-28新設)。前提なし・既読で登録し、displayOrderが負のため
     // 受信トレイの一番下にまとまって表示される。詳細は`flavorMails.ts`参照。
     ...FLAVOR_MAILS.map((m) => ({ ...m })),
-  ];
+  ]);
 
   accept(missionId: string): Mission | undefined {
     const mission = this.missions.find((m) => m.id === missionId);

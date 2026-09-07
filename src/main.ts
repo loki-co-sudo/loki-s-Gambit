@@ -1392,7 +1392,15 @@ function main(): void {
       mission.tutorialOffered = true;
       void terminal.runOnboardingTutorial();
     }
-  });
+  },
+  // report 方式の完了報告メール「送信」= 正式完了(`docs/15`)。技術条件達成〜報告送信の
+  // 分離により、報酬 / CHAT / 次ミッション解放 / 完了演出 / onCorrect はここで初めて発火する。
+  (missionId) => {
+    missions.finalizeMission(missionId, missionFinalizeCtx);
+    showView("mail");
+  },
+  () => gameState.data.playerName,
+  );
 
   // ハンバーガーメニュー: 開閉トグル、メニュー内の項目タップ・メニュー外タップで閉じる。
   function closeAppMenu(): void {

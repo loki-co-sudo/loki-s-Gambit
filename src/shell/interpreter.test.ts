@@ -40,6 +40,15 @@ function createTestContext() {
   return { ctx, lines, pendingAnswers, session, missions, chat, bank };
 }
 
+/** report 方式のミッションは submit だけでは完了しない。完了報告の送信(finalizeMission)で正式完了。 */
+function sendReport(env: ReturnType<typeof createTestContext>, missionId: string): void {
+  env.missions.finalizeMission(missionId, {
+    gameState: undefined,
+    depositToBank: (label, amount) => env.bank.deposit(label, amount),
+    sendChat: (channelId, text) => env.chat.addMessage(channelId, text),
+  });
+}
+
 describe("runLine", () => {
   let env: ReturnType<typeof createTestContext>;
 
@@ -81,6 +90,7 @@ describe("runLine", () => {
   it("completes mission 0 through submit", async () => {
     env.missions.accept("onboarding");
     await runLine("submit letmein123", env.ctx);
+    sendReport(env, "onboarding");
     expect(env.missions.missions.find((m) => m.id === "onboarding")?.completed).toBe(true);
   });
 
@@ -99,6 +109,7 @@ describe("runLine", () => {
   it("completes mission 0.5 (filesystem navigation tutorial) through submit", async () => {
     env.missions.accept("oliver-archive-hunt");
     await runLine("submit legacy-admin-2021", env.ctx);
+    sendReport(env, "oliver-archive-hunt");
     expect(env.missions.missions.find((m) => m.id === "oliver-archive-hunt")?.completed).toBe(true);
   });
 
@@ -115,6 +126,7 @@ describe("runLine", () => {
   it("completes mission 1 through submit", async () => {
     env.missions.accept("log-analysis");
     await runLine("submit 192.168.1.100", env.ctx);
+    sendReport(env, "log-analysis");
     expect(env.missions.missions.find((m) => m.id === "log-analysis")?.completed).toBe(true);
   });
 
@@ -134,6 +146,10 @@ describe("runLine", () => {
 
     await runLine("sudo find . -exec /bin/sh \\;", env.ctx);
     expect(env.session.current.isRoot).toBe(true);
+    // M06 は report 方式: root 奪取は技術条件達成のみ。完了報告の送信で正式完了。
+    expect(env.missions.missions.find((m) => m.id === "privilege-escalation")?.completed).toBe(false);
+    expect(env.missions.missions.find((m) => m.id === "privilege-escalation")?.reportReady).toBe(true);
+    sendReport(env, "privilege-escalation");
     expect(env.missions.missions.find((m) => m.id === "privilege-escalation")?.completed).toBe(true);
   });
 

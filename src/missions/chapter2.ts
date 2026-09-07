@@ -83,6 +83,21 @@ const M04_EXPOSED_REPO: Mission = {
       text: `${flag} は今のところ問題なさそうです。今回気にしているのは、公開画面そのものより、その裏側の履歴まで読める状態です。`,
     }),
   },
+  completionMode: "report",
+  completionReport: {
+    toName: "Maya Whitmore",
+    to: "maya.whitmore@argus-sec.example",
+    subject: "Re: Harbourside 管理画面 — 公開前確認",
+    body: [
+      "確認結果を共有します。",
+      "",
+      "harbourside-admin の /.git が外部に公開されていました。ディレクトリ一覧も有効です。",
+      "Git 履歴から、削除前の認証情報も復元できます。",
+      "認証情報は漏えい済みとして扱い、公開設定の修正とローテーションが必要です。",
+      "",
+      "- {name}",
+    ],
+  },
 };
 
 /** M05 / G01 EASY MONEY。最初は本当に普通に見える仕事。変なのは報酬だけ。 */
@@ -171,6 +186,22 @@ const M06_PRIVILEGE: Mission = {
   read: false,
   requiresMissionId: "m04-exposed-repo",
   reward: { amount: 500, label: "権限設定レビュー報酬(target-server)" },
+  // root 到達は技術条件達成のみ。MAIL から Maya へ固定文面の完了報告を送って初めて正式完了する。
+  completionMode: "report",
+  completionReport: {
+    toName: "Maya Whitmore",
+    to: "maya.whitmore@argus-sec.example",
+    subject: "Re: target-server — 権限設定の確認",
+    body: [
+      "確認結果を報告します。",
+      "",
+      "保守アカウントの sudo 設定から root へ到達できました。検証用の複製環境で再現も取れています。",
+      "sudo の許可範囲が広く、単一アカウントの侵害で管理者権限まで繋がる状態です。",
+      "不要な NOPASSWD / コマンド指定なしの許可を洗い出して整理する必要があります。",
+      "",
+      "- {name}",
+    ],
+  },
 };
 
 /** G02。まだ建前は成立するが、Garethは authorization を丁寧に説明しなくなる。 */

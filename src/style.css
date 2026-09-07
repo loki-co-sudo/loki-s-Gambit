@@ -1693,6 +1693,78 @@ button {
   opacity: 0.7;
 }
 
+/* --- 完了報告メールのプレビュー(report 方式、2026-09-07)。固定文面を確認して送信するだけ。 --- */
+.mail-detail--compose {
+  gap: 12px;
+}
+
+.mail-compose__heading {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--fg-dim);
+}
+
+.mail-compose__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--fg-dim);
+}
+
+.mail-compose__field {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.mail-compose__field-label {
+  flex: 0 0 64px;
+  color: var(--fg-dim);
+}
+
+.mail-compose__field-value {
+  color: var(--fg);
+  word-break: break-word;
+}
+
+.mail-compose__body {
+  white-space: pre-wrap;
+}
+
+.mail-compose__actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.mail-compose__send,
+.mail-compose__cancel {
+  padding: 8px 22px;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mail-compose__send {
+  background: rgba(57, 255, 106, 0.12);
+  color: var(--fg-bright);
+  border: 1px solid var(--fg);
+}
+
+.mail-compose__cancel {
+  background: transparent;
+  color: var(--fg-dim);
+  border: 1px solid var(--fg-dim);
+}
+
+.mail-compose__send:active,
+.mail-compose__cancel:active {
+  opacity: 0.7;
+}
+
 /* --- Training: ツール別の練習ドリル。MAILの「受信トレイ」的なリストではなく、 --- */
 /* どのツールの練習かが一目でわかる「パネルが並ぶダッシュボード」にして視覚的にはっきり区別する。 */
 
