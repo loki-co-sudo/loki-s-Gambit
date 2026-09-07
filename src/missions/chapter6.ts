@@ -46,7 +46,7 @@ import type { Mission } from "./missionManager";
  *   アクセス確保)/ OP-REDSHANK(ログ破壊+改ざん=妨害と誇示)。
  * - 依頼者 Owen。報酬なし(`reward: 0`、Owen は買収されない。C02 と同じ)。
  * - Owen はここで結論や意図を説明しすぎない。匿名化した4件を同じ目で読ませ、
- *   OP-DUNLIN を選んだ事実だけを受け取る。C04 の限定協力への接近は CHAT の一言で示す。
+ *   OP-DUNLIN を選んだ事実だけを受け取る。C04 の限定協力への接近は次の依頼そのもので示す。
  * - 事後要約は行為ベースのみ。actor 名 / プロファイル名 / 「ロキ」は書かない。
  * - Successor 必須 Trace / Hidden の観測点は置かない。時間跳躍・ショック・P960 に触れない。
  *
@@ -76,29 +76,15 @@ const M14_WEB_INCIDENT: Mission = {
     "正規の利用者が最近アップロードした画像もある。アクセスパターン(誰が・何回・どの時間帯に・どの手段で叩いているか)で見分けること。",
   ],
   mail: {
-    fromName: "Maya Whitmore",
-    from: "maya.whitmore@argus-sec.example",
-    subject: "顧客サイトに見覚えのないファイル",
-    preview: "ホスティング業者から、アップロード先に知らない PHP があると連絡が来ました。中を見てもらえますか。",
-    timestamp: "07/30 09:00",
-    displayOrder: 60,
-    body: [
-      "お疲れ様です。", "", "顧客のひとつ(小さな公開サイト)で、ホスティング業者から",
-      "「アップロード先に見覚えのない PHP ファイルがある」と連絡がありました。", "サイト自体は普通に動いています。", "",
-      "調査用アカウントを用意しました。SSH で入って、アクセスログと", "uploads/ の中身を確認してください。どれが攻撃者の置いたファイルか、",
-      "1つ特定して名前を送ってもらえれば、こちらで削除と投稿口の締め直しをします。", "", "argus-webhost (10.0.2.47)",
-      "ssh webadmin@10.0.2.47", "パスワード: Argus-WebHost-2026", "", "読み取りだけでお願いします。最近アバターを変えた利用者もいるはずなので、",
-      "正規のアップロードと混同しないように。", "", "- Maya",
-    ],
+    fromName: "Maya Whitmore", from: "maya.whitmore@argus-sec.example", subject: "顧客サイトに見覚えのないファイル",
+    preview: "ホスティング業者から、アップロード先に知らない PHP があると連絡が来ました。中を見てもらえますか。", timestamp: "07/30 09:00", displayOrder: 60,
+    body: ["お疲れ様です。", "", "顧客のひとつ(小さな公開サイト)で、ホスティング業者から", "「アップロード先に見覚えのない PHP ファイルがある」と連絡がありました。", "サイト自体は普通に動いています。", "", "調査用アカウントを用意しました。SSH で入って、アクセスログと", "uploads/ の中身を確認してください。どれが攻撃者の置いたファイルか、", "1つ特定して名前を送ってもらえれば、こちらで削除と投稿口の締め直しをします。", "", "argus-webhost (10.0.2.47)", "ssh webadmin@10.0.2.47", "パスワード: Argus-WebHost-2026", "", "読み取りだけでお願いします。最近アバターを変えた利用者もいるはずなので、", "正規のアップロードと混同しないように。", "", "- Maya"],
   },
   accepted: false, completed: false, read: false, requiresMissionId: "k04-the-gambit",
   submit: {
     answer: "thumb.php", decoys: ["avatar-upload.php", "profile_9f3c.png"],
     successMessage: "報告を受理。uploads/thumb.php を攻撃者が設置した Web シェルと特定。外部 IP 203.0.113.42 が投稿口経由で設置し、以後およそ 30 時間 POST を反復している。",
-    successBanner: [
-      "finding : /var/www/html/uploads/thumb.php — 難読化 PHP(eval($_POST[...]))。203.0.113.42 が avatar-upload.php 経由で設置後、単一 IP・スクリプト UA で反復 POST",
-      "note    : profile_9f3c.png は認証済み利用者が1度アップロード → 数回 GET のみ。avatar-upload.php は悪用された投稿口(認証・拡張子チェックなし)で設置物ではない", "status  : accepted",
-    ],
+    successBanner: ["finding : /var/www/html/uploads/thumb.php — 難読化 PHP(eval($_POST[...]))。203.0.113.42 が avatar-upload.php 経由で設置後、単一 IP・スクリプト UA で反復 POST", "note    : profile_9f3c.png は認証済み利用者が1度アップロード → 数回 GET のみ。avatar-upload.php は悪用された投稿口(認証・拡張子チェックなし)で設置物ではない", "status  : accepted"],
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase().replace(/^\/+/, "").replace(/^uploads\//, "").replace(/^account\//, "");
       if (/^\d{1,3}(\.\d{1,3}){3}$/.test(p)) return `${flag} は接続元 IP だ。報告するのは uploads/ に設置された不正なファイル名。`;
@@ -114,12 +100,7 @@ const M14_WEB_INCIDENT: Mission = {
 
 const M15_PRIVILEGE_II: Mission = {
   id: "m15-privilege-ii", title: "権限昇格レビュー: SUID の攻撃面",
-  briefing: [
-    "Maya の顧客が監査に向けて用意したハードニング済みビルドをレビューする。argus-hardening (10.0.2.48) に SSH 接続せよ(認証情報は依頼メール本文)。",
-    "/opt/ops/suid-inventory.md に SUID/SGID の棚卸し(各エントリの由来・引数の扱いつき)がある。cat / grep で読める。",
-    "OS 標準の SUID は通常機能に必要でシェルには化けない。root 特権 + ユーザー由来の引数 + 書き込み可能ディレクトリのワイルドカード、が揃った1本だけが権限昇格に使える。",
-    "そのバイナリのパスを `submit <パス>` で報告せよ(例: submit /usr/local/bin/logwrap)。",
-  ],
+  briefing: ["Maya の顧客が監査に向けて用意したハードニング済みビルドをレビューする。argus-hardening (10.0.2.48) に SSH 接続せよ(認証情報は依頼メール本文)。", "/opt/ops/suid-inventory.md に SUID/SGID の棚卸し(各エントリの由来・引数の扱いつき)がある。cat / grep で読める。", "OS 標準の SUID は通常機能に必要でシェルには化けない。root 特権 + ユーザー由来の引数 + 書き込み可能ディレクトリのワイルドカード、が揃った1本だけが権限昇格に使える。", "そのバイナリのパスを `submit <パス>` で報告せよ(例: submit /usr/local/bin/logwrap)。"],
   mail: { fromName: "Maya Whitmore", from: "maya.whitmore@argus-sec.example", subject: "監査前レビュー: SUID の棚卸し", preview: "顧客がハードニング済みビルドを立てました。外部監査の前に SUID まわりを一度見てもらえますか。", timestamp: "07/31 09:00", displayOrder: 61,
     body: ["お疲れ様です。", "", "顧客のひとつが、外部監査に向けてサーバーをハードニング済みビルドで", "立て直しました。sudo の設定も含めて一通り見直したそうです。", "", "見てほしいのは SUID / SGID の攻撃面です。棚卸し(各バイナリの由来と", "引数の扱いつき)を /opt/ops/suid-inventory.md に置いてあります。", "この中で、権限昇格に悪用できるものが1つあれば、そのパスを送ってください。", "監査で指摘される前にこちらで対応します。", "", "argus-hardening (10.0.2.48)", "ssh webadmin@10.0.2.48", "パスワード: Argus-Hardening-2026", "", "読み取りだけでお願いします。標準の SUID まで拾わないように——", "問題になるのは、あとから足された便利ツールの類です。", "", "- Maya"] },
   accepted: false, completed: false, read: false, requiresMissionId: "m14-web-incident",
@@ -160,7 +141,7 @@ const C03_AFTERMATH: Mission = {
     successBanner: ["outlier : OP-DUNLIN — 権限取得後、持ち出し 0 / 改変なし / 機微データ領域へのアクセス記録なし(列挙系コマンドのみ)。cron 1件は対応側が同セッションで除去、C2 再接続なし", "basis   : 侵入後の行動。他3件は 闇市場向けの一括持ち出し / 検知回避の休眠型永続化 / ログ破壊と改ざん のいずれかで動機が読める", "status  : accepted"],
     incorrectMessage: (flag) => { const p = flag.trim().toUpperCase().replace(/^OP[-\s]?/, "OP-"); if (p === "OP-DUNLIN") return "事案コードは大文字のまま提出する(submit OP-DUNLIN)。"; if (p === "OP-GODWIT") return `${flag} は顧客データを一括で持ち出し、闇市場に流している。動機は金銭で、読める。目的が読めない1件を探す。`; if (p === "OP-CURLEW") return `${flag} は検知を避ける休眠型の永続化を残している。長期アクセスの確保が目的で、読める。目的が読めない1件を探す。`; if (p === "OP-REDSHANK") return `${flag} はログを破壊し、ポータルを改ざんしている。妨害と誇示が目的で、読める。目的が読めない1件を探す。`; return "報告値を確認できない。/srv/aftermath/ の OP-*.md 4件を「侵入後の行動」で読み比べ、全域の権限を得たのに持ち出しも破壊も再訪もない1件を submit する。"; },
     reward: 0, rewardLabel: "",
-    successChat: { channelId: "owen", text: "OP-DUNLIN。私もそこです。……次は、こちらの手も見せます。" },
+    successChat: { channelId: "owen", text: "OP-DUNLIN。私もそこです。" },
     incorrectChat: (flag) => ({ channelId: "owen", text: `${flag} は動機が見えます。侵入後の行動だけ、もう一度。` }),
   },
 };
