@@ -2,6 +2,7 @@ import { SerializedVDir } from "../fs/vfs";
 import { BankManager, BankSnapshot } from "../missions/bankManager";
 import { ChatChannelSnapshot, ChatManager } from "../missions/chatManager";
 import { MissionManager, MissionRunState } from "../missions/missionManager";
+import { NewsArticle, NewsManager } from "../missions/newsManager";
 import { TrainingManager } from "../missions/trainingManager";
 import { SessionState } from "../shell/session";
 import { GameState, GameStateData } from "./gameState";
@@ -32,6 +33,7 @@ interface SaveBlob {
   bank: BankSnapshot;
   chat: ChatChannelSnapshot[];
   training: string[];
+  news: NewsArticle[];
 }
 
 export interface SaveManagerRefs {
@@ -41,6 +43,7 @@ export interface SaveManagerRefs {
   bank: BankManager;
   chat: ChatManager;
   training: TrainingManager;
+  news: NewsManager;
 }
 
 export class SaveManager {
@@ -77,6 +80,7 @@ export class SaveManager {
         bank: this.refs.bank.snapshot(),
         chat: this.refs.chat.snapshot(),
         training: this.refs.training.snapshotCompleted(),
+        news: this.refs.news.snapshot(),
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(blob));
     } catch {
@@ -117,6 +121,7 @@ export class SaveManager {
       this.refs.bank.restore(blob.bank);
       this.refs.chat.restore(blob.chat);
       this.refs.training.restoreCompleted(blob.training);
+      this.refs.news.restore(blob.news ?? []);
       return true;
     } catch {
       return false;

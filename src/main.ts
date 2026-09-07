@@ -919,6 +919,7 @@ function main(): void {
     bank: bankManager,
     chat: chatManager,
     training: trainingManager,
+    news: newsManager,
   });
   let gameStarted = false;
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
@@ -1015,6 +1016,16 @@ function main(): void {
           "gig-broker",
           "……こっちの都合で、しばらく連絡できなくなる。受けかけの話は無し。あとは自分でやれ。",
         );
+        newsManager.addArticle({
+          id: "broker-arrest",
+          headline: "技術仲介業の男を逮捕 無許可のアクセス取引に関与か",
+          category: "SECURITY",
+          timestamp: "たった今",
+          body: [
+            "警察は、企業ネットワークへの不正なアクセス権を売買していたとして、独立系の技術仲介業を営む男を逮捕したと発表した。",
+            "男は複数の案件を仲介し、実行役に作業を再委託していたとみられる。捜査当局は関係先の記録を精査している。",
+          ],
+        });
         saveManager.scheduleSave();
       }
     } else if (d.garethChainStatus === "active" && missions.hasPendingGig()) {

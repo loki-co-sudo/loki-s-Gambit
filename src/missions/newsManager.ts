@@ -98,4 +98,26 @@ export class NewsManager {
       ],
     },
   ];
+
+  /** 構築時点で常設の記事 id(セーブ対象は「あとから追加された記事」だけ)。 */
+  private readonly seedIds = new Set(this.articles.map((a) => a.id));
+
+  /** 進行に応じて記事を1本増やす(例: Gareth 逮捕、`docs/13`)。id 重複は無視。新しい記事は先頭へ。 */
+  addArticle(article: NewsArticle): void {
+    if (this.articles.some((a) => a.id === article.id)) return;
+    this.articles.unshift(article);
+  }
+
+  /** セーブ用: あとから追加された記事だけ(常設記事は静的定義側が持つ、`docs/15` item 11)。 */
+  snapshot(): NewsArticle[] {
+    return this.articles.filter((a) => !this.seedIds.has(a.id)).map((a) => ({ ...a, body: [...a.body] }));
+  }
+
+  /** セーブから復元する。副作用なし。常設記事の順序・内容はそのまま、追加記事だけ先頭へ戻す。 */
+  restore(added: NewsArticle[]): void {
+    for (const a of this.articles.slice()) {
+      if (!this.seedIds.has(a.id)) this.articles.splice(this.articles.indexOf(a), 1);
+    }
+    for (const a of [...added].reverse()) this.addArticle({ ...a, body: [...a.body] });
+  }
 }

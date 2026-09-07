@@ -3,6 +3,7 @@ import { createInitialFileSystem } from "../fs/world";
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
+import { NewsManager } from "../missions/newsManager";
 import { TrainingManager } from "../missions/trainingManager";
 import { SessionState } from "../shell/session";
 import { GameState } from "./gameState";
@@ -16,6 +17,7 @@ function freshRefs(): SaveManagerRefs {
     bank: new BankManager(),
     chat: new ChatManager(),
     training: new TrainingManager(),
+    news: new NewsManager(),
   };
 }
 
@@ -104,6 +106,19 @@ describe("SaveManager", () => {
     // セーブ本体を消しても MetaProgress は残る(周回持ち越し)。
     sm.clearSave();
     expect(sm.loadMeta().data.completedRuns).toHaveLength(2);
+  });
+
+  it("あとから追加された NEWS 記事だけラウンドトリップする(常設記事は重複しない)", () => {
+    const a = freshRefs();
+    const seedCount = a.news.articles.length;
+    a.news.addArticle({ id: "broker-arrest", headline: "H", category: "SECURITY", timestamp: "たった今", body: ["x"] });
+    new SaveManager(a).save();
+
+    const b = freshRefs();
+    new SaveManager(b).load();
+    expect(b.news.articles.length).toBe(seedCount + 1);
+    expect(b.news.articles[0].id).toBe("broker-arrest"); // 追加記事は先頭
+    expect(b.news.snapshot()).toHaveLength(1);
   });
 
   it("restore は onMissionCompleted を発火させない(restore-safe、SaveManager 経由でも)", () => {
