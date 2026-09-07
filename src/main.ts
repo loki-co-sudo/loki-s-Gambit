@@ -960,7 +960,10 @@ function main(): void {
         successorDiscoveries: [...gameState.data.observedTraceArtifacts],
         afterWorkDestination: null,
       });
-      saveManager.flush();
+      // この周は終わった。現在プレイのオートセーブは消す(記録は MetaProgress 側に残る)。
+      // 以後 gameStarted 経由の scheduleSave も無効化して、エンディング後の状態を書き戻さない。
+      gameStarted = false;
+      saveManager.clearSave();
     },
   };
   // True Endの証拠を初めて観測したときの一言解釈(`docs/08` Insight Notification、Phase 4)。
