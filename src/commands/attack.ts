@@ -120,10 +120,17 @@ export const sudo: Command = {
       if (PRIVESC_PATTERN.test(commandLine) || commandLine === "su") {
         ctx.session.becomeRoot();
         ctx.print("# ");
-        const done = ctx.missions.completeRootEscalation(ctx.print.bind(ctx));
-        if (done?.reward) {
-          ctx.bank.deposit(done.reward.label, done.reward.amount);
-          ctx.print(`[BANK] 報酬 +£${done.reward.amount.toLocaleString("en-GB")}が振り込まれた。`);
+        const outcome = ctx.missions.completeRootEscalation(ctx.print.bind(ctx), {
+          gameState: ctx.gameState,
+          depositToBank: (label, amount) => ctx.bank.deposit(label, amount),
+          sendChat: (channelId, text) => ctx.chat.addMessage(channelId, text),
+        });
+        if (outcome?.mode === "report") {
+          ctx.print("この時点では正式なクリアにはなりません。MAIL から完了報告を送信してください。");
+        } else if (outcome?.mode === "immediate" && outcome.mission.reward) {
+          ctx.print(
+            `[BANK] 報酬 +£${outcome.mission.reward.amount.toLocaleString("en-GB")}が振り込まれた。`,
+          );
         }
         return;
       }

@@ -42,7 +42,7 @@ function createTestContext() {
       return "";
     },
   };
-  return { ctx, lines, missions, bank, session };
+  return { ctx, lines, missions, bank, chat, session };
 }
 
 // NOTE: タイトル文字列("最終局面"等)でのアサーションはPhase 5の章立て再構成で
@@ -101,17 +101,24 @@ describe("missions command — 受信トレイのゲーティング (fixメモ D
 });
 
 describe("completeRootEscalation — 報酬と冪等性 (fixメモ D-3)", () => {
-  it("初回は privilege-escalation を返し、reward.amount が 500", () => {
+  const fin = (env: ReturnType<typeof createTestContext>) => ({
+    gameState: undefined,
+    depositToBank: (label: string, amount: number) => env.bank.deposit(label, amount),
+    sendChat: (channelId: string, text: string) => env.chat.addMessage(channelId, text),
+  });
+
+  it("初回は privilege-escalation を返す(現状 immediate 完了、reward.amount は 500)", () => {
     const env = createTestContext();
-    const done = env.missions.completeRootEscalation(() => {});
-    expect(done?.id).toBe("privilege-escalation");
-    expect(done?.reward?.amount).toBe(500);
+    const outcome = env.missions.completeRootEscalation(() => {}, fin(env));
+    expect(outcome?.mission.id).toBe("privilege-escalation");
+    expect(outcome?.mission.reward?.amount).toBe(500);
+    expect(env.missions.missions.find((m) => m.id === "privilege-escalation")?.completed).toBe(true);
   });
 
   it("2回目は undefined(既に完了済み)", () => {
     const env = createTestContext();
-    env.missions.completeRootEscalation(() => {});
-    const second = env.missions.completeRootEscalation(() => {});
+    env.missions.completeRootEscalation(() => {}, fin(env));
+    const second = env.missions.completeRootEscalation(() => {}, fin(env));
     expect(second).toBeUndefined();
   });
 

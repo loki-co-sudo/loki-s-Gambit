@@ -11,7 +11,10 @@ export const submit: Command = {
     {
       label: "解答",
       getChoices: (ctx) => {
-        const candidates = ctx.missions.missions.filter((m) => m.accepted && !m.completed && m.submit);
+        // 報告未送信(reportReady)のミッションは submit 済み扱いなので候補から外す。
+        const candidates = ctx.missions.missions.filter(
+          (m) => m.accepted && !m.completed && !m.reportReady && m.submit,
+        );
         const pool = new Set(candidates.flatMap((m) => [m.submit!.answer, ...(m.submit!.decoys ?? [])]));
         const discovered = ctx.gameState?.data.discoveredAnswers ?? [];
         return discovered.filter((value) => pool.has(value));
@@ -35,26 +38,45 @@ export const submit: Command = {
       }
       return;
     }
-    if (result.status !== "correct") return;
+    if (result.status !== "correct" || !result.mission) return;
 
+    // 技術条件達成。report 方式なら reportReady を立てるだけ、immediate 方式なら正式完了まで走る
+    // (報酬 / CHAT / onCorrect / 完了演出は `finalizeMission` に集約済み)。
+    const outcome = ctx.missions.markObjectiveSatisfied(result.mission.id, {
+      gameState: ctx.gameState,
+      depositToBank: (label, amount) => ctx.bank.deposit(label, amount),
+      sendChat: (channelId, text) => ctx.chat.addMessage(channelId, text),
+    });
+    if (!outcome) return;
+
+    if (outcome.mode === "report") {
+      ctx.print(config.evidenceMessage ?? "調査結果を記録した。MAIL から完了報告を送信してください。");
+      if (config.successBanner.length > 0) {
+        ctx.print("");
+        for (const line of config.successBanner) ctx.print(reportReadyBannerLine(line));
+        ctx.print("");
+      }
+      return;
+    }
+
+    // immediate: 従来どおり受理メッセージ + banner + [BANK] を出す。
+    ctx.print(config.successMessage);
     if (config.successBanner.length > 0) {
       ctx.print("");
       for (const line of config.successBanner) ctx.print(line);
       ctx.print("");
     }
-    if (config.successChat) {
-      ctx.chat.addMessage(config.successChat.channelId, config.successChat.text);
-    }
-    if (config.successChatExtra) {
-      ctx.chat.addMessage(config.successChatExtra.channelId, config.successChatExtra.text);
-    }
     if (config.reward > 0) {
-      ctx.bank.deposit(config.rewardLabel, config.reward);
       ctx.print(`[BANK] 報酬 +£${config.reward.toLocaleString("en-GB")}が振り込まれた。`);
     }
-    config.onCorrect?.(ctx.gameState);
   },
 };
+
+/** report 方式の banner 表示用に、`status : accepted` 相当の行を業務UI寄りの `recorded` へ寄せる。
+ *  受理はまだ = 完了報告メールの送信時なので、正式受理を意味する語をこの段階で出さない。 */
+function reportReadyBannerLine(line: string): string {
+  return line.replace(/^(\s*status\s*:\s*).*/i, "$1report ready");
+}
 
 export const missionsCmd: Command = {
   name: "missions",

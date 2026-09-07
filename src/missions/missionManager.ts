@@ -54,8 +54,14 @@ export interface MissionSubmitConfig {
    *  shell/context.tsを import すると循環参照になるため(context.ts側がMissionManagerを import 済み)。
    *  (Phase 5 Step 2+3: ショック/ボス戦の起動は submit フラグ経由をやめ、K04/M08/M12 の
    *   防御ミッション(kind: "defense")のクリアに紐づけた。旧 triggersShock / triggersBoss2 /
-   *   triggersBoss3 は撤去。) */
+   *   triggersBoss3 は撤去。)
+   *  2026-09-07: `onCorrect` を含む正式完了の副作用は、report 方式では submit 成功時ではなく
+   *   完了報告メールの送信時(`finalizeMission`)に発火する。 */
   onCorrect?: (gameState: GameState | undefined) => void;
+  /** report 方式で、技術条件を満たした瞬間に TERMINAL へ出す短い業務メッセージ(2026-09-07新設)。
+   *  「正解発表」ではなく「調査結果を記録した」という業務トーン。省略時は汎用の既定文を使う。
+   *  正式な受理メッセージは `successMessage`(immediate 方式でのみ表示)。 */
+  evidenceMessage?: string;
 }
 
 export interface Mission {
@@ -131,6 +137,40 @@ export interface Mission {
   onAccept?: (ctx: MissionAcceptContext) => void;
   /** `onAccept` を発火済みか(冪等ガード。main.ts が立てる)。 */
   onAcceptFired?: boolean;
+  /** 完了方式(2026-09-07新設、`docs/15`)。
+   *  - "report"(通常案件): 技術条件を満たしても即 `completed` にせず `reportReady` を立てる。
+   *    プレイヤーが MAIL から固定文面の完了報告メールを「送信」した時点で `finalizeMission` が
+   *    走り、報酬 / CHAT / 次ミッション解放 / 完了演出 / `onCorrect` がまとめて発火する。
+   *  - "immediate"(防御戦・K04・AEGIS Final・特殊演出直結): 技術条件達成で即正式完了(従来どおり)。
+   *  未指定は "immediate"。`kind: "defense"` は指定に関わらず常に immediate 扱い。 */
+  completionMode?: "report" | "immediate";
+  /** report 方式で、技術条件は満たしたが完了報告メールを未送信の状態(2026-09-07新設)。
+   *  この間は completed=false のまま。報酬 / CHAT / 次ミッション解放 / 完了演出は出さない。
+   *  セーブ対象(`MissionRunState`)。 */
+  reportReady?: boolean;
+  /** report 方式の完了報告メールの固定文面(2026-09-07新設)。プレイヤーは内容を確認して
+   *  「送信」するだけ(自由作文はさせない)。`body` 内の `{name}` は送信時にプレイヤーの
+   *  識別名(空なら中立の既定)へ置換される。 */
+  completionReport?: {
+    toName: string;
+    to: string;
+    subject: string;
+    body: string[];
+  };
+}
+
+/** `finalizeMission` / `markObjectiveSatisfied` に渡す最小限のコンテキスト(2026-09-07新設)。
+ *  BankManager / ChatManager の型を直接 import すると循環しやすいため関数で受け取る。 */
+export interface MissionFinalizeContext {
+  gameState: GameState | undefined;
+  depositToBank: (label: string, amount: number) => void;
+  sendChat: (channelId: string, text: string) => void;
+}
+
+/** ミッションの実効的な完了方式。`kind: "defense"` は常に immediate。 */
+export function missionCompletionMode(mission: Mission): "report" | "immediate" {
+  if (mission.kind === "defense") return "immediate";
+  return mission.completionMode ?? "immediate";
 }
 
 /** `Mission.onAccept` に渡す最小限のコンテキスト(2026-09-07新設)。
@@ -768,20 +808,20 @@ export class MissionManager {
   }
 
   /**
-   * 受注済み・未完了・submit対応の各ミッションから、提出値と一致する解答を持つものを探して完了させる。
-   * 呼び出し元(コマンド層)がCHAT通知・報酬振込等の副作用を判断できるよう、対象ミッションを結果に含めて返す。
+   * 受注済み・未完了・報告未提出・submit対応の各ミッションから、提出値と一致する解答を持つものを探す。
+   * **ここでは完了処理をしない**(2026-09-07)。呼び出し元(コマンド層)が結果を見て
+   * `markObjectiveSatisfied` を呼ぶ。
    */
   submit(flag: string, print: MissionPrintFn, printError: MissionPrintFn): SubmitResult {
-    const candidates = this.missions.filter((m) => m.accepted && !m.completed && m.submit);
+    const candidates = this.missions.filter(
+      (m) => m.accepted && !m.completed && !m.reportReady && m.submit,
+    );
     if (candidates.length === 0) {
       print("現在submitで解答できるミッションはありません。");
       return { status: "no-active-mission" };
     }
     const match = candidates.find((m) => m.submit!.answer === flag);
     if (match) {
-      match.completed = true;
-      print(match.submit!.successMessage);
-      this.notifyCompleted(match);
       return { status: "correct", mission: match };
     }
     // 複数の未完了submitミッションが同時に進行中の場合、不正解メッセージはmissions配列の
@@ -792,17 +832,77 @@ export class MissionManager {
   }
 
   /**
-   * ミッション2(privilege-escalation)をsudo成功経路で完了させる。
-   * 報酬入金・CHAT通知はコマンド層(呼び出し元)が判断できるよう、完了させたミッションを返す。
-   * 既に完了済み・未定義なら副作用なしでundefinedを返す(冪等)。
+   * 技術的な完了条件を満たした(2026-09-07、`docs/15`)。
+   * - report 方式: `reportReady` を立てるだけ。報酬 / CHAT / 次ミッション解放 / 完了演出は出さない。
+   * - immediate 方式: そのまま `finalizeMission` へ流し、正式完了させる。
+   * 既に完了済み / `reportReady` 済み / 未定義なら undefined(冪等)。
    */
-  completeRootEscalation(print: MissionPrintFn): Mission | undefined {
-    const mission = this.missions.find((m) => m.id === "privilege-escalation");
+  markObjectiveSatisfied(
+    missionId: string,
+    ctx: MissionFinalizeContext,
+  ): { mode: "report" | "immediate"; mission: Mission } | undefined {
+    const mission = this.missions.find((m) => m.id === missionId);
+    if (!mission || mission.completed || mission.reportReady) return undefined;
+    if (missionCompletionMode(mission) === "report") {
+      mission.reportReady = true;
+      return { mode: "report", mission };
+    }
+    this.finalizeMission(missionId, ctx);
+    return { mode: "immediate", mission };
+  }
+
+  /**
+   * 案件の正式完了(2026-09-07、`docs/15`)。完了に伴う副作用を一箇所に集約する:
+   * `completed = true` / `reportReady` クリア / `submit.onCorrect` / 報酬入金
+   * (`submit.reward` または `Mission.reward`) / `submit.successChat` `successChatExtra`
+   * `Mission.completionChat` / `notifyCompleted`(= Mission Clear 演出・次ミッション解放・
+   * Insight・オートセーブ・Gareth chain 判定)。
+   * 既に完了済み / 未定義なら undefined(冪等 = 報告の再送でも二重発火しない)。
+   * `[BANK]` 行の TERMINAL 表示は呼び出し元が戻り値の `reward` を見て行う。
+   */
+  finalizeMission(
+    missionId: string,
+    ctx: MissionFinalizeContext,
+  ): { mission: Mission; reward?: { amount: number; label: string } } | undefined {
+    const mission = this.missions.find((m) => m.id === missionId);
     if (!mission || mission.completed) return undefined;
     mission.completed = true;
-    print("root 権限を取得。特権昇格の経路を確認した。");
+    mission.reportReady = false;
+
+    let reward: { amount: number; label: string } | undefined;
+    const cfg = mission.submit;
+    if (cfg) {
+      cfg.onCorrect?.(ctx.gameState);
+      if (cfg.reward > 0) {
+        ctx.depositToBank(cfg.rewardLabel, cfg.reward);
+        reward = { amount: cfg.reward, label: cfg.rewardLabel };
+      }
+      if (cfg.successChat) ctx.sendChat(cfg.successChat.channelId, cfg.successChat.text);
+      if (cfg.successChatExtra) ctx.sendChat(cfg.successChatExtra.channelId, cfg.successChatExtra.text);
+    }
+    if (mission.reward) {
+      ctx.depositToBank(mission.reward.label, mission.reward.amount);
+      reward = { amount: mission.reward.amount, label: mission.reward.label };
+    }
+    if (mission.completionChat) {
+      ctx.sendChat(mission.completionChat.channelId, mission.completionChat.text);
+    }
+
     this.notifyCompleted(mission);
-    return mission;
+    return { mission, reward };
+  }
+
+  /**
+   * ミッション2(privilege-escalation)を sudo 成功経路で「技術条件達成」にする。
+   * report 方式なら `reportReady` を立てるだけ、immediate 方式なら正式完了する。
+   * 既に完了済み / 未定義なら undefined(冪等)。呼び出し元は戻り値を見て演出する。
+   */
+  completeRootEscalation(
+    print: MissionPrintFn,
+    ctx: MissionFinalizeContext,
+  ): { mode: "report" | "immediate"; mission: Mission } | undefined {
+    print("root 権限を取得。特権昇格の経路を確認した。");
+    return this.markObjectiveSatisfied("privilege-escalation", ctx);
   }
 
   /** 防御コンソール等、TERMINAL以外のUIから完了フラグを立てるための汎用メソッド。 */
@@ -824,6 +924,7 @@ export class MissionManager {
       accepted: m.accepted,
       completed: m.completed,
       read: m.read,
+      reportReady: m.reportReady ?? false,
       onAcceptFired: m.onAcceptFired ?? false,
       retired: m.retired ?? false,
     }));
@@ -843,6 +944,8 @@ export class MissionManager {
       m.accepted = s.accepted;
       m.completed = s.completed;
       m.read = s.read;
+      // 復元時は「技術条件達成済み・報告未送信」も保持する(完了済みなら reportReady は無視)。
+      m.reportReady = !s.completed && (s.reportReady ?? false);
       m.onAcceptFired = s.onAcceptFired;
       m.retired = s.retired ?? false;
     }
@@ -855,6 +958,8 @@ export interface MissionRunState {
   accepted: boolean;
   completed: boolean;
   read: boolean;
+  /** report 方式で技術条件達成済み・完了報告メール未送信(2026-09-07)。 */
+  reportReady?: boolean;
   onAcceptFired: boolean;
   retired?: boolean;
 }

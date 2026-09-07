@@ -14,7 +14,7 @@ import { controlSessionLog, CONTROL_LOG_PATH, createInitialFileSystem } from "./
 import { BankManager } from "./missions/bankManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "./missions/chapter1";
 import { ChatManager } from "./missions/chatManager";
-import { MissionManager } from "./missions/missionManager";
+import { MissionFinalizeContext, MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
@@ -970,6 +970,12 @@ function main(): void {
       saveManager.clearSave();
     },
   };
+  // 正式完了(`finalizeMission` / `markObjectiveSatisfied`)へ渡す共通コンテキスト。
+  const missionFinalizeCtx: MissionFinalizeContext = {
+    gameState,
+    depositToBank: (label, amount) => bankManager.deposit(label, amount),
+    sendChat: (channelId, text) => chatManager.addMessage(channelId, text),
+  };
   // True Endの証拠を初めて観測したときの一言解釈(`docs/08` Insight Notification、Phase 4)。
   const insightView = new InsightNotificationView({ toastEl: insightToast, bodyEl: insightToastBody });
   // ミッション完了時のMission Clear演出→次ミッション受信ポップ(2026-07-28新設、
@@ -1332,7 +1338,9 @@ function main(): void {
         // playEndingSequence が二重起動しないよう `mission.completed` でガードし、
         // オーバーレイ自体も隠して再タップ経路を断つ(advisor 指摘)。
         if (won && !mission.completed) {
-          missions.markCompleted(mission.id);
+          // 防御戦は immediate 完了。`finalizeMission` が `Mission.reward` / `completionChat` も
+          // まとめて処理する(final-showdown / k04 はどちらも持たないので実質 markCompleted 相当)。
+          missions.finalizeMission(mission.id, missionFinalizeCtx);
           defenseResult.classList.add("hidden");
           if (isFinalShowdown) {
             // trace / connect でルートが確定していなければ = BLOCK で通常勝利した = NORMAL
@@ -1360,14 +1368,8 @@ function main(): void {
             });
             return;
           }
-          // 通常のストーリー防御ミッション(M08 INCIDENT RESPONSE 等)。報酬入金と、
-          // 依頼者からのクリア CHAT(submit ミッションの successChat にあたるもの)。
-          if (defenseReward) {
-            bankManager.deposit(defenseReward.label, defenseReward.amount);
-          }
-          if (mission.completionChat) {
-            chatManager.addMessage(mission.completionChat.channelId, mission.completionChat.text);
-          }
+          // 通常のストーリー防御ミッション(M08 INCIDENT RESPONSE 等)の報酬入金 / クリア CHAT は
+          // 上の `finalizeMission` が処理済み。ここでは追加の副作用は無い。
         }
         showView("mail");
       }, scenarioFactory, winNotice);
