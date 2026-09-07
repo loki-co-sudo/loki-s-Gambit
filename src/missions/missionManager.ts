@@ -564,7 +564,7 @@ export class MissionManager {
           "status  : accepted",
         ],
         incorrectMessage: (flag) =>
-          `不正解: ${flag} は場違いな処理ではない。cron.log の中身をもう一度見比べよ。`,
+          `${flag} は場違いな処理ではない。cron.log の中身をもう一度見比べる。`,
         reward: 350,
         rewardLabel: "追加調査報酬(target-serverの後始末)",
         successChat: {
@@ -575,6 +575,20 @@ export class MissionManager {
           channelId: "security-team",
           text: `${flag}? それは普段からある正規の処理だ。もう一度 cron.log を見比べてくれ。`,
         }),
+      },
+      completionMode: "report",
+      completionReport: {
+        toName: "社内セキュリティチーム",
+        to: "root@corpsec.co.uk",
+        subject: "Re: target-serverの後始末",
+        body: [
+          "cron.log を確認しました。",
+          "",
+          "正規のメンテナンス処理に紛れて /tmp/.cache/.update.sh が2分間隔で実行されています。",
+          "配置場所・名前ともに正規の処理に見せかけたもので、居座り用の仕掛けとみられます。",
+          "",
+          "- {name}",
+        ],
       },
     },
     // M09 SHADOW CONTACT / C01 NADIA(id: "shadow-contact")は Phase 5 Step 5 unit 5 で
@@ -709,17 +723,17 @@ export class MissionManager {
       submit: {
         answer: "198.51.100.77",
         decoys: ["203.0.113.55", "45.33.12.9"],
-        successMessage: "正解！ 前回と同じ手口のIP 198.51.100.77 を特定した。ミッション4クリア。",
+        successMessage:
+          "報告を受理。前回(192.168.1.100)と同一手口の再アクセス元として 198.51.100.77 を特定。",
         successBanner: [
-          "[ANALYSIS COMPLETE] -------------------------------",
-          "  198.51.100.77 が /admin/login.php への同一手口・同一User-Agentで一致",
-          "  評価: 手口の相関から追跡 — ミッション4 CLEAR",
-          "---------------------------------------------------",
+          "finding : 198.51.100.77 が /admin/login.php へ同一パス・同一 User-Agent で再アクセス",
+          "note    : 前回の侵入者と手口が一致。単発ではなく継続的な試行とみられる",
+          "status  : accepted",
         ],
         incorrectMessage: (flag) =>
-          `不正解: ${flag} は手口が一致しない。access.log の対象パス・User-Agentを見比べよ。`,
+          `${flag} は手口が一致しない。access.log の対象パス・User-Agent を前回の記録と見比べる。`,
         reward: 400,
-        rewardLabel: "ミッション4報酬(追加調査)",
+        rewardLabel: "追加調査報酬(再アクセス元の特定)",
         successChat: {
           channelId: "security-team",
           text: "198.51.100.77 だな、確認した。前回と同じ手口か…厄介な奴だ。引き続き警戒を頼む。",
@@ -728,6 +742,20 @@ export class MissionManager {
           channelId: "security-team",
           text: `${flag}? いや、それは違う。もう一度 access.log を洗い直してくれ。慌てず手口の一致点を見比べてほしい。`,
         }),
+      },
+      completionMode: "report",
+      completionReport: {
+        toName: "社内セキュリティチーム",
+        to: "root@corpsec.co.uk",
+        subject: "Re: 消えた痕跡 — 再アクセス元の特定",
+        body: [
+          "access.log の解析結果です。",
+          "",
+          "前回(192.168.1.100)と同一のパス・User-Agent で再アクセスしている送信元は 198.51.100.77。",
+          "対象は /admin/login.php。手口の一致から、同一の攻撃者による継続的な試行とみられます。",
+          "",
+          "- {name}",
+        ],
       },
     },
     {

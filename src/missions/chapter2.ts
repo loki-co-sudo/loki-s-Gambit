@@ -148,6 +148,13 @@ const G01_EASY_MONEY: Mission = {
       if (gs) recordGarethCompletion(gs);
     },
   },
+  // Gareth 案件も report 方式。報告は短く事務的(褒め言葉のやり取りはしない、`docs/13` 3.x)。
+  completionReport: {
+    toName: "Gareth Vane",
+    to: "gareth@vane-consulting.example",
+    subject: "Re: 短い調査仕事",
+    body: ["整理した情報を送ります。", "納品コードは RELAY-4471。", "- {name}"],
+  },
 };
 
 /** M06 PRIVILEGE。Gareth枝ではなく Maya/ARGUS の正規案件。 */
@@ -250,6 +257,12 @@ const G02_RECON: Mission = {
       if (gs) recordGarethCompletion(gs);
     },
   },
+  completionReport: {
+    toName: "Gareth Vane",
+    to: "gareth@vane-consulting.example",
+    subject: "Re: もう一件",
+    body: ["/vpn-portal を確認。", "外部から到達可能です。", "- {name}"],
+  },
 };
 
 /** G03。前案件で見つけた入口を使う。ここで普通の診断から外れ始めたことが見える。 */
@@ -301,6 +314,12 @@ const G03_DIRECTORY: Mission = {
       if (gs) recordGarethCompletion(gs);
     },
   },
+  completionReport: {
+    toName: "Gareth Vane",
+    to: "gareth@vane-consulting.example",
+    subject: "Re: アクセス引き継ぎ",
+    body: ["管理権限は t.abara。", "台帳上、範囲が広い。", "- {name}"],
+  },
 };
 
 /** G04。入手済み認証情報の横展開。Garethは違法性を否定も肯定もしない。 */
@@ -351,6 +370,12 @@ const G04_FOOTHOLD: Mission = {
     onCorrect: (gs) => {
       if (gs) recordGarethCompletion(gs);
     },
+  },
+  completionReport: {
+    toName: "Gareth Vane",
+    to: "gareth@vane-consulting.example",
+    subject: "Re: 前の続き",
+    body: ["区画は 10.0.9.0/24。", "前回の経路から到達。", "- {name}"],
   },
 };
 

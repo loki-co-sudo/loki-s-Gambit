@@ -1843,28 +1843,18 @@ describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
     expect(banner).toContain("status  : accepted");
   });
 
-  it("本実装済み Chapter 1〜4 の submit banner から「評価: … CLEAR」行が消えている", () => {
-    const ids = [
-      "onboarding",
-      "oliver-archive-hunt",
-      "log-analysis",
-      "persistence-check",
-      "m02-open-port",
-      "m03-first-report",
-      "m04-exposed-repo",
-      "shadow-contact",
-      "k02-loki",
-      "m10-malware-trace",
-      "c02-owen-shaw",
-      "m11-cat-and-mouse",
-      "k03-old-habits",
-      "m13-correlation",
-    ];
-    const byId = new Map(new MissionManager().missions.map((m) => [m.id, m]));
-    for (const id of ids) {
-      const banner = (byId.get(id)?.submit?.successBanner ?? []).join("\n");
-      expect(banner, `${id} の banner に 評価: が残っている`).not.toContain("評価:");
-      expect(banner, `${id} の banner に — CLEAR が残っている`).not.toMatch(/[—-]\s*CLEAR/);
+  it("すべての submit ミッションの banner / successMessage にアーケード語が無い", () => {
+    // 「正解！」「MISSION CLEAR」「評価:」「… — CLEAR」「[XXX COMPLETE]」を増やさない
+    // (`docs/15` §1.6 / UI 文体)。`incorrectMessage` の「不正解:」プレフィックスの掃除は
+    // K01 等のトーン監修(Hiro + Rei)に含める。
+    for (const mission of new MissionManager().missions) {
+      const cfg = mission.submit;
+      if (!cfg) continue;
+      const texts = [cfg.successMessage, ...cfg.successBanner].join("\n");
+      for (const w of ["正解！", "MISSION CLEAR", "評価:", "COMPLETE]"]) {
+        expect(texts.includes(w), `${mission.id} に "${w}" が残っている`).toBe(false);
+      }
+      expect(texts, `${mission.id} の banner/message に "— CLEAR" が残っている`).not.toMatch(/[—-]\s*CLEAR/);
     }
   });
 

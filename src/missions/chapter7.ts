@@ -210,6 +210,13 @@ const G05_FINAL_KEY: Mission = {
       if (gs) lockContractor(gs);
     },
   },
+  // report 方式: CONTRACTOR lock(`onCorrect`)も完了報告メールの送信時に走る。報告は短く事務的。
+  completionReport: {
+    toName: "Gareth Vane",
+    to: "gareth@vane-consulting.example",
+    subject: "Re: 最後の一件",
+    body: ["過剰権限は svc-fedsync。", "テナントを跨いで顧客データを読めます。", "- {name}"],
+  },
 };
 
 export const CHAPTER7_MISSIONS: Mission[] = [C04_TEMPORARY_ALLIANCE, G05_FINAL_KEY];
