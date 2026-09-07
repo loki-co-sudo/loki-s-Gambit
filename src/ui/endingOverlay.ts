@@ -14,7 +14,7 @@ export interface EndingScript {
   presentation?: "card" | "terminal";
   /** overlay 内で1行ずつ提示する情景 / ログ描写(`presentation: "card"` 用)。空配列可。 */
   beats: string[];
-  /** `presentation: "terminal"` 用の素ターミナル演出。文面は仮(最終監修は Hiro + Rei)。 */
+  /** `presentation: "terminal"` 用の素ターミナル演出。 */
   terminal?: {
     /** 順に表示する行。 */
     lines: string[];
@@ -30,25 +30,20 @@ export interface EndingScript {
 }
 
 /**
- * エンディング提示の文面(`docs/15` §11 item 10、2026-09-07。枠のみ先行実装)。
+ * エンディング提示の文面。
+ * 演出ロジックと文章を分離し、ルートごとの余韻だけをここで管理する。
  *
- * **すべて仮の文面**。微調整は各 script の文字列を差し替えるだけで済む構造にしてある
- * (演出ロジックとデータを分離)。トーン監修は Hiro + Rei が別途行う(`docs/16`)。
- *
- * - monologue: 旧 `playEndingSequence` のルート別独白をここへ集約。
- * - beats:
- *   - successor … 扉の前 → ノック → 暗転(`docs/05`。会話・扉の向こうの人物・Nadia の所在は描かない)。
- *   - true … Insight が OS 通知として render される伏線の回収(`docs/08` の P960 ログ例
- *     telemetry.command received / cognition.output emitted / notification rendered)。
- *   - contractor … 残金振込 → 次の案件(`docs/13`。断罪しない)。
- * - card: `docs/05` の `LOKI'S GAMBIT / SUCCESSOR` を全ルートへ一般化。
+ * - NORMAL: 事件は止めたが Loki は逃亡。正体も Nadia 疑惑も確定させない。
+ * - SUCCESSOR: 物理地点へ到達してノック。相手の姿・声・本人確認は描かない。
+ * - TRUE: 真相を主人公に説明させない。LOKI OS が消え、素の端末だけを残す。
+ * - CONTRACTOR: 物質的成功を描くが、断罪や人格リセットにはしない。
  */
 export const ENDING_SCRIPTS: Record<Ending, EndingScript> = {
   normal: {
     monologue: [
-      "……終わった、のか。",
-      "倒したのは、間違いなく「ロキと呼ばれていた誰か」だった。",
-      "胸の奥で、何かが引っかかったままだが——今は、それでいい。",
+      "……止まった。",
+      "少なくとも、今夜の分は。",
+      "ロキは、いない。",
     ],
     beats: [],
     cardTitle: "LOKI'S GAMBIT",
@@ -56,8 +51,8 @@ export const ENDING_SCRIPTS: Record<Ending, EndingScript> = {
   },
   successor: {
     monologue: [
-      "……ロキが用意していた道の、終点まで来た。",
-      "この先に、誰がいる。",
+      "……場所は出た。",
+      "あとは、行くだけだ。",
     ],
     beats: [
       "たどり着いたのは、ありふれた建物の、ありふれた一室だった。",
@@ -69,13 +64,9 @@ export const ENDING_SCRIPTS: Record<Ending, EndingScript> = {
     cardSubtitle: "SUCCESSOR",
   },
   true: {
-    monologue: [
-      "……ああ、そういうことか。",
-      "最初から、全部そうだった。この対決自体が、仕組まれていた。",
-      "自分を超えるものを生み出すための——賭け。",
-      "……乗ってやる。",
-    ],
-    // TRUE は通常のカードを使わず、UI を畳んで素のターミナルへ落ちる(文面は仮)。
+    // TRUE は主人公自身に PROJECT960 / Loki の意図 / AGI の意味を説明させない。
+    // 理解はそれまでに置いた事実と、OS が消える演出そのものへ委ねる。
+    monologue: [],
     presentation: "terminal",
     beats: [],
     terminal: {
@@ -88,13 +79,12 @@ export const ENDING_SCRIPTS: Record<Ending, EndingScript> = {
   },
   contractor: {
     monologue: [
-      "……気づけば、いつの間にか元通りだった。",
-      "迷いも、引っかかりも、もう無い。動く手が、全部を思い出している。",
-      "……これで、いい。",
+      "残高を、もう一度見る。",
+      "……桁は変わっていない。",
     ],
     beats: [
       "残金が振り込まれた。",
-      "次の案件の連絡は、もう来ている。",
+      "次の案件が届いている。",
     ],
     cardTitle: "LOKI'S GAMBIT",
     cardSubtitle: "CONTRACTOR",
@@ -194,7 +184,7 @@ export class EndingOverlay {
     text.textContent = `${term.prompt}${term.typed}`;
     const cursor = document.createElement("span");
     cursor.className = "ending-overlay__term-cursor";
-    cursor.textContent = "█"; // █
+    cursor.textContent = "█";
     promptRow.append(text, cursor);
     this.el.beatsEl.appendChild(promptRow);
     // ここで止める(whoami は実行しない)。ゲームの終端。
