@@ -27,7 +27,14 @@ export const submit: Command = {
       return;
     }
     const flag = args[0];
-    const result = ctx.missions.submit(flag, ctx.print.bind(ctx), ctx.printError.bind(ctx));
+    // 一部の旧Ch1定義には、チュートリアル時代の「不正解:」「惜しい:」がまだ残る。
+    // 実案件のTERMINALは採点画面にしないため、表示境界でプレフィックスだけ正規化する。
+    // TRAINING は別経路なので、そちらの正解/不正解表示には影響しない。
+    const result = ctx.missions.submit(
+      flag,
+      ctx.print.bind(ctx),
+      (line) => ctx.printError(normalizeMissionFeedback(line)),
+    );
     const config = result.mission?.submit;
     if (!config) return;
 
@@ -71,6 +78,11 @@ export const submit: Command = {
     }
   },
 };
+
+/** 実案件の誤答フィードバックから、旧コンテンツに残る採点調プレフィックスだけを落とす。 */
+function normalizeMissionFeedback(line: string): string {
+  return line.replace(/^\s*(?:不正解|惜しい)[:：]\s*/, "");
+}
 
 /** report 方式の banner 表示用に、`status : accepted` 相当の行を業務UI寄りの `recorded` へ寄せる。
  *  受理はまだ = 完了報告メールの送信時なので、正式受理を意味する語をこの段階で出さない。 */
