@@ -948,12 +948,16 @@ function main(): void {
     chat: chatManager,
     hideShell: () => root.classList.add("ending-shell-hidden"),
     onEnding: (ending) => {
-      // 1周ぶんの要約を MetaProgress へ(`docs/06`。関係/行動選択の記録と archive 反映は後続 item)。
+      // 1周ぶんの要約を MetaProgress へ(`docs/06`)。
+      // majorRelationshipChoices / afterWorkDestination はまだ対応する「選択」機構が無いので空のまま。
       saveManager.appendRun({
         ending,
         playerName: gameState.data.playerName,
         majorRelationshipChoices: {},
-        majorActionChoices: {},
+        majorActionChoices: {
+          // 現状トラッキング可能なのは Gareth chain の帰結だけ(inactive / active / arrested / contractor 等)。
+          gareth: gameState.data.garethChainStatus,
+        },
         trueDiscoveries: Object.entries(gameState.data.trueEvidence)
           .filter(([, v]) => v)
           .map(([k]) => k),
