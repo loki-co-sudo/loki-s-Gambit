@@ -14,6 +14,8 @@ import type { Mission } from "./missionManager";
  *   「裏付けの強さ」ではなく「作戦開始までの時間で結果が出るか」。
  * - LEAD-BROKER(Nadia)には状況証拠を残すが、Owen 自身に疑惑の意味を長々と説明させない。
  *   「証拠にならない。今は動けない」で止め、疑いはプレイヤー側に残す。
+ * - C04 の正式完了後、Nadia から「忙しそうだね。」だけ届く。Owen が Clarke の名を出した
+ *   直後に本人が平然と現れるタイミングそのものを疑惑に使い、説明も弁明もさせない。
  * - Successor 必須 Trace / Hidden の観測点は置かない。
  *
  * G_KEY(g05-final-key、Gareth 最終案件 = CONTRACTOR ルートの決定 Key Mission):
@@ -93,6 +95,10 @@ const C04_TEMPORARY_ALLIANCE: Mission = {
     successChat: {
       channelId: "owen",
       text: "LEAD-RELAY。私もそれを選びます。傍受の手続きは進めます。Clarke の方は？ ……証拠にならない。今は、こちらです。次は同じ画面を見ましょう。",
+    },
+    successChatExtra: {
+      channelId: "nadia",
+      text: "忙しそうだね。",
     },
     incorrectChat: (flag) => ({
       channelId: "owen",
