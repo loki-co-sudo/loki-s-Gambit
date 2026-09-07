@@ -79,12 +79,20 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     };
 
     this.print(`インシデント発生: ${this.engine.title}`);
-    this.print("ps / ss / crontab -l で調査し、kill / block / remove で対応せよ。");
-    this.print("キルチェーンが最終段階に達する前に、悪性のプロセス・通信・永続化を全て断つこと。");
     if (this.engine.routeActions) {
+      // Final では、それまでの防御戦で覚えた操作をもう説明しない。AEGIS の生ログと
+      // Loki の短い割り込みだけで「何が起きているか」を見せ、最終戦らしさを台詞量で作らない。
+      this.print("[AEGIS] INCIDENT: TRUST PROPAGATION DETECTED");
+      this.print("[AEGIS] UK TRUST PATH: COMPROMISED");
+      this.print("[AEGIS] CONTAINMENT REQUIRED");
+      this.print("");
+      this.print("[LOKI] 間に合ったね。");
       this.print("");
       this.print("[AEGIS] TRUST PROPAGATION: UK COMPROMISED / EU PENDING / US PENDING / CLOUD PENDING / TELCO PENDING / ENERGY PENDING");
       this.trustRegionsRemaining = ["EU", "US", "CLOUD", "TELCO", "ENERGY"];
+    } else {
+      this.print("ps / ss / crontab -l で調査し、kill / block / remove で対応せよ。");
+      this.print("キルチェーンが最終段階に達する前に、悪性のプロセス・通信・永続化を全て断つこと。");
     }
     this.print("");
     this.renderStageBar();
@@ -126,10 +134,18 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     }
   }
 
-  /** TRUST PROPAGATION(`docs/04`)の仮組み。侵攻が一段進むごとに地域を1つ COMPROMISED にする。 */
+  /** TRUST PROPAGATION(`docs/04`)の仮組み。侵攻が一段進むごとに地域を1つ COMPROMISED にする。
+   * Final の Loki は3回だけ喋る。思想を完成した文章で説明せず、AEGIS の状態変化の間に
+   * 半分だけ置いて、残りはプレイヤーが状況から読む。 */
   private advanceTrustPropagation(): void {
     const region = this.trustRegionsRemaining.shift();
-    if (region) this.printError(`[AEGIS] TRUST PROPAGATION: ${region} COMPROMISED`);
+    if (!region) return;
+    this.printError(`[AEGIS] TRUST PROPAGATION: ${region} COMPROMISED`);
+    if (region === "EU") {
+      this.print("[LOKI] 一つずつ破る必要なんてないんだよ、賢明なハッカー君。");
+    } else if (region === "CLOUD") {
+      this.print("[LOKI] 扉を開けているのは、僕じゃない。");
+    }
   }
 
   protected buildCommandSpecs(): BuilderCommand[] {
