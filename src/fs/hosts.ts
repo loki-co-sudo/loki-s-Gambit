@@ -5,6 +5,7 @@ import { createArgusWebhostFileSystem } from "./argusWebhost";
 import { createArgusHardeningFileSystem } from "./argusHardening";
 import { createArgusLogstoreFileSystem } from "./argusLogstore";
 import { createMetAftermathFileSystem } from "./metAftermath";
+import { createMetJointReviewFileSystem } from "./metJointReview";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createCorpsecFusionFileSystem } from "./corpsecFusion";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
@@ -274,6 +275,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "guest",
     sshPassword: "Met-Aftermath-2026",
     buildFs: createMetAftermathFileSystem,
+  },
+  {
+    // C04 TEMPORARY ALLIANCE 用。Owen Shaw と主人公の合同レビュー用ワークスペース
+    // (Ch7 の「限定協力」を場として具体化)。読み取り専用。SSH 認証情報は依頼メール本文。
+    ip: "10.0.3.13",
+    hostname: "met-jointreview",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "guest",
+    sshPassword: "Met-JointReview-2026",
+    buildFs: createMetJointReviewFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。

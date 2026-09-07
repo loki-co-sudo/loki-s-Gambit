@@ -143,14 +143,18 @@ describe("mission graph (Phase 5 Step 2+3 章立て再構成)", () => {
     expect(k04?.skipCompletionFx).toBe(true);
   });
 
-  it("submit 系の仮ミッションは briefing に解答文字列を含み、開始時に画面へ出す設定になっている", () => {
+  it("v2 のミッションスロットはすべて本実装済みで、submit 系の仮ミッションは残っていない", () => {
+    // 2026-09-07: C04 TEMPORARY ALLIANCE を chapter7.ts へ本実装し、PLACEHOLDER_MISSIONS が空になった。
+    expect(PLACEHOLDER_MISSIONS.length).toBe(0);
+  });
+
+  it("(将来ガード)submit 系の仮ミッションが再追加された場合、briefing に解答を含み revealBriefingInTerminal を持つ", () => {
     // ショック後の independent モード(コマンドビルダー)は discoveredAnswers にある値しか
-    // 解答候補に出せない。仮ミッションの解答 "done" が画面に出ないと先へ進めなくなるため、
+    // 解答候補に出せない。仮ミッションの解答("done" 等)が画面に出ないと先へ進めなくなるため、
     // 開始時に briefing を出力する設定(revealBriefingInTerminal)と、briefing 文言に解答が
-    // 含まれることの両方を保証する。本実装済みのミッション(chapter1.ts 等)は対象外。
+    // 含まれることの両方を保証する。現在は該当なし(空ループ)。G_KEY 等の新スロット追加時のガード。
     const placeholderIds = new Set(PLACEHOLDER_MISSIONS.map((m) => m.id));
     const placeholders = mgr.missions.filter((m) => placeholderIds.has(m.id) && m.submit);
-    expect(placeholders.length).toBeGreaterThan(0);
     for (const m of placeholders) {
       expect(m.revealBriefingInTerminal, `${m.id} は revealBriefingInTerminal を持つべき`).toBe(true);
       const briefingText = m.briefing.join("\n").toLowerCase();

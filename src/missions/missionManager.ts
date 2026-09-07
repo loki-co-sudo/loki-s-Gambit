@@ -4,6 +4,7 @@ import { CHAPTER3_MISSIONS } from "./chapter3";
 import { CHAPTER4_MISSIONS } from "./chapter4";
 import { CHAPTER5_MISSIONS } from "./chapter5";
 import { CHAPTER6_MISSIONS } from "./chapter6";
+import { CHAPTER7_MISSIONS } from "./chapter7";
 import { FLAVOR_MAILS } from "./flavorMails";
 import { PLACEHOLDER_MISSIONS } from "./placeholderMissions";
 import { GameState } from "../state/gameState";
@@ -372,6 +373,11 @@ export class MissionManager {
     // 報酬なし)。M14〜M16 は依頼者 Maya。いずれも K04 後の日常業務トーン、Successor/Hidden
     // 観測点なし。詳細は `chapter6.ts`。
     ...CHAPTER6_MISSIONS.map((m) => ({ ...m })),
+    // Chapter 7 CHECKMATE: C04 TEMPORARY ALLIANCE(`c04-temp-alliance`、依頼者 Owen、
+    // 新規ホスト met-jointreview 10.0.3.13、身元リードの絞り込み = 期間内に結果が出る1本、
+    // submit LEAD-RELAY、報酬なし。LEAD-BROKER で Nadia 疑惑を最大化するが未解決のまま。
+    // final-showdown の前提)。詳細は `chapter7.ts`。
+    ...CHAPTER7_MISSIONS.map((m) => ({ ...m })),
     {
       id: "persistence-check",
       title: "追加調査: target-serverの置き土産",
@@ -672,6 +678,7 @@ export class MissionManager {
           "お疲れ様です。",
           "",
           "これまで積み上げてきた調査結果を、こちらで統合しました。",
+          "ロンドン警視庁の Shaw 捜査官も、同じ側で作戦に入ります。",
           "相手の実像がどうであれ、これ以上長引かせる理由はありません。",
           "",
           "準備が整い次第、決着をつけに行きましょう。",
