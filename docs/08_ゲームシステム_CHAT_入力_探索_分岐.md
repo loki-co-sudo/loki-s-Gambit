@@ -28,6 +28,13 @@ command / option / targetをタップで自分で組み立てる。
 `assistanceMode: guided | independent`
 Shockは物語イベント、assistanceModeはUI/認知支援状態。
 
+スマホ幅(狭い画面)では、guidedでも「手入力にはしない」側に寄せる。
+コマンド全文の手打ちモードは出さず、常にタップで組み立てる（切り替えバーも隠す）。
+guidedとindependentの差はスマホ幅では候補の手厚さだけになる。
+これはレスポンシブなUIの都合であって、assistanceModeの値・物語上の意味は変えない。
+ssh等のパスワード入力も、スマホ幅では「既に画面で見た認証情報」からタップで選ばせる
+（未発見の値は出さない）。y/n等の確認もボタン選択にする。
+
 ## Insight Notification
 主人公の内的解釈は、CHAT/MAIL新着と同じ通知ビジュアルで表示する。
 画面上にMONOLOGUE/THOUGHTとラベルしない。

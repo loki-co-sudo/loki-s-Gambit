@@ -2,12 +2,15 @@ import { AssistanceMode } from "../state/gameState";
 import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, BuilderTargets, CommandBuilder } from "./commandBuilder";
 import { typewriteInto, TypewriterHandle } from "./typewriter";
+import { isNarrowViewport } from "./viewport";
 
 /** 入力欄の低レベルなUI状態。
  *  - typed: フリーテキスト入力欄(+ Tab補完・↑履歴)。
  *  - parts: COMMAND BUILDER(command / option / target をタップで組み立てる)。
  *  v2の `assistanceMode`(guided / independent)はこの上位の認知支援状態で、
- *  `applyAssistanceMode()` が typed/parts の見せ方を切り替える。 */
+ *  `applyAssistanceMode()` が typed/parts の見せ方を切り替える。
+ *  さらに狭い画面(スマホ幅、`viewport.ts`)では、guided でも手打ちを使わせず parts に固定する
+ *  (`canToggleMode()` / `refreshResponsiveMode()`)。 */
 export type InputMode = "typed" | "parts";
 
 /** Terminal/TrainingConsole/DefenseConsoleの3コンソールに共通する画面要素。 */
@@ -41,7 +44,19 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
   protected slowPrint = false;
   protected readonly builder: CommandBuilder;
 
-  constructor(protected readonly el: TEl) {
+  /** v2の入力支援状態(`docs/08` `docs/10`)。既定は guided。`applyAssistanceMode()` で更新する。 */
+  protected assistance: AssistanceMode = "guided";
+  /**
+   * PC幅(手打ちを選べる状況)でプレイヤーが最後に選んでいた入力モード。狭い画面では parts に
+   * 固定するが、PC幅へ戻ったときにこの値へ復帰させる。**セーブデータには保存しない**
+   * (レスポンシブな実効モードは永続化しない)。
+   */
+  private pcPreferredMode: InputMode = "typed";
+  /** いま狭い画面(スマホ幅)か。既定は `viewport.ts` の実測。テストは差し替え可能。 */
+  private readonly narrow: () => boolean;
+
+  constructor(protected readonly el: TEl, isNarrow: () => boolean = isNarrowViewport) {
+    this.narrow = isNarrow;
     this.builder = new CommandBuilder({
       container: this.el.builderContainerEl,
       getCommands: () => this.buildCommandSpecs(),
@@ -161,8 +176,51 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
 
   private setupModeToggle(): void {
     this.el.modeToggleEl.querySelectorAll<HTMLButtonElement>(".mode-toggle__btn").forEach((btn) => {
-      btn.addEventListener("click", () => this.applyMode((btn.dataset.mode as InputMode) ?? "typed"));
+      btn.addEventListener("click", () => {
+        // バーが出ているのは「手打ち/パーツを選べる」状況(guided かつ PC幅)だけ。
+        // それ以外でクリックが来ても無視する(防御的)。
+        if (!this.canToggleMode()) return;
+        this.setInputModeIntent((btn.dataset.mode as InputMode) ?? "typed");
+      });
     });
+  }
+
+  /**
+   * 手打ち/パーツ選択をプレイヤーが切り替えられる状況か。
+   * - independent: 常に parts 固定なので不可。
+   * - 狭い画面(スマホ幅): 手打ちを使わせないので不可。
+   * - guided かつ PC幅: 可。
+   */
+  protected canToggleMode(): boolean {
+    return this.assistance === "guided" && !this.narrow();
+  }
+
+  /** いま画面に出すべき実効入力モード。independent または狭い画面では強制的に parts。 */
+  private effectiveMode(): InputMode {
+    if (this.assistance === "independent") return "parts";
+    if (this.narrow()) return "parts";
+    return this.pcPreferredMode;
+  }
+
+  /**
+   * サブクラスの初期化、およびモード切替バーのクリックから呼ぶ。「PC幅でプレイヤーが選ぶ
+   * 既定モード」を更新し、狭い画面なら parts に落とし込んだうえで実際のUIへ反映する。
+   */
+  protected setInputModeIntent(mode: InputMode, opts?: { silent?: boolean }): void {
+    this.pcPreferredMode = mode;
+    this.el.modeToggleEl.hidden = !this.canToggleMode();
+    this.applyMode(this.effectiveMode(), opts);
+  }
+
+  /**
+   * 画面幅がスマホ幅の境界をまたいだとき(PC ⇄ スマホ、画面回転を含む)に呼ぶ。
+   * モード切替バーの表示可否と実効入力モードを取り直す。フォーカスは奪わない
+   * (リサイズでソフトキーボードが不用意に開かないように silent)。
+   */
+  refreshResponsiveMode(): void {
+    this.el.modeToggleEl.hidden = !this.canToggleMode();
+    const target = this.effectiveMode();
+    if (target !== this.mode) this.applyMode(target, { silent: true });
   }
 
   /**
@@ -174,17 +232,22 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
    * HINTによる候補の絞り込み(guidedでは「ほぼ完成した候補」)は、各スロットの `getChoices` が
    * `ctx.gameState.data.assistanceMode` を見て出し分ける形で、ミッション着手時(Phase 5)に仕込む。
    *
-   * 注意: guided は「切り替えバーを再表示して、選択をプレイヤーに委ねる」だけで、`this.mode` は
-   * 変更しない(independent で parts に入っていたら parts のまま。プレイヤーがバーで typed を選べる)。
-   * NEW GAME 等で確実に typed へ戻したい場合は、呼び出し側で `applyMode("typed")` すること。
+   * 注意: guided へ戻すときは「切り替えバーを再表示して、選択をプレイヤーに委ねる」だけで、
+   * `this.mode` を勝手に typed へ戻さない(independent で parts に入っていたら parts のまま)。
+   * そのため、independent→guided では現在のモードを PC幅の既定として引き継ぐ。
+   * NEW GAME 等で確実に typed へ戻したい場合は、呼び出し側で `setInputModeIntent("typed")` すること。
+   *
+   * 狭い画面(スマホ幅)では guided でも parts に固定し、バーを隠す(`canToggleMode()`)。
+   * この判定は `refreshResponsiveMode()` と共通で、画面幅が変わるたびに取り直される。
    */
   applyAssistanceMode(mode: AssistanceMode): void {
-    if (mode === "independent") {
-      this.el.modeToggleEl.hidden = true;
-      this.applyMode("parts", { silent: true });
-    } else {
-      this.el.modeToggleEl.hidden = false;
+    // independent から guided へ戻す局面では、いま表示しているモードを PC幅の既定として保つ
+    // (バーを再表示するだけで typed へ戻さない、という既存挙動を維持する)。
+    if (mode === "guided" && this.assistance !== "guided") {
+      this.pcPreferredMode = this.mode;
     }
+    this.assistance = mode;
+    this.refreshResponsiveMode();
   }
 
   protected applyMode(mode: InputMode, opts?: { silent?: boolean }): void {

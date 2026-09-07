@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { HOST_SSH_PASSWORDS } from "../fs/hosts";
 import {
   createInitialGameStateData,
   decayDetectionGauge,
   GameState,
+  recordDiscoveredCredentials,
   registerDetectionEvent,
   resolveEnding,
 } from "./gameState";
@@ -47,6 +49,45 @@ describe("GameState toJSON/fromJSON", () => {
     const restored = GameState.fromJSON(stale);
     expect(restored.data.version).toBe(2);
     expect(restored.data.routeLock).toBe("none");
+  });
+
+  it("discoveredCredentials 未保持の旧セーブ(同version)は空配列で補う", () => {
+    const legacy = createInitialGameStateData() as unknown as Record<string, unknown>;
+    delete legacy.discoveredCredentials;
+    const restored = GameState.fromJSON(legacy as never);
+    expect(restored.data.discoveredCredentials).toEqual([]);
+  });
+});
+
+describe("recordDiscoveredCredentials — 画面で見た認証情報だけを候補にする", () => {
+  const sample = HOST_SSH_PASSWORDS[0];
+
+  it("表示された行にSSHパスワードが含まれていれば記録する", () => {
+    const gs = new GameState();
+    recordDiscoveredCredentials(gs, `  パスワード: ${sample}`);
+    expect(gs.data.discoveredCredentials).toContain(sample);
+  });
+
+  it("まだ表示していないパスワードは記録しない(全件を先に出さない)", () => {
+    const gs = new GameState();
+    recordDiscoveredCredentials(gs, "設定ファイルを一通り確認してください。");
+    expect(gs.data.discoveredCredentials).toEqual([]);
+  });
+
+  it("同じ値は重複して積まない", () => {
+    const gs = new GameState();
+    recordDiscoveredCredentials(gs, sample);
+    recordDiscoveredCredentials(gs, sample);
+    expect(gs.data.discoveredCredentials.filter((c) => c === sample)).toHaveLength(1);
+  });
+
+  it("大文字小文字は区別する(パスワードは完全一致で扱う)", () => {
+    const mixed = HOST_SSH_PASSWORDS.find((p) => p.toLowerCase() !== p.toUpperCase());
+    if (!mixed) return; // 英字を含むパスワードが無い構成なら検証対象なし
+    const gs = new GameState();
+    const wrongCase = mixed === mixed.toUpperCase() ? mixed.toLowerCase() : mixed.toUpperCase();
+    recordDiscoveredCredentials(gs, `パスワード: ${wrongCase}`);
+    expect(gs.data.discoveredCredentials).not.toContain(mixed);
   });
 });
 

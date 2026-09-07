@@ -8,10 +8,16 @@ import { runLine } from "../shell/interpreter";
 import { SessionState } from "../shell/session";
 import { EvidenceId, observeEvidence } from "../state/evidence";
 import { TraceId, observeTrace } from "../state/successorTrace";
-import { GameState, recordDiscoveredAnswers, recordDiscoveredIps } from "../state/gameState";
+import {
+  GameState,
+  recordDiscoveredAnswers,
+  recordDiscoveredCredentials,
+  recordDiscoveredIps,
+} from "../state/gameState";
 import { setInputValue } from "./autoGrow";
 import { BuilderCommand, BuilderTargets } from "./commandBuilder";
 import { ConsoleBase, ConsoleBaseElements, InputMode } from "./consoleBase";
+import { isNarrowViewport } from "./viewport";
 import { InsightNotificationView } from "./insightNotification";
 import { StaticNoiseOverlay } from "./staticNoise";
 import { ThoughtWindow } from "./thoughtWindow";
@@ -57,7 +63,8 @@ const BANNER = [
   "",
 ];
 
-/** ミッション0限定、完全初心者向けの前置き。個別コマンドの説明はステップごとに1つずつ出す(下記`ONBOARDING_STEPS`)。 */
+/** ミッション0限定、完全初心者向けの前置き(手打ちが使える画面向け)。
+ *  個別コマンドの説明はステップごとに1つずつ出す(下記`ONBOARDING_STEPS`)。 */
 const ONBOARDING_INTRO_LINES = [
   "",
   "----- はじめてのターミナル操作ガイド -----",
@@ -84,14 +91,42 @@ const ONBOARDING_INTRO_LINES = [
   "",
 ];
 
+/** 同上、手打ち入力を使わない画面(スマホ幅など)向けの前置き。COMMAND BUILDER の使い方を教える。 */
+const ONBOARDING_INTRO_LINES_PARTS = [
+  "",
+  "----- はじめてのターミナル操作ガイド -----",
+  "",
+  "この黒い画面は「ターミナル」と呼ばれるもので、",
+  "コンピュータに「コマンド」という命令文を送って操作します。",
+  "",
+  "画面の下半分にある「COMMAND BUILDER」で、そのコマンドを組み立てます。",
+  "  1. コマンドの一覧から名前を選ぶ",
+  "  2. 続いて出てくる「対象」などの枠を、表示された候補から選んで埋める",
+  "  3. 「実行」を押すと、その内容が1行のコマンドとして実行される",
+  "文字入力は基本的に使いません。タップだけで進められます。",
+  "",
+  "画面上側の入力欄の左に出ている",
+  "  user@kali:~$",
+  "は「プロンプト」と呼ばれ、今のユーザー名・接続先・現在地を表しているだけです。",
+  "気にする必要はありません。",
+  "",
+  "ここから先は、実際に1つずつコマンドを組み立てながら進めましょう。",
+  "選び間違えても壊れるものは何もありませんので、何度でもやり直して大丈夫です。",
+  "",
+];
+
 /** ミッション0の飛ばせるチュートリアルの1ステップ。前のステップの`command`を実際に実行するまで、次のステップの説明は出さない。 */
 interface OnboardingStep {
   /** このステップの完了として待つコマンド名(小文字)。 */
   command: string;
-  /** 指定した場合、そのモードで実行して初めて完了扱いにする(モードを実際に触らせるためのゲート)。 */
+  /** 指定した場合、そのモードで実行して初めて完了扱いにする(モードを実際に触らせるためのゲート)。
+   *  手打ち/パーツを切り替えられない画面(スマホ幅 / independent)では無視される
+   *  (`advanceOnboardingTutorial` が `canToggleMode()` で判定する)。 */
   requireMode?: InputMode;
-  /** ステップ開始時に表示する説明。 */
+  /** ステップ開始時に表示する説明(手打ちが使える画面向け)。 */
   intro: string[];
+  /** ステップ開始時に表示する説明(手打ちを使わない画面向け。省略時は `intro` を使う)。 */
+  introParts?: string[];
   /** requireModeを満たさないコマンドを実行した際に表示する軽いヒント(揶揄せず、もう一度促すだけ)。 */
   modeHint?: string[];
   /**
@@ -115,13 +150,18 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "(実行するとパスワードを聞かれます。分からなければ `mail` コマンドで依頼メールの本文を確認してください。",
       " 画面には何も表示されませんが、盗み見防止の仕様なので、そのまま打ち切ってEnterで大丈夫です。)",
     ],
+    introParts: [
+      "① まずは依頼のサーバーに接続します。",
+      "一覧から ssh を選び、「接続先」に user@10.0.2.50 を選んで「実行」を押してください。",
+      "接続にはパスワードが必要です。依頼メールを開いて本文を読んでおくと(MAIL 画面、または ssh の前に mail コマンドを実行)、",
+      "パスワードの入力画面でその値をタップで選べるようになります。",
+    ],
     // コマンド名が"ssh"でも、パスワード違い等で接続に失敗していることがある。
     // 実際に接続できた(セッションがリモートホストへ切り替わった)ことまで確認してから次へ進める。
     verify: (ctx) => ctx.session.isRemote,
     failureHint: [
       "まだ接続できていないようです。パスワードや接続先が合っているか確認して、",
-      "  ssh user@10.0.2.50",
-      "をもう一度試してみてください。",
+      "もう一度 ssh user@10.0.2.50 で接続してみてください。",
     ],
   },
   {
@@ -131,6 +171,10 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "② ログインできましたね。今度は「パーツ選択」モードを試してみましょう。",
       "画面下にある「パーツ選択」ボタンをタップすると、キーボードなしでコマンドを組み立てられます。",
       "切り替えたら ls を選び、「実行」ボタンを押してみてください(引数は不要です)。",
+    ],
+    introParts: [
+      "② ログインできましたね。次は、今いる場所にあるファイルとフォルダを一覧表示します。",
+      "一覧から ls を選び、そのまま「実行」を押してください(対象の指定は不要です)。",
     ],
     modeHint: [
       "ls は実行できましたが、今回は「パーツ選択」モードで試してみてほしいところです。",
@@ -144,19 +188,25 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "続けて cd でフォルダを移動してみましょう。config フォルダに入ってみてください:",
       "  cd config",
     ],
+    introParts: [
+      "③ 次は cd でフォルダを移動します。",
+      "一覧から cd を選び、対象に config を選んで「実行」を押してください。",
+    ],
     failureHint: [
       "移動できなかったようです。今いる場所に config フォルダがあるか ls で確認してから、",
-      "  cd config",
-      "をもう一度試してみてください。",
+      "もう一度 cd で config を指定してみてください。",
     ],
   },
   {
     command: "cat",
     intro: ["④ 移動できましたね。次は cat でファイルの中身を見てみましょう:", "  cat site.conf"],
+    introParts: [
+      "④ 移動できましたね。次は cat でファイルの中身を見ます。",
+      "一覧から cat を選び、対象に site.conf を選んで「実行」を押してください。",
+    ],
     failureHint: [
       "ファイルを表示できなかったようです。ファイル名が合っているか ls で確認してから、",
-      "  cat site.conf",
-      "をもう一度試してみてください。",
+      "もう一度 cat で site.conf を指定してみてください。",
     ],
   },
   {
@@ -166,12 +216,14 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       "見つけた値を submit で報告してみましょう:",
       "  submit <見つけた値>",
     ],
+    introParts: [
+      "⑤ 設定ファイルの中身に、気になる値が見つかったはずです。",
+      "一覧から submit を選び、「解答」から見つけた値をタップして「実行」を押してください。",
+    ],
     // submitの不正解時は、ミッション側の専用メッセージ(incorrectMessage)がすでにprintErrorで
     // 表示されるため、ここで重ねて汎用ヒントを出す必要はない(既定のエラー判定のみで十分)。
   },
 ];
-
-const TUTORIAL_YES_ANSWERS = new Set(["y", "yes", "はい"]);
 
 export interface TerminalUiExtras
   extends Omit<ConsoleBaseElements, "screenEl" | "inputEl" | "promptEl"> {
@@ -196,6 +248,13 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private historyIndex = 0;
 
   private pendingResolve: ((value: string) => void) | null = null;
+  /** タップ式の認証情報ピッカーが表示中の間だけセットされ、呼ぶと空文字で畳む。
+   *  画面幅がPC側へまたいで手打ちが復活したとき(`onModeApplied`)に、ピッカー行が
+   *  残ったまま入力欄だけ生き返る二重入力を防ぐために使う。 */
+  private cancelPendingPick: (() => void) | null = null;
+  /** ボタン式の確認(`requestChoice`)の応答待ちの間 true。画面幅変化で `applyMode` が
+   *  入力欄を有効化しても、選択が済むまでは通常のコマンド入力をブロックし続ける。 */
+  private inputHeldForChoice = false;
 
   private modeBeforePrompt: InputMode | null = null;
   /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
@@ -284,7 +343,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       openHelp: onOpenHelp,
     };
 
-    this.applyMode("typed", { silent: true });
+    // 狭い画面(スマホ幅)では setInputModeIntent の中で parts に落とし込まれる。
+    this.setInputModeIntent("typed", { silent: true });
   }
 
   /** TERMINAL画面タップでのスキップに、独白窓(ThoughtWindow)の文字送りも相乗りさせる
@@ -380,11 +440,19 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     if (!gameState) return;
     recordDiscoveredIps(gameState, line);
     recordDiscoveredAnswers(gameState, line, this.activeAnswerCandidates());
+    // `cat` した設定ファイルや `mail` コマンドの本文にSSHパスワードが出ていたら、
+    // スマホの認証情報ピッカーの候補として控える(未表示の値は入らない)。
+    recordDiscoveredCredentials(gameState, line);
   }
 
   protected onModeApplied(mode: InputMode): void {
     // ショートカット行は入力欄が生きている(=手で打てる)モードでのみ表示する(typed)。
     this.el.shortcutsEl.classList.toggle("hidden", mode === "parts");
+    // 画面幅がPC側へまたいで typed に戻された場合の後始末(回転やウィンドウ幅変更の途中で
+    // タップ式プロンプトを保留していたとき、行だけ残って入力経路が二重にならないようにする)。
+    if (mode === "typed" && this.cancelPendingPick) this.cancelPendingPick();
+    // ボタン式の確認の応答待ちなら、モードが typed になっても入力欄は伏せたままにする。
+    if (this.inputHeldForChoice) this.el.inputEl.disabled = true;
   }
 
   protected printError(line = ""): void {
@@ -420,11 +488,17 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   /**
-   * `focusOnOpen`は既定でtrue。ミッション開始直後など、プレイヤーがまだ何もタップしていない
-   * 段階で呼ばれるプロンプト(オンボーディングのy/n等)ではfalseを渡し、スマホでソフトキーボードが
-   * 不用意にせり上がるのを防ぐ(タップすれば`terminalOverlay`のクリックハンドラ経由で通常通りフォーカスできる)。
+   * `ctx.requestLine` の実体。現状の呼び出しは `ssh` / `su` のパスワード入力(masked)のみ。
+   * `focusOnOpen`(既定true)をfalseにすると、開いた時点では入力欄へフォーカスしない
+   * (スマホでソフトキーボードが不用意にせり上がるのを防ぐ用途。現在の呼び出し元は指定しない)。
    */
   private readLine(label: string, masked: boolean, focusOnOpen = true): Promise<string> {
+    // 手打ちが使えない画面(スマホ幅 / independent)では、キーボードを開かせず、確認済みの
+    // 認証情報をタップで選ばせる。パスワード用途(masked)以外でこの経路に来ることは無い
+    // (y/n 確認は `requestChoice`、コマンド全文の手打ちはそもそも封じている)。
+    if (!this.canToggleMode()) {
+      return this.requestCredentialPick(label);
+    }
     this.setPrompt(label);
     this.maskedInput = masked;
     this.maskedValue = "";
@@ -437,6 +511,115 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     if (focusOnOpen) this.focus();
     return new Promise((resolve) => {
       this.pendingResolve = resolve;
+    });
+  }
+
+  /**
+   * `ssh` / `su` のパスワード入力を、手打ちなしで済ませるためのタップ式ピッカー。
+   * これまでに画面で見た認証情報(`GameState.data.discoveredCredentials`)だけをチップで並べる。
+   * まだ見ていない値は出さない。抜け道として「やめる」で空文字を返せるようにし、候補が空でも
+   * `ssh` の3回リトライループに閉じ込められないようにする。
+   *
+   * ターミナル出力行(`.line`)としてその場に挿入する。COMMAND BUILDER 面には出さない ——
+   * コマンドは `CommandBuilder.execute()` から `onExecute()`(= 非同期 `dispatch` を投げっぱなし)
+   * → 直後に同期で `reset()`(ビルダー再描画)という順で走るため、ビルダー面へ描画したピッカーは
+   * その `reset()` に上書きされて消えてしまう(実機確認)。
+   */
+  private requestCredentialPick(label: string): Promise<string> {
+    this.setPrompt(label);
+    this.maskedInput = false;
+    this.maskedValue = "";
+    const creds = this.ctx.gameState?.data.discoveredCredentials ?? [];
+
+    const row = document.createElement("div");
+    row.className = "line credential-pick";
+    const heading = document.createElement("div");
+    heading.className = "credential-pick__label";
+    heading.textContent = label.trim();
+    row.appendChild(heading);
+
+    const chips = document.createElement("div");
+    chips.className = "credential-pick__chips";
+    row.appendChild(chips);
+
+    return new Promise<string>((resolve) => {
+      let settled = false;
+      const finish = (value: string, echo: string): void => {
+        if (settled) return;
+        settled = true;
+        this.cancelPendingPick = null;
+        row.remove();
+        this.print(echo);
+        resolve(value);
+      };
+      // 画面幅がPC側へまたいで手打ちが復活したら、このピッカーは空文字で畳んで
+      // ssh 側のリトライへ流す(次の readLine は通常の伏字入力になる)。
+      this.cancelPendingPick = () => finish("", "");
+      for (const cred of creds) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "cb-chip";
+        chip.textContent = cred;
+        // 画面に表示されるのは伏字ではなく値そのものだが、出しているのは「既に見た」情報だけ。
+        chip.addEventListener("click", (e) => {
+          e.stopPropagation();
+          finish(cred, label);
+        });
+        chips.appendChild(chip);
+      }
+      if (creds.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "command-builder__target-empty";
+        empty.textContent = "確認済みの認証情報がありません。依頼メールの本文を読むと、ここに出ます。";
+        chips.appendChild(empty);
+      }
+
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "terminal-choice-btn credential-pick__cancel";
+      cancel.textContent = "やめる";
+      cancel.addEventListener("click", (e) => {
+        e.stopPropagation();
+        finish("", "^C");
+      });
+      row.appendChild(cancel);
+
+      this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+      this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+    });
+  }
+
+  /**
+   * 手打ちを要求しない、ボタン式の確認プロンプト(チュートリアルの表示可否など)。
+   * 選択が済むまで通常のコマンド入力はブロックする(入力欄 disabled、既存の y/n と同じ体感)。
+   * ターミナルの出力行として自然に見えるよう、`.line` 行にボタンを並べる。
+   */
+  private requestChoice(options: { label: string; value: string }[]): Promise<string> {
+    const row = document.createElement("div");
+    row.className = "line terminal-choice-row";
+    this.el.inputEl.disabled = true;
+    this.inputHeldForChoice = true;
+    return new Promise<string>((resolve) => {
+      let settled = false;
+      for (const opt of options) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "terminal-choice-btn";
+        btn.textContent = opt.label;
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (settled) return;
+          settled = true;
+          this.inputHeldForChoice = false;
+          // 選んだ内容を入力の痕跡として1行残す(実際に打ち込んだように見せる)。
+          this.print(`${this.el.promptEl.textContent ?? ""}${opt.label}`);
+          row.remove();
+          resolve(opt.value);
+        });
+        row.appendChild(btn);
+      }
+      this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+      this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
     });
   }
 
@@ -505,7 +688,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     if (!step) return;
     const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
     if (commandName !== step.command) return;
-    if (step.requireMode && modeAtDispatch !== step.requireMode) {
+    // モード切り替えを要求するゲートは、実際に切り替えられる画面(guided かつ PC幅)でのみ働かせる。
+    // 手打ちを使わせない画面(スマホ幅 / independent)では常に parts なので、この要求で詰まらせない。
+    if (step.requireMode && this.canToggleMode() && modeAtDispatch !== step.requireMode) {
       if (step.modeHint) {
         this.print("");
         for (const line of step.modeHint) this.print(line);
@@ -529,8 +714,13 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       this.tutorialStepIndex = null;
       return;
     }
-    for (const line of nextStep.intro) this.print(line);
+    for (const line of this.onboardingStepIntro(nextStep)) this.print(line);
     this.print("");
+  }
+
+  /** チュートリアルの各ステップ説明を、いまの画面(手打ちが使えるか)に合わせて選ぶ。 */
+  private onboardingStepIntro(step: OnboardingStep): string[] {
+    return this.canToggleMode() ? step.intro : step.introParts ?? step.intro;
   }
 
   private updatePromptLabel(): void {
@@ -602,9 +792,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     }
   }
 
-  /** ショートカットバー(TAB等)がCSS上隠れる幅と揃える(`@media (max-width: 700px)`)。 */
+  /** ショートカットバー(TAB等)がCSS上隠れる幅と揃える(`viewport.ts` の共通ブレークポイント)。 */
   private isMobileViewport(): boolean {
-    return window.matchMedia("(max-width: 700px)").matches;
+    return isNarrowViewport();
   }
 
   private navigateHistory(direction: number): void {
@@ -679,29 +869,31 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   /**
-   * ミッション0を初めて開いた際に、y/nで飛ばせる初心者向けチュートリアルを提示する。
-   * `readLine`経由でy/n回答を待つため、回答されるまで通常のコマンド入力はブロックされる。
+   * ミッション0を初めて開いた際に、飛ばせる初心者向けチュートリアルを提示する。
+   * 表示可否はボタン選択(`requestChoice`)で、手打ちを要求しない。選択が済むまで通常の
+   * コマンド入力はブロックされる。以降のステップ説明は、いまの画面(手打ちが使えるか)に
+   * 合わせて `intro` / `introParts` を出し分ける。
    */
   async runOnboardingTutorial(): Promise<void> {
-    // 質問文はプロンプトラベル(折り返されない`.prompt`)ではなく、折り返し表示される
-    // 通常の出力行として表示する。プロンプトラベルには通常のシェルプロンプト(user@host:~$)に
-    // 続けて短い入力促進文を付け、実際のターミナル入力の続きに見えるようにする。
-    this.print("初心者向けの説明を表示しますか？操作に慣れている方は n でスキップできます。");
-    // ミッション開始直後でまだ何もタップしていない段階のため、フォーカスは当てない
-    // (タップすれば`terminalOverlay`のクリックハンドラ経由で通常通りフォーカスできる)。
-    const answer = await this.readLine(`${this.session.prompt}(y/n): `, false, false);
-    if (TUTORIAL_YES_ANSWERS.has(answer.trim().toLowerCase())) {
-      for (const line of ONBOARDING_INTRO_LINES) this.print(line);
+    // 質問文は折り返し表示される通常の出力行として出す。
+    this.print("初心者向けの説明を表示できます。ターミナルの基本から一緒に進めますか？");
+    const answer = await this.requestChoice([
+      { label: "説明を見る", value: "yes" },
+      { label: "スキップ", value: "no" },
+    ]);
+    if (answer === "yes") {
+      const introLines = this.canToggleMode() ? ONBOARDING_INTRO_LINES : ONBOARDING_INTRO_LINES_PARTS;
+      for (const line of introLines) this.print(line);
       // ここから先は一気に全部表示せず、ステップを1つずつ提示し、実際にそのコマンドを
       // 実行してもらってから次のステップを出す(`advanceOnboardingTutorial`が進行を管理する)。
       this.tutorialStepIndex = 0;
-      for (const line of ONBOARDING_STEPS[0].intro) this.print(line);
+      for (const line of this.onboardingStepIntro(ONBOARDING_STEPS[0])) this.print(line);
       this.print("");
     } else {
       this.print("了解、説明は省略します。詰まったら `help` でコマンド一覧を確認できます。");
       this.print("");
     }
-    // readLine()はdispatch()の外から呼んでいるため、通常のコマンド実行後に行われる
+    // requestChoice()はdispatch()の外から呼んでいるため、通常のコマンド実行後に行われる
     // 入力欄の再有効化・フォーカス処理をここで自前で行う必要がある。
     this.updatePromptLabel();
     this.el.inputEl.disabled = this.mode === "parts";

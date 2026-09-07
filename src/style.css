@@ -963,6 +963,67 @@ button {
   display: none;
 }
 
+/* 狭い画面(スマホ幅)では手打ちを使わせず、常にパーツ選択に固定する。実効モードの固定は
+   JS 側(`ConsoleBase.canToggleMode()` / `refreshResponsiveMode()`)が正で、`el.hidden` も立てるが、
+   JS 実行前の一瞬でも切替バーが見えないよう CSS でも保険として隠す。 */
+@media (max-width: 700px) {
+  .mode-toggle {
+    display: none;
+  }
+}
+
+/* ssh / su のパスワード入力を手打ちさせないタップ式ピッカー(狭い画面 / independent)。
+   ターミナル出力行(.line)としてその場に挿入する。 */
+.credential-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.credential-pick__label {
+  color: var(--fg-bright);
+  text-shadow: var(--glow);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.credential-pick__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.credential-pick__cancel {
+  margin-top: 2px;
+}
+
+/* チュートリアルの表示可否など、手打ちを要求しないボタン式の確認。ターミナル出力行に溶け込ませる。 */
+.terminal-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.terminal-choice-btn {
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6e6e6;
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.terminal-choice-btn:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .command-builder-container {
   flex: 1 1 auto;
   min-height: 0;

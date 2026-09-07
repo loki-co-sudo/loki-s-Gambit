@@ -390,6 +390,14 @@ export function findHostByIp(ip: string): HostDef | undefined {
 export const KNOWN_HOST_IPS: string[] = HOSTS.map((h) => h.ip);
 
 /**
+ * 全ホストのSSHパスワード(重複除去)。**候補一覧としてそのまま使ってはいけない** —
+ * `recordDiscoveredCredentials`(`src/state/gameState.ts`)が「画面に表示された行」を走査する
+ * 突き合わせ用の辞書としてのみ使う。プレイヤーへ出すのは、実際に目にして記録された分だけ。
+ * 練習用ホスト(`TRAINING_HOSTS`)は対象外(ストーリー側の認証情報ピッカーに練習用の値を
+ * 混ぜない)。 */
+export const HOST_SSH_PASSWORDS: string[] = [...new Set(HOSTS.map((h) => h.sshPassword))];
+
+/**
  * nmap/ssh/hydra等の対象IP候補を「発見済みのみ」に絞る(2026-07-31新設、design memo
  * 「ターゲット」タブ関連)。gameStateが無い(TRAININGモード等)場合は従来通りKNOWN_HOST_IPS全件。
  */

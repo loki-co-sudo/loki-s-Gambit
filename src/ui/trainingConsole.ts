@@ -81,7 +81,8 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     this.print("");
     this.printHint(drill.syntax);
     this.print("");
-    this.applyMode("typed", { silent: true });
+    // 狭い画面(スマホ幅)では setInputModeIntent の中で parts に落とし込まれる。
+    this.setInputModeIntent("typed", { silent: true });
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
   }
 
@@ -93,16 +94,21 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     row.className = "line training-hint-row";
     const text = document.createElement("span");
     text.textContent = `ヒント: このコマンドで始めよう → ${syntax}`;
-    const fillBtn = document.createElement("button");
-    fillBtn.type = "button";
-    fillBtn.className = "training-hint-row__fill-btn";
-    fillBtn.textContent = "入力欄にセット";
-    fillBtn.addEventListener("click", () => {
-      if (this.mode !== "typed") this.applyMode("typed");
-      setInputValue(this.el.inputEl, syntax);
-      this.focus();
-    });
-    row.append(text, fillBtn);
+    row.append(text);
+    // 「入力欄にセット」は手打ちモードへの導線。手打ちが使えない状況(スマホ幅 / independent)では
+    // 出さない(パーツ選択で同じコマンドを組み立てられる)。ヒント文そのものは残す。
+    if (this.canToggleMode()) {
+      const fillBtn = document.createElement("button");
+      fillBtn.type = "button";
+      fillBtn.className = "training-hint-row__fill-btn";
+      fillBtn.textContent = "入力欄にセット";
+      fillBtn.addEventListener("click", () => {
+        if (this.mode !== "typed") this.setInputModeIntent("typed");
+        setInputValue(this.el.inputEl, syntax);
+        this.focus();
+      });
+      row.append(fillBtn);
+    }
     this.el.screenEl.insertBefore(row, this.el.inputRowEl);
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }

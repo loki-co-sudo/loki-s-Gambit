@@ -19,7 +19,12 @@ import { MissionFinalizeContext, MissionManager } from "./missions/missionManage
 import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
 import { SessionState } from "./shell/session";
-import { decayDetectionGauge, GameState, resolveEnding } from "./state/gameState";
+import {
+  decayDetectionGauge,
+  GameState,
+  recordDiscoveredCredentials,
+  resolveEnding,
+} from "./state/gameState";
 import { advanceGarethArrest, lockRoute, recordGarethSkip } from "./state/routeDecision";
 import { SaveManager } from "./state/saveManager";
 import { sleep } from "./util/sleep";
@@ -35,6 +40,7 @@ import { MatrixRain } from "./ui/matrixRain";
 import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
+import { onNarrowViewportChange } from "./ui/viewport";
 import { ThoughtWindow } from "./ui/thoughtWindow";
 import { StaticNoiseOverlay } from "./ui/staticNoise";
 import { MissionClearOverlay, missionClearLabelFor } from "./ui/missionClearOverlay";
@@ -1123,6 +1129,19 @@ function main(): void {
 
   renderShortcutBar(shortcuts, terminal);
 
+  /** TERMINAL / TRAINING / DEFENSE の3コンソールに、いまの状態を反映する共通処理。 */
+  const allConsoles = [terminal, trainingConsole, defenseConsole];
+  const applyAssistanceToConsoles = (): void => {
+    for (const c of allConsoles) c.applyAssistanceMode(gameState.data.assistanceMode);
+  };
+
+  // 画面幅がスマホ幅の境界をまたいだとき(PC ⇄ スマホ、画面回転を含む)に、各コンソールの
+  // モード切替バー表示と実効入力モードを取り直す。スマホ幅では手打ちを封じて parts に固定、
+  // PC 幅へ戻れば(guided なら)最後に選んでいたモードへ復帰する。
+  onNarrowViewportChange(() => {
+    for (const c of allConsoles) c.refreshResponsiveMode();
+  });
+
   function showView(view: ViewName): void {
     // 防御中に他の画面へ移動した場合、バックグラウンドでキルチェーンが走り続けないよう停止する
     // (リタイアボタンを使わずMAIL/TERMINALタブで離れた場合の安全策)。
@@ -1377,9 +1396,7 @@ function main(): void {
               // CONTROL(True Endの証拠、`docs/07`)はショックの制御側の記録なので、ここで
               // 初めて自分のマシンに出現させる(それ以前に見えると中央ギミックのリーク)。
               session.baseVfs.writeFile(CONTROL_LOG_PATH, controlSessionLog(gameState.data.playerName));
-              terminal.applyAssistanceMode("independent");
-              defenseConsole.applyAssistanceMode("independent");
-              trainingConsole.applyAssistanceMode("independent");
+              applyAssistanceToConsoles();
               showView("mail");
             });
             return;
@@ -1420,7 +1437,15 @@ function main(): void {
   // (`docs/13`。受注前・route lock なし。`mailOpenEffectFired` で冪等 + セーブ対象)。
   (missionId) => {
     const m = missions.missions.find((x) => x.id === missionId);
-    if (!m || !m.onMailOpen || m.mailOpenEffectFired) return;
+    if (!m) return;
+    // 依頼メールを開いた = 本文に書かれた接続情報を「確認済み」にする。スマホ幅などで
+    // ssh のパスワードをタップで選べるようにするための候補(`discoveredCredentials`)。
+    // MAIL 画面で本文を読んだだけでは TERMINAL の scanLine を通らないため、ここでも拾う。
+    for (const line of m.mail.body) recordDiscoveredCredentials(gameState, line);
+    if (!m.onMailOpen || m.mailOpenEffectFired) {
+      if (gameStarted) saveManager.scheduleSave();
+      return;
+    }
     m.mailOpenEffectFired = true;
     m.onMailOpen({
       gameState,
@@ -1571,6 +1596,11 @@ function main(): void {
         chatManager.startSequence("jack", JACK_OPENING);
       }
       gameStarted = true;
+      // 復元 / 初期化した `assistanceMode` を各コンソールへ反映する。CONTINUE で K04 以降の
+      // セーブ(independent)から再開したときにモード切替バーが残らないようにし、あわせて
+      // 「PC で typed を使っていた状態からスマホで CONTINUE」しても各コンソールが安全に
+      // parts へ落ちるようにする(`ConsoleBase.applyAssistanceMode` が狭い画面を見て判断する)。
+      applyAssistanceToConsoles();
       // 復元 / 初期化した状態を全ビューへ反映してからデスクトップ起動シーケンスへ。
       showView("mail");
       void desktop.bootAndShow(gameState.data.playerName || undefined);

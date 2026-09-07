@@ -1,4 +1,4 @@
-import { KNOWN_HOST_IPS } from "../fs/hosts";
+import { HOST_SSH_PASSWORDS, KNOWN_HOST_IPS } from "../fs/hosts";
 
 /**
  * 入力支援の状態(設計資料v2 `docs/08` `docs/10`)。ショック(物語イベント)とは独立して管理する。
@@ -167,6 +167,12 @@ export interface GameStateData {
   /** submitの正解・おとり候補のうち、画面に一度でも表示されたもの(2026-07-31新設)。
    *  パーツ選択モードでのsubmitを選択式にするための候補。 */
   discoveredAnswers: string[];
+  /** ホストのSSHパスワードのうち、画面(cat結果 / `mail` コマンド出力 / MAIL本文)に一度でも
+   *  表示されたもの。狭い画面(スマホ幅)や independent で `ssh` / `su` のパスワード入力を
+   *  手打ちさせず、タップで選ばせるための候補。**まだプレイヤーが見ていない値は入れない**
+   *  (`recordDiscoveredCredentials`。`discoveredAnswers` とは責務を分ける —
+   *  `MindTheGap1` があちらに載るのは「たまたま onboarding の decoy だから」でしかない)。 */
+  discoveredCredentials: string[];
   /** Successor 必須Traceの「観測済み」だが「まだ記録していない」手がかりトークン(2026-09-06新設、
    *  Phase 5 unit 7)。`observeTrace()`(`src/state/successorTrace.ts`、`ctx.printContent` 経由)が
    *  マーカー行を見たときに載せる。プレイヤーが `trace <トークン>` で控えて初めて
@@ -201,6 +207,7 @@ export function createInitialGameStateData(): GameStateData {
     shockOccurred: false,
     discoveredIps: [],
     discoveredAnswers: [],
+    discoveredCredentials: [],
     observedTraceArtifacts: [],
     afterWorkDestination: null,
   };
@@ -249,6 +256,21 @@ export function recordDiscoveredAnswers(gameState: GameState, text: string, cand
 }
 
 /**
+ * 画面に出力された1行のテキストを見て、その中にホストのSSHパスワード(`HOST_SSH_PASSWORDS`)が
+ * そのまま含まれていれば「確認済みの認証情報」として記録する。cat結果・`mail` コマンド出力・
+ * 依頼メール本文の表示など、**プレイヤーが実際に目にした行**に対してだけ呼ぶこと
+ * (全ホストの正解パスワードを無条件に候補へ出すのは禁止。`docs` の探索原則)。
+ * 大文字小文字は区別する(パスワードは完全一致で扱うため)。
+ */
+export function recordDiscoveredCredentials(gameState: GameState, text: string): void {
+  for (const cred of HOST_SSH_PASSWORDS) {
+    if (text.includes(cred) && !gameState.data.discoveredCredentials.includes(cred)) {
+      gameState.data.discoveredCredentials.push(cred);
+    }
+  }
+}
+
+/**
  * ゲーム内の1プレイ分(Current Run)の状態を集約する。NEW GAMEでリセットされる。
  * 周回をまたいで残る情報(過去のエンディング・重要選択など)は `MetaProgress`
  * (`src/state/metaProgress.ts`)に分離しており、ここには含めない(設計資料v2 `docs/06` `docs/10`)。
@@ -274,6 +296,9 @@ export class GameState {
     if (data.version !== CURRENT_VERSION) return new GameState();
     // この機能より前の同バージョンのセーブには afterWorkDestination が無い。null で補う。
     if (data.afterWorkDestination === undefined) data.afterWorkDestination = null;
+    // 同上、スマホ認証情報ピッカー導入前のセーブには discoveredCredentials が無い。空配列で補う
+    // (データ構造は変わらないため version は上げない。プレイヤーは再度画面で見れば埋め直せる)。
+    if (data.discoveredCredentials === undefined) data.discoveredCredentials = [];
     return new GameState(data);
   }
 }

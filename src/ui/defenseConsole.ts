@@ -96,7 +96,8 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     }
     this.print("");
     this.renderStageBar();
-    this.applyMode("typed", { silent: true });
+    // 狭い画面(スマホ幅)では setInputModeIntent の中で parts に落とし込まれる。
+    this.setInputModeIntent("typed", { silent: true });
     this.engine.start();
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
   }
