@@ -144,6 +144,25 @@ export class ChatView {
     }
     wrapper.appendChild(messages);
 
+    // 未回答の選択プロンプトがあれば、会話の続きとして選択肢ボタンを出す
+    // (「Major Choice」等のラベルは付けない。ただの返信候補として自然に見せる)。
+    if (channel.pendingChoice) {
+      const choiceBox = document.createElement("div");
+      choiceBox.className = "chat-choice";
+      for (const option of channel.pendingChoice.options) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chat-choice__option";
+        btn.textContent = option.label;
+        btn.addEventListener("click", () => {
+          this.chat.resolveChoice(channel.id, option.key);
+          this.render();
+        });
+        choiceBox.appendChild(btn);
+      }
+      wrapper.appendChild(choiceBox);
+    }
+
     return wrapper;
   }
 }

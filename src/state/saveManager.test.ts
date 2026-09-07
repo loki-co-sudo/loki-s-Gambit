@@ -78,6 +78,7 @@ describe("SaveManager", () => {
       liveTraceResolved: false,
     };
     a.gameState.data.discoveredIps = ["10.0.9.5"];
+    a.gameState.data.afterWorkDestination = "coast";
     new SaveManager(a).save();
 
     const b = freshRefs();
@@ -98,6 +99,7 @@ describe("SaveManager", () => {
     expect(b.gameState.data.successorTrace.fingerprint).toBe(true);
     expect(b.gameState.data.successorTrace.liveTraceResolved).toBe(false);
     expect(b.gameState.data.discoveredIps).toEqual(["10.0.9.5"]);
+    expect(b.gameState.data.afterWorkDestination).toBe("coast");
   });
 
   it("load はセーブが無ければ false(呼び出し元は新規開始)", () => {

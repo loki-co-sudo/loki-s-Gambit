@@ -14,6 +14,7 @@ import { controlSessionLog, CONTROL_LOG_PATH, createInitialFileSystem } from "./
 import { BankManager } from "./missions/bankManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "./missions/chapter1";
 import { ChatManager } from "./missions/chatManager";
+import { applyJackAfterWorkChoice, maybeTriggerJackAfterWork } from "./missions/jackAfterWork";
 import { MissionFinalizeContext, MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
 import { TrainingManager } from "./missions/trainingManager";
@@ -951,8 +952,7 @@ function main(): void {
       // 1周ぶんの要約を MetaProgress へ(`docs/06`)。
       // ゲーム内にまだ存在しない「選択」は仮値で埋めない(Hiro 指示 2026-09-07):
       // - majorRelationshipChoices / majorActionChoices … 対応する選択機構が無いので空。
-      // - afterWorkDestination … Jack との日常 CHAT での選択機構ができるまで null(TRUE End が将来利用)。
-      // 記録するのは実際に観測・到達した事実だけ(ending / playerName / 発見)。
+      // 実装済みの選択(afterWorkDestination = Ch6 の Jack CHAT)は実値をコピーする。
       saveManager.appendRun({
         ending,
         playerName: gameState.data.playerName,
@@ -962,7 +962,7 @@ function main(): void {
           .filter(([, v]) => v)
           .map(([k]) => k),
         successorDiscoveries: [...gameState.data.observedTraceArtifacts],
-        afterWorkDestination: null,
+        afterWorkDestination: gameState.data.afterWorkDestination ?? null,
       });
       // この周は終わった。現在プレイのオートセーブは消す(記録は MetaProgress 側に残る)。
       // 以後 gameStarted 経由の scheduleSave も無効化して、エンディング後の状態を書き戻さない。
@@ -1269,6 +1269,25 @@ function main(): void {
   });
 
   const chat = new ChatView(chatView, chatManager);
+
+  // CHAT の選択回答の副作用を配線する(汎用フック。会話ごとに choiceId で分岐)。
+  chatManager.onChoiceResolved((_channelId, choiceId, key) => {
+    applyJackAfterWorkChoice(chatManager, gameState, choiceId, key);
+    chat.render();
+    if (gameStarted) saveManager.scheduleSave();
+  });
+
+  // Ch6・m15-privilege-ii の正式完了で、一度だけ Jack との日常 CHAT を発火する。
+  // 正式完了(finalizeMission → notifyCompleted)経由でのみ走り、restoreRunState は
+  // notifyCompleted を通らないので復元では再発火しない(関数側でも二重発火をガード)。
+  missions.onMissionCompleted((mission) => {
+    if (mission.id !== "m15-privilege-ii") return;
+    if (maybeTriggerJackAfterWork(chatManager, gameState)) {
+      chat.render();
+      if (gameStarted) saveManager.scheduleSave();
+    }
+  });
+
   const bank = new BankView(bankView, bankManager);
   const news = new NewsView(newsView, newsManager);
   const training = new TrainingView(trainingView, trainingManager, (drillId) => {

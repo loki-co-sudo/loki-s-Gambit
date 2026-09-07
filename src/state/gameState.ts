@@ -17,6 +17,13 @@ export type AssistanceMode = "guided" | "independent";
 export type RouteLock = "none" | "normal" | "successor" | "true" | "contractor";
 
 /**
+ * 「仕事が全部片付いたら行きたい場所」の選択(`docs/06` / `docs/14` Jack 1.10 / 1.11)。
+ * Ch6 で m15-privilege-ii 正式完了後に一度だけ Jack との CHAT で選ぶ。Current Run の状態で、
+ * Run 完了時に `MetaProgress.RunSummary.afterWorkDestination` へ実値をコピーする。
+ */
+export type AfterWorkDestination = "pub" | "coast" | "sleep";
+
+/**
  * True End の4つの知識条件(設計資料v2 `docs/07`)。目的外の能動探索で、証拠内容を実際に
  * 観測(cat以外のviewerでも可)したときだけ立つ。Phase 4で `observeEvidence()`
  * (`src/state/evidence.ts`、`ctx.printContent` 経由)から配線済み。
@@ -165,6 +172,9 @@ export interface GameStateData {
    *  マーカー行を見たときに載せる。プレイヤーが `trace <トークン>` で控えて初めて
    *  `successorTrace` の該当 bool が立つ(観測 != 記録。`docs/05` `docs/09`)。 */
   observedTraceArtifacts: string[];
+  /** 「仕事が片付いたら行きたい場所」の選択。Ch6 の Jack CHAT で一度だけ選ぶ。未選択なら null
+   *  (2026-09-07新設、`docs/14` Jack 1.10 / 1.11)。 */
+  afterWorkDestination: AfterWorkDestination | null;
 }
 
 const CURRENT_VERSION = 2;
@@ -192,6 +202,7 @@ export function createInitialGameStateData(): GameStateData {
     discoveredIps: [],
     discoveredAnswers: [],
     observedTraceArtifacts: [],
+    afterWorkDestination: null,
   };
 }
 
@@ -261,6 +272,8 @@ export class GameState {
   static fromJSON(data: GameStateData): GameState {
     // 開発中は非互換セーブをクラッシュさせず新規扱いで作り直す(v2 `docs/11` 方針)。
     if (data.version !== CURRENT_VERSION) return new GameState();
+    // この機能より前の同バージョンのセーブには afterWorkDestination が無い。null で補う。
+    if (data.afterWorkDestination === undefined) data.afterWorkDestination = null;
     return new GameState(data);
   }
 }

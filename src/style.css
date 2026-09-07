@@ -2275,6 +2275,33 @@ button {
   line-height: 1.6;
 }
 
+/* 会話中の返信候補(選択肢)。右寄せで「自分の発言をこれから選ぶ」体裁にする。 */
+.chat-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 4px 16px 16px;
+}
+
+.chat-choice__option {
+  max-width: 85%;
+  background: var(--mail-panel);
+  border: 1px solid var(--mail-accent, var(--mail-border));
+  border-radius: 12px 4px 12px 12px;
+  padding: 10px 14px;
+  color: var(--mail-text);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-choice__option:hover,
+.chat-choice__option:focus-visible {
+  background: var(--mail-border);
+}
+
 /* --- Bank: 所持金・入出金履歴を表示するシンプルな銀行アプリ --- */
 
 .bank-view {
