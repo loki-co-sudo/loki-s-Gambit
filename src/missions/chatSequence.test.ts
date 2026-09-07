@@ -156,4 +156,69 @@ describe("ChatManager 会話シーケンス", () => {
     expect(() => chat.advanceSequence("nope")).not.toThrow();
     expect(chat.hasAdvanceableSequence("nope")).toBe(false);
   });
+
+  it("step.timestamp があればそのまま使う(無ければ「たった今」)", () => {
+    const { chat, jack } = makeChat();
+    chat.startSequence("jack", {
+      id: "s1",
+      steps: [
+        { from: "npc", text: "A", advance: "tap", timestamp: "07/10 07:34" },
+        { from: "self", text: "B", advance: "tap" },
+      ],
+    });
+    chat.advanceSequence("jack");
+    expect(jack.messages.map((m) => m.timestamp)).toEqual(["07/10 07:34", "たった今"]);
+  });
+
+  describe("シーケンス競合(未読会話が無言で消えない)", () => {
+    it("進行中シーケンスがあるとき startSequence は上書きせず待ち行列へ回す", () => {
+      const { chat, jack } = makeChat();
+      chat.startSequence("jack", { id: "s1", steps: [npc("A1"), npc("A2")] });
+      chat.startSequence("jack", { id: "s2", steps: [npc("B1"), npc("B2")] });
+      // s1 が進行中、s2 は queue。
+      expect(jack.pendingSequence?.id).toBe("s1");
+      expect(jack.sequenceQueue?.map((q) => q.id)).toEqual(["s2"]);
+
+      // s1 を読み切ると s2 が自動で始まる(1拍目が出る)。
+      chat.advanceSequence("jack");
+      expect(jack.messages.map((m) => m.text)).toEqual(["A1", "A2", "B1"]);
+      expect(jack.pendingSequence?.id).toBe("s2");
+      expect(jack.sequenceQueue).toBeUndefined();
+
+      chat.advanceSequence("jack");
+      expect(jack.messages.map((m) => m.text)).toEqual(["A1", "A2", "B1", "B2"]);
+      expect(jack.pendingSequence).toBeUndefined();
+    });
+
+    it("choice 待ちの間に来たシーケンスも queue され、回答後に流れる", () => {
+      const { chat, jack } = makeChat();
+      chat.startSequence("jack", {
+        id: "s1",
+        steps: [{ from: "npc", text: "?", advance: "choice", choice: { id: "s1", options: [{ key: "x", label: "X" }] } }],
+      });
+      chat.startSequence("jack", { id: "s2", steps: [npc("B1")] });
+      expect(jack.sequenceQueue?.map((q) => q.id)).toEqual(["s2"]);
+      chat.resolveChoice("jack", "x");
+      // s1 終了 → s2 promote。
+      expect(jack.messages.map((m) => m.text)).toEqual(["?", "X", "B1"]);
+      expect(jack.pendingSequence).toBeUndefined();
+    });
+
+    it("待ち行列も snapshot / restore でラウンドトリップする", () => {
+      const a = makeChat();
+      a.chat.startSequence("jack", { id: "s1", steps: [npc("A1"), npc("A2")] });
+      a.chat.startSequence("jack", { id: "s2", steps: [npc("B1")] });
+      const snap = JSON.parse(JSON.stringify(a.chat.snapshot()));
+
+      const b = new ChatManager();
+      b.restore(snap);
+      const jb = b.channels.find((c) => c.id === "jack")!;
+      expect(jb.pendingSequence?.id).toBe("s1");
+      expect(jb.sequenceQueue?.map((q) => q.id)).toEqual(["s2"]);
+      // 復元後も順に流せる。
+      b.advanceSequence("jack");
+      b.advanceSequence("jack");
+      expect(jb.messages.map((m) => m.text)).toEqual(["A1", "A2", "B1"]);
+    });
+  });
 });

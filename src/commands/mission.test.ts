@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createInitialFileSystem } from "../fs/world";
 import { DefenseConsole } from "../ui/defenseConsole";
 import { BankManager } from "../missions/bankManager";
-import { ChatManager, JACK_LATER } from "../missions/chatManager";
+import { ChatManager, JACK_LATER, JACK_OPENING } from "../missions/chatManager";
 import { missionClearLabelFor } from "../ui/missionClearOverlay";
 import { MissionManager } from "../missions/missionManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "../missions/chapter1";
@@ -1856,16 +1856,35 @@ describe("初回 Insight Notification (Phase 5 Step 5 unit 2b)", () => {
 });
 
 describe("トーン調整パス (2026-09-07 Hiro レビュー指摘)", () => {
-  it("Jack 開始CHATは正式 Opening(「起きてる?」から始まる短い応酬、退避した日常ネタを含まない)", () => {
-    const jack = new ChatManager().channels.find((c) => c.id === "jack");
-    expect(jack?.messages[0]?.text).toBe("起きてる?");
-    // 主人公の返信ターンが混ざる(fromName: "自分")。
-    expect(jack?.messages.some((m) => m.fromName === "自分")).toBe(true);
-    const joined = (jack?.messages ?? []).map((m) => m.text).join("\n");
+  it("Jack 開始CHATは会話シーケンスで、「起きてる?」から始まる短い応酬・日常ネタ無し", () => {
+    // 履歴には直書きせず、NEW GAME で startSequence する。
+    const bare = new ChatManager().channels.find((c) => c.id === "jack")!;
+    expect(bare.messages).toHaveLength(0);
+    expect(bare.pendingSequence).toBeUndefined();
+
+    // startSequence すると最初の1拍だけ届き、タップで最後まで進む。
+    const chat = new ChatManager();
+    chat.startSequence("jack", JACK_OPENING);
+    const jack = chat.channels.find((c) => c.id === "jack")!;
+    expect(jack.messages.map((m) => m.text)).toEqual(["起きてる?"]);
+    expect(jack.hasUnread).toBe(true);
+    let n = 0;
+    while (chat.hasAdvanceableSequence("jack") && n++ < 20) chat.advanceSequence("jack");
+    expect(jack.messages.map((m) => m.text)).toEqual([
+      "起きてる?",
+      "起きた",
+      "今日じゃなかった?",
+      "なにが",
+      "仕事",
+      "あ",
+      "お前ほんとに大丈夫?",
+    ]);
+    expect(jack.messages.some((m) => m.fromName === "自分")).toBe(true);
+    const joined = jack.messages.map((m) => m.text).join("\n");
     for (const w of ["£30", "飲みに行くか", "充電器"]) {
       expect(joined.includes(w), `開始CHATに日常ネタ "${w}" が残っている`).toBe(false);
     }
-    // 退避先は存在するがまだ配線しない(参照のみ)。
+    // 退避先(JACK_LATER)は別素材として温存。
     expect(JACK_LATER.length).toBeGreaterThan(0);
   });
 
@@ -2010,5 +2029,20 @@ describe("後半監修パス(2026-09-07、Hiro + Rei レビュー)", () => {
         expect(out.includes(w), `${id} の誤答表示に採点調 "${w}" が残っている`).toBe(false);
       }
     }
+  });
+
+  it("会話シーケンス化する成功 CHAT は K02 / K03 だけ(普通の業務連絡は1 bubble のまま)", () => {
+    const sequenced = new MissionManager().missions
+      .filter((m) => m.submit?.successChatSequence)
+      .map((m) => m.id)
+      .sort();
+    expect(sequenced).toEqual(["k02-loki", "k03-old-habits"]);
+
+    // 現状維持を明示するもの(1 bubble = successChat / successChatExtra、sequence にしない)。
+    const single = (id: string) => new MissionManager().missions.find((m) => m.id === id)?.submit;
+    expect(single("m09-shadow-contact") ?? single("shadow-contact")).toBeDefined();
+    expect((single("shadow-contact") as { successChatSequence?: unknown })?.successChatSequence).toBeUndefined();
+    expect((single("c02-owen-shaw") as { successChatSequence?: unknown })?.successChatSequence).toBeUndefined();
+    expect(single("c02-owen-shaw")?.successChat?.text).toContain("また連絡します");
   });
 });

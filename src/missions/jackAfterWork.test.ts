@@ -265,21 +265,19 @@ describe("Jack の「仕事が片付いたら」CHAT(Ch6、m15-privilege-ii 後�
 
       const b = new ChatManager();
       b.restore(snap);
-      expect(b.channels.find((c) => c.id === "jack")!.messages.map((m) => m.text)).toEqual([
-        expect.stringContaining("起きてる"),
-        "起きた",
-        "今日じゃなかった?",
-        "なにが",
-        "仕事",
-        "あ",
-        "お前ほんとに大丈夫?",
+      const jb = b.channels.find((c) => c.id === "jack")!;
+      // 表示済みは2拍、残り step と cursor がそのまま。
+      expect(jb.messages.map((m) => m.text)).toEqual(["まだ仕事してんの", "してる"]);
+      expect(jb.pendingSequence?.cursor).toBe(2);
+      expect(jb.pendingSequence?.steps.map((s) => s.text)).toEqual([
         "まだ仕事してんの",
         "してる",
+        "全部片付いたら何したい",
       ]);
       // 続きをタップできる。
       wireChoice(b, new GameState());
       tapThrough(b);
-      expect(b.channels.find((c) => c.id === "jack")!.pendingChoice?.id).toBe(JACK_AFTER_WORK.choiceId);
+      expect(jb.pendingChoice?.id).toBe(JACK_AFTER_WORK.choiceId);
     });
 
     it("回答済みの状態(シーケンス無し + afterWorkDestination)もラウンドトリップする", () => {

@@ -7,16 +7,23 @@ import { ChatManager, ChatSequenceStep, JACK_AFTER_WORK } from "./chatManager";
  * この会話固有の文面と副作用だけを繋ぐグルー。文面は `JACK_AFTER_WORK`(確定稿)を正とする。
  */
 
+/** after-work の会話がすでに CHAT のどこか(進行中 / 選択待ち / 待ち行列)に居るか。 */
+function afterWorkInFlight(jack: { pendingChoice?: { id: string }; pendingSequence?: { id: string }; sequenceQueue?: { id: string }[] }): boolean {
+  const isAW = (x?: { id: string }) => x?.id === JACK_AFTER_WORK.choiceId;
+  return isAW(jack.pendingChoice) || isAW(jack.pendingSequence) || (jack.sequenceQueue ?? []).some(isAW);
+}
+
 /**
  * 条件を満たしていれば Jack の会話シーケンス(問いかけ → 選択)を開始する。実際に開始したら true。
- * すでに選択済み(`afterWorkDestination != null`)、または未回答プロンプト / 進行中シーケンスが
- * あるなら何もしない = 二度は発火しない。復元では `restoreRunState` が `notifyCompleted` を
- * 通らないため、そもそもこの関数は呼ばれない。
+ * すでに選択済み(`afterWorkDestination != null`)、または after-work の会話がすでに CHAT に
+ * 存在するなら何もしない = 二度は発火しない。別の会話(opening 等)が進行中の場合は
+ * `startSequence` が待ち行列へ回すので、ここでは弾かない。復元では `restoreRunState` が
+ * `notifyCompleted` を通らないため、そもそもこの関数は呼ばれない。
  */
 export function maybeTriggerJackAfterWork(chat: ChatManager, gameState: GameState): boolean {
   if (gameState.data.afterWorkDestination != null) return false;
   const jack = chat.channels.find((c) => c.id === "jack");
-  if (!jack || jack.pendingChoice || jack.pendingSequence) return false;
+  if (!jack || afterWorkInFlight(jack)) return false;
 
   const steps: ChatSequenceStep[] = JACK_AFTER_WORK.intro.map((line, i) => {
     const from = line.from === "self" ? ("self" as const) : ("npc" as const);
@@ -60,7 +67,9 @@ export function applyJackAfterWorkChoice(
   if (choiceId !== JACK_AFTER_WORK.choiceId) return;
   const validKey = VALID_KEYS.find((k) => k === key);
   if (!validKey) return;
-  if (!chat.channels.some((c) => c.id === "jack")) return;
+  const jack = chat.channels.find((c) => c.id === "jack");
+  // 進行中シーケンスが after-work であることを確認してから続きを積む(別会話への誤挿入を防ぐ)。
+  if (!jack || jack.pendingSequence?.id !== JACK_AFTER_WORK.choiceId) return;
   gameState.data.afterWorkDestination = validKey;
   chat.appendSequenceSteps("jack", [
     { from: "npc", text: JACK_AFTER_WORK.replies[validKey], advance: "tap" },

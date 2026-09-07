@@ -4,9 +4,16 @@ function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
+/** 会話欄の「もう最下部に近い」とみなす余白(px)。これ以内なら新着で末尾追従する。 */
+const NEAR_BOTTOM_PX = 80;
+
 /** 業務用チャットアプリ(Teams風)。MAIL/TERMINALに次ぐ第3のストーリー提示面。 */
 export class ChatView {
   private selectedId: string | null = null;
+  /** 直近に詳細表示していた channel id(切り替え検出用)。 */
+  private lastDetailId: string | null = null;
+  /** 次の render() で末尾までスクロールする(自分でタップ/選択して進めた直後など)。 */
+  private forceScrollNext = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -16,14 +23,33 @@ export class ChatView {
   ) {}
 
   render(): void {
+    const detailId = this.selectedId;
+    // replaceChildren はスクロール位置をリセットするので、更新前に状態を控える。
+    const justOpened = detailId !== null && detailId !== this.lastDetailId;
+    const wasNearBottom = this.isNearBottom();
+    const prevScrollTop = this.container.scrollTop;
+
     this.container.replaceChildren();
-    if (this.selectedId) {
-      this.container.appendChild(this.buildDetail(this.selectedId));
-      // 会話ビューは常に最新の発言が見えるよう末尾へスクロールする。
-      this.container.scrollTop = this.container.scrollHeight;
+    if (detailId) {
+      this.container.appendChild(this.buildDetail(detailId));
+      if (justOpened || wasNearBottom || this.forceScrollNext) {
+        // 開いた直後 / もともと最下部付近 / 自分で進めた → 最新行を見せる。
+        this.container.scrollTop = this.container.scrollHeight;
+      } else {
+        // 過去ログを遡って読んでいる最中は視点を動かさない。
+        this.container.scrollTop = prevScrollTop;
+      }
     } else {
       this.container.appendChild(this.buildList());
     }
+    this.lastDetailId = detailId;
+    this.forceScrollNext = false;
+  }
+
+  private isNearBottom(): boolean {
+    const c = this.container;
+    // jsdom 等で寸法が 0 のときは「最下部」とみなす(テストで追従挙動を確認できる)。
+    return c.scrollHeight - c.scrollTop - c.clientHeight <= NEAR_BOTTOM_PX;
   }
 
   private buildList(): HTMLElement {
@@ -156,6 +182,7 @@ export class ChatView {
       messages.addEventListener("click", (e) => {
         if ((e.target as Element)?.closest("button")) return;
         this.chat.advanceSequence(channel.id);
+        this.forceScrollNext = true; // 自分で進めた1拍は必ず見えるように
         this.render();
         this.onSequenceAdvanced();
       });
@@ -175,6 +202,7 @@ export class ChatView {
         btn.textContent = option.label;
         btn.addEventListener("click", () => {
           this.chat.resolveChoice(channel.id, option.key);
+          this.forceScrollNext = true;
           this.render();
         });
         choiceBox.appendChild(btn);

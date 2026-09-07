@@ -13,7 +13,7 @@ import {
 import { controlSessionLog, CONTROL_LOG_PATH, createInitialFileSystem } from "./fs/world";
 import { BankManager } from "./missions/bankManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "./missions/chapter1";
-import { ChatManager } from "./missions/chatManager";
+import { ChatManager, JACK_OPENING } from "./missions/chatManager";
 import { applyJackAfterWorkChoice, maybeTriggerJackAfterWork } from "./missions/jackAfterWork";
 import { MissionFinalizeContext, MissionManager } from "./missions/missionManager";
 import { NewsManager } from "./missions/newsManager";
@@ -1566,6 +1566,9 @@ function main(): void {
         if (pastEndings.length > 0) {
           session.baseVfs.replaceState(createInitialFileSystem({ pastEndings }).toJSON());
         }
+        // Jack との朝の会話を最初の会話シーケンスとして開始する(CHAT を開くと最初の1通、
+        // 会話欄タップで1拍ずつ)。CONTINUE では save から復元されるのでここは通らない。
+        chatManager.startSequence("jack", JACK_OPENING);
       }
       gameStarted = true;
       // 復元 / 初期化した状態を全ビューへ反映してからデスクトップ起動シーケンスへ。

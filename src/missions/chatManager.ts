@@ -16,6 +16,10 @@ export interface ChatChannel {
   pendingChoice?: ChatChoicePrompt;
   /** 進行中の会話シーケンス。未表示 step が残る間だけ存在する。save/restore 対象。 */
   pendingSequence?: ChatSequence;
+  /** 進行中シーケンスがある間に別のシーケンスが来たときの待ち行列(無言で消えるのを防ぐ)。
+   *  基本的に本編上は同一 channel で重要会話が同時発火しない設計だが、将来の追加・復元境界の保険。
+   *  save/restore 対象。 */
+  sequenceQueue?: ChatSequence[];
 }
 
 /**
@@ -31,6 +35,8 @@ export interface ChatSequenceStep {
   advance: ChatStepAdvance;
   /** `advance === "choice"` のときの選択プロンプト。 */
   choice?: ChatChoicePrompt;
+  /** 表示タイムスタンプ(省略時は "たった今")。既存シード会話の時刻をそのまま残したいとき用。 */
+  timestamp?: string;
 }
 
 export interface ChatSequence {
@@ -49,6 +55,7 @@ function cloneStep(s: ChatSequenceStep): ChatSequenceStep {
     choice: s.choice
       ? { id: s.choice.id, options: s.choice.options.map((o) => ({ ...o })) }
       : undefined,
+    timestamp: s.timestamp,
   };
 }
 
@@ -80,6 +87,25 @@ export const JACK_LATER: readonly string[] = [
   "充電器たぶんお前んち。黒いやつ。",
   "これ見て。意味分からんけどちょっと好き。",
 ];
+
+/**
+ * ゲーム開始時の Jack との朝の会話(確定稿。文面もタイムスタンプも変更しない)。
+ * NEW GAME でこれを最初の会話シーケンスとして `startSequence("jack", JACK_OPENING)` する。
+ * CHAT を開くと最初の1通だけ見え、会話欄タップで1拍ずつ最後まで進む
+ * (チュートリアルではない。ただの朝の連絡。結果としてプレイヤーが CHAT の進め方を覚える)。
+ */
+export const JACK_OPENING: { id: string; steps: ChatSequenceStep[] } = {
+  id: "jack-opening",
+  steps: [
+    { from: "npc", text: "起きてる?", advance: "tap", timestamp: "07/10 07:34" },
+    { from: "self", text: "起きた", advance: "tap", timestamp: "07/10 07:34" },
+    { from: "npc", text: "今日じゃなかった?", advance: "tap", timestamp: "07/10 07:35" },
+    { from: "self", text: "なにが", advance: "tap", timestamp: "07/10 07:35" },
+    { from: "npc", text: "仕事", advance: "tap", timestamp: "07/10 07:35" },
+    { from: "self", text: "あ", advance: "tap", timestamp: "07/10 07:36" },
+    { from: "npc", text: "お前ほんとに大丈夫?", advance: "tap", timestamp: "07/10 07:36" },
+  ],
+};
 
 /**
  * Ch6・m15-privilege-ii 正式完了後に一度だけ発火する Jack との日常 CHAT(確定稿)。
@@ -130,19 +156,13 @@ export class ChatManager {
       hasUnread: false,
     },
     {
+      // 開始時の朝の会話は履歴に直書きせず、NEW GAME で `startSequence("jack", JACK_OPENING)` する
+      // (1拍ずつタップで進む最初の会話。CONTINUE では save から復元)。
       id: "jack",
       name: "Jack Mercer",
       fromName: "Jack Mercer",
-      messages: [
-        { fromName: "Jack Mercer", text: "起きてる?", timestamp: "07/10 07:34" },
-        { fromName: "自分", text: "起きた", timestamp: "07/10 07:34" },
-        { fromName: "Jack Mercer", text: "今日じゃなかった?", timestamp: "07/10 07:35" },
-        { fromName: "自分", text: "なにが", timestamp: "07/10 07:35" },
-        { fromName: "Jack Mercer", text: "仕事", timestamp: "07/10 07:35" },
-        { fromName: "自分", text: "あ", timestamp: "07/10 07:36" },
-        { fromName: "Jack Mercer", text: "お前ほんとに大丈夫?", timestamp: "07/10 07:36" },
-      ],
-      hasUnread: true,
+      messages: [],
+      hasUnread: false,
     },
     { id: "security-team", name: "# security-team", fromName: "社内セキュリティチーム", messages: [], hasUnread: false, hidden: true },
     { id: "nadia", name: "Nadia Clarke", fromName: "Nadia Clarke", messages: [], hasUnread: false, hidden: true },
@@ -204,17 +224,27 @@ export class ChatManager {
     this.addSelfMessage(channelId, option.label);
     this.choiceListener?.(channelId, prompt.id, key);
     const seq = channel.pendingSequence;
-    if (seq && seq.cursor >= seq.steps.length) channel.pendingSequence = undefined;
+    if (seq && seq.cursor >= seq.steps.length) {
+      channel.pendingSequence = undefined;
+      this.promoteQueuedSequence(channel, false);
+    }
   }
 
   /**
    * 会話シーケンスを開始する。最初の step を表示し、`advance === "auto"` の間は続けて表示する。
    * 相手発言は未読を立てる(プレイヤーが別画面にいる想定 = 一覧にバッジを出す)。
+   * すでに未消化のシーケンスが進行中なら、上書きせず待ち行列へ回す(未読会話が無言で消えるのを防ぐ)。
    */
   startSequence(channelId: string, seq: { id: string; steps: ChatSequenceStep[] }): void {
     const channel = this.channels.find((c) => c.id === channelId);
     if (!channel) return;
-    channel.pendingSequence = { id: seq.id, steps: seq.steps.map(cloneStep), cursor: 0 };
+    const next: ChatSequence = { id: seq.id, steps: seq.steps.map(cloneStep), cursor: 0 };
+    const active = channel.pendingSequence;
+    if (active && (active.cursor < active.steps.length || channel.pendingChoice)) {
+      (channel.sequenceQueue ??= []).push(next);
+      return;
+    }
+    channel.pendingSequence = next;
     this.runSequence(channel, false);
   }
 
@@ -249,11 +279,12 @@ export class ChatManager {
     while (seq.cursor < seq.steps.length) {
       const step = seq.steps[seq.cursor];
       seq.cursor += 1;
+      const ts = step.timestamp ?? "たった今";
       if (step.from === "self") {
-        channel.messages.push({ fromName: "自分", text: step.text, timestamp: "たった今" });
+        channel.messages.push({ fromName: "自分", text: step.text, timestamp: ts });
       } else {
         const visibleText = LEGACY_DIALOGUE_OVERRIDES.get(step.text) ?? step.text;
-        channel.messages.push({ fromName: channel.fromName, text: visibleText, timestamp: "たった今" });
+        channel.messages.push({ fromName: channel.fromName, text: visibleText, timestamp: ts });
         channel.hidden = false;
         if (!silent) channel.hasUnread = true;
       }
@@ -269,6 +300,18 @@ export class ChatManager {
       if (step.advance !== "auto") return; // tap 待ち
     }
     channel.pendingSequence = undefined;
+    this.promoteQueuedSequence(channel, silent);
+  }
+
+  /** 待ち行列にあれば次のシーケンスを開始する(先頭を取り出し、同じ silent で最初の step を出す)。 */
+  private promoteQueuedSequence(channel: ChatChannel, silent: boolean): void {
+    if (channel.pendingSequence) return;
+    const queued = channel.sequenceQueue?.shift();
+    if (channel.sequenceQueue && channel.sequenceQueue.length === 0) channel.sequenceQueue = undefined;
+    if (queued) {
+      channel.pendingSequence = queued;
+      this.runSequence(channel, silent);
+    }
   }
 
   revealChannel(channelId: string): void {
@@ -301,6 +344,7 @@ export class ChatManager {
         ? { id: c.pendingChoice.id, options: c.pendingChoice.options.map((o) => ({ ...o })) }
         : null,
       pendingSequence: c.pendingSequence ? cloneSequence(c.pendingSequence) : null,
+      sequenceQueue: c.sequenceQueue?.length ? c.sequenceQueue.map(cloneSequence) : null,
     }));
   }
 
@@ -320,6 +364,7 @@ export class ChatManager {
         ? { id: s.pendingChoice.id, options: s.pendingChoice.options.map((o) => ({ ...o })) }
         : undefined;
       c.pendingSequence = s.pendingSequence ? cloneSequence(s.pendingSequence) : undefined;
+      c.sequenceQueue = s.sequenceQueue?.length ? s.sequenceQueue.map(cloneSequence) : undefined;
     }
   }
 }
@@ -333,4 +378,6 @@ export interface ChatChannelSnapshot {
   pendingChoice?: ChatChoicePrompt | null;
   /** 進行中の会話シーケンス(あれば)。無ければ null。 */
   pendingSequence?: ChatSequence | null;
+  /** 待ち行列のシーケンス(あれば)。無ければ null。 */
+  sequenceQueue?: ChatSequence[] | null;
 }
