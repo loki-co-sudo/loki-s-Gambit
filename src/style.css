@@ -2232,10 +2232,31 @@ button {
   padding: 16px;
 }
 
+/* 会話 step が残っている間は、余白を含めた会話欄全体がタップで進む。 */
+.chat-messages--advanceable {
+  flex: 1 1 auto;
+  min-height: 60vh;
+  cursor: pointer;
+}
+
 .chat-message {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+
+/* 主人公の発言は右寄せ(相手=左、自分=右)。choice で選んだ発言も同じ。 */
+.chat-message--self {
+  flex-direction: row-reverse;
+}
+
+.chat-message--self .chat-message__meta {
+  flex-direction: row-reverse;
+}
+
+.chat-message--self .chat-message__bubble {
+  align-self: flex-end;
+  border-radius: 12px 4px 12px 12px;
 }
 
 .chat-message__wrap {

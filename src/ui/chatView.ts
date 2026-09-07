@@ -11,12 +11,16 @@ export class ChatView {
   constructor(
     private readonly container: HTMLElement,
     private readonly chat: ChatManager,
+    /** 会話 step を1拍進めたあとに呼ばれる(オートセーブのスケジュール用)。 */
+    private readonly onSequenceAdvanced: () => void = () => {},
   ) {}
 
   render(): void {
     this.container.replaceChildren();
     if (this.selectedId) {
       this.container.appendChild(this.buildDetail(this.selectedId));
+      // 会話ビューは常に最新の発言が見えるよう末尾へスクロールする。
+      this.container.scrollTop = this.container.scrollHeight;
     } else {
       this.container.appendChild(this.buildList());
     }
@@ -110,11 +114,14 @@ export class ChatView {
     toolbar.append(back, title);
     wrapper.appendChild(toolbar);
 
+    const canAdvance = this.chat.hasAdvanceableSequence(channel.id);
+
     const messages = document.createElement("div");
-    messages.className = "chat-messages";
+    messages.className = `chat-messages${canAdvance ? " chat-messages--advanceable" : ""}`;
     for (const message of channel.messages) {
+      const isSelf = message.fromName === "自分";
       const row = document.createElement("div");
-      row.className = "chat-message";
+      row.className = `chat-message${isSelf ? " chat-message--self" : ""}`;
 
       const avatar = document.createElement("span");
       avatar.className = "chat-avatar";
@@ -142,6 +149,18 @@ export class ChatView {
       row.appendChild(bubbleWrap);
       messages.appendChild(row);
     }
+
+    // 未表示の会話 step が残っている間は、会話欄(余白含む)のタップで次の1拍を出す。
+    // ボタン(選択肢・戻る)を押したクリックが誤って進行しないよう closest("button") で弾く。
+    if (canAdvance) {
+      messages.addEventListener("click", (e) => {
+        if ((e.target as Element)?.closest("button")) return;
+        this.chat.advanceSequence(channel.id);
+        this.render();
+        this.onSequenceAdvanced();
+      });
+    }
+
     wrapper.appendChild(messages);
 
     // 未回答の選択プロンプトがあれば、会話の続きとして選択肢ボタンを出す

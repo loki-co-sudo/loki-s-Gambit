@@ -1268,7 +1268,9 @@ function main(): void {
     showView("training");
   });
 
-  const chat = new ChatView(chatView, chatManager);
+  const chat = new ChatView(chatView, chatManager, () => {
+    if (gameStarted) saveManager.scheduleSave();
+  });
 
   // CHAT の選択回答の副作用を配線する(汎用フック。会話ごとに choiceId で分岐)。
   chatManager.onChoiceResolved((_channelId, choiceId, key) => {

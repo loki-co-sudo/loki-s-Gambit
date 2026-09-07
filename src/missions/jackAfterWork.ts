@@ -1,30 +1,41 @@
 import { AfterWorkDestination, GameState } from "../state/gameState";
-import { ChatManager, JACK_AFTER_WORK } from "./chatManager";
+import { ChatManager, ChatSequenceStep, JACK_AFTER_WORK } from "./chatManager";
 
 /**
  * Ch6・m15-privilege-ii の正式完了で一度だけ発火する Jack との日常 CHAT(`docs/14` Jack 1.10 / 1.11)。
- * 汎用の CHAT 選択機構(`ChatManager` の `pendingChoice` / `resolveChoice`)へ、この会話固有の
- * 文面と副作用だけを繋ぐグルー。文面は `JACK_AFTER_WORK`(確定稿)を正とする。
+ * 汎用の CHAT 会話シーケンス機構(`ChatManager` の `startSequence` / `pendingChoice` / `resolveChoice`)へ、
+ * この会話固有の文面と副作用だけを繋ぐグルー。文面は `JACK_AFTER_WORK`(確定稿)を正とする。
  */
 
 /**
- * 条件を満たしていれば Jack の問いかけと選択プロンプトを積む。実際に積んだら true。
- * すでに選択済み(`afterWorkDestination != null`)、または未回答プロンプト表示中なら何もしない
- * = 二度は発火しない。復元では `restoreRunState` が `notifyCompleted` を通らないため、そもそも
- * この関数は呼ばれない。
+ * 条件を満たしていれば Jack の会話シーケンス(問いかけ → 選択)を開始する。実際に開始したら true。
+ * すでに選択済み(`afterWorkDestination != null`)、または未回答プロンプト / 進行中シーケンスが
+ * あるなら何もしない = 二度は発火しない。復元では `restoreRunState` が `notifyCompleted` を
+ * 通らないため、そもそもこの関数は呼ばれない。
  */
 export function maybeTriggerJackAfterWork(chat: ChatManager, gameState: GameState): boolean {
   if (gameState.data.afterWorkDestination != null) return false;
   const jack = chat.channels.find((c) => c.id === "jack");
-  if (!jack || jack.pendingChoice) return false;
-  for (const line of JACK_AFTER_WORK.intro) {
-    if (line.from === "self") chat.addSelfMessage("jack", line.text);
-    else chat.addMessage("jack", line.text);
-  }
-  chat.setChoicePrompt("jack", {
-    id: JACK_AFTER_WORK.choiceId,
-    options: JACK_AFTER_WORK.options.map((o) => ({ ...o })),
+  if (!jack || jack.pendingChoice || jack.pendingSequence) return false;
+
+  const steps: ChatSequenceStep[] = JACK_AFTER_WORK.intro.map((line, i) => {
+    const from = line.from === "self" ? ("self" as const) : ("npc" as const);
+    // 最後の問いかけ(「全部片付いたら何したい」)で選択肢を出す。それ以外は画面タップで進む。
+    if (i === JACK_AFTER_WORK.intro.length - 1) {
+      return {
+        from,
+        text: line.text,
+        advance: "choice" as const,
+        choice: {
+          id: JACK_AFTER_WORK.choiceId,
+          options: JACK_AFTER_WORK.options.map((o) => ({ ...o })),
+        },
+      };
+    }
+    return { from, text: line.text, advance: "tap" as const };
   });
+
+  chat.startSequence("jack", { id: JACK_AFTER_WORK.choiceId, steps });
   return true;
 }
 
@@ -37,7 +48,8 @@ const VALID_KEYS: readonly AfterWorkDestination[] = JACK_AFTER_WORK.options.map(
  * プレイヤーの選択文の追加とプロンプト解除は `ChatManager.resolveChoice` 側が済ませている前提だが、
  * ここでも `key` を "pub" | "coast" | "sleep" の実値として検証し、不正値・Jack チャンネル不在なら
  * GameState も CHAT も一切変更しない(呼び出し元の実装ミスや不正入力への防御)。
- * 正常時のみ「選択値を Current Run に反映」+「Jack の返信2通」を行う。
+ * 正常時は「選択値を Current Run に反映」+「Jack の返信2通」をシーケンスへ追記する
+ * (プレイヤーは画面タップで1通ずつ読む)。
  */
 export function applyJackAfterWorkChoice(
   chat: ChatManager,
@@ -50,6 +62,8 @@ export function applyJackAfterWorkChoice(
   if (!validKey) return;
   if (!chat.channels.some((c) => c.id === "jack")) return;
   gameState.data.afterWorkDestination = validKey;
-  chat.addMessage("jack", JACK_AFTER_WORK.replies[validKey]);
-  chat.addMessage("jack", JACK_AFTER_WORK.commonReply);
+  chat.appendSequenceSteps("jack", [
+    { from: "npc", text: JACK_AFTER_WORK.replies[validKey], advance: "tap" },
+    { from: "npc", text: JACK_AFTER_WORK.commonReply, advance: "tap" },
+  ]);
 }
