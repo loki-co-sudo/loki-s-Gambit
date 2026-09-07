@@ -1018,7 +1018,8 @@ describe("Chapter 7 C04 TEMPORARY ALLIANCE", () => {
     expect(mission?.mail.displayOrder).toBe(70);
     expect(mission?.submit?.answer).toBe("LEAD-RELAY");
     expect(mission?.submit?.reward).toBe(0);
-    expect(mission?.submit?.successChatExtra).toBeUndefined();
+    // C04 正式完了後、Nadia から一言だけ届く(監修済みの正仕様、2026-09-07)。
+    expect(mission?.submit?.successChatExtra).toEqual({ channelId: "nadia", text: "忙しそうだね。" });
     expect(mission?.revealBriefingInTerminal).toBeUndefined();
     expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "c04-temp-alliance")).toBe(false);
     const final = new MissionManager().missions.find((x) => x.id === "final-showdown");
@@ -1345,10 +1346,13 @@ describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () 
     expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "shadow-contact")).toBe(false);
   });
 
-  it("5.11 の誘惑テキストが指す /var/backups が dropzone に実在し、flavor は答えプールと衝突しない", () => {
+  it("成功 CHAT は監修済みの一言、隠しの /var/backups は dropzone に実在し flavor は答えプールと衝突しない", () => {
+    // Nadia の成功 CHAT は監修済みの短い一言。隠し探索(/var/backups)を CHAT から直接誘導しない。
     const text = shadowContact()?.submit?.successChat?.text ?? "";
-    expect(text).toContain("/var/backups");
+    expect(text).toBe("l0ki_ghost。うん、それで合ってる。……早かったね。");
+    expect(text).not.toContain("/var/backups");
 
+    // /var/backups 自体は、自力で探索したプレイヤー向けの world 素材として dropzone に残す。
     const vfs = createDropzoneFileSystem();
     expect(vfs.stat("/var/backups")?.type).toBe("dir");
     const rotated = vfs.readFile("/var/backups/auth.log.1");

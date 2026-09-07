@@ -98,7 +98,7 @@ describe("Jack の「仕事が片付いたら」CHAT(Ch6、m15-privilege-ii 後)
     expect(gameState.data.afterWorkDestination).toBe(key); // 変わらない
   });
 
-  it("不正なキーでは何も起きない", () => {
+  it("不正なキーでは何も起きない(resolveChoice 経由)", () => {
     const chat = new ChatManager();
     const gameState = new GameState();
     wireChoice(chat, gameState);
@@ -109,6 +109,62 @@ describe("Jack の「仕事が片付いたら」CHAT(Ch6、m15-privilege-ii 後)
     expect(gameState.data.afterWorkDestination).toBeNull();
     expect(jackMessages(chat).length).toBe(len);
     expect(chat.channels.find((c) => c.id === "jack")!.pendingChoice?.id).toBe(JACK_AFTER_WORK.choiceId);
+  });
+
+  describe("applyJackAfterWorkChoice の直接呼び出し(呼び出し元の不正入力への防御)", () => {
+    it.each(["", "nonsense", "PUB", "drink", "coast "])(
+      "不正な key %o では GameState も CHAT も変えない",
+      (badKey) => {
+        const chat = new ChatManager();
+        const gameState = new GameState();
+        const len = jackMessages(chat).length;
+
+        applyJackAfterWorkChoice(chat, gameState, JACK_AFTER_WORK.choiceId, badKey);
+
+        expect(gameState.data.afterWorkDestination).toBeNull();
+        expect(jackMessages(chat).length).toBe(len);
+      },
+    );
+
+    it("choiceId が一致しなければ何もしない", () => {
+      const chat = new ChatManager();
+      const gameState = new GameState();
+      const len = jackMessages(chat).length;
+
+      applyJackAfterWorkChoice(chat, gameState, "some-other-conversation", "pub");
+
+      expect(gameState.data.afterWorkDestination).toBeNull();
+      expect(jackMessages(chat).length).toBe(len);
+    });
+
+    it.each(["pub", "coast", "sleep"] as const)("正しい key %o では反映 + Jack 返信2通", (key) => {
+      const chat = new ChatManager();
+      const gameState = new GameState();
+
+      applyJackAfterWorkChoice(chat, gameState, JACK_AFTER_WORK.choiceId, key);
+
+      expect(gameState.data.afterWorkDestination).toBe(key);
+      const tail = jackMessages(chat).slice(-2).map((m) => `${m.fromName}: ${m.text}`);
+      expect(tail).toEqual([
+        `Jack Mercer: ${JACK_AFTER_WORK.replies[key]}`,
+        "Jack Mercer: まあ終わったら連絡しろ",
+      ]);
+    });
+
+    it("jack チャンネルが無ければ GameState を変えない", () => {
+      const chat = new ChatManager();
+      // jack チャンネルを取り除いた不整合な状態を作る。
+      const idx = chat.channels.findIndex((c) => c.id === "jack");
+      chat.channels.splice(idx, 1);
+      const gameState = new GameState();
+      const before = JSON.stringify(chat.snapshot());
+
+      applyJackAfterWorkChoice(chat, gameState, JACK_AFTER_WORK.choiceId, "pub");
+
+      expect(JSON.stringify(chat.snapshot())).toBe(before);
+
+      expect(gameState.data.afterWorkDestination).toBeNull();
+    });
   });
 
   describe("save / restore", () => {

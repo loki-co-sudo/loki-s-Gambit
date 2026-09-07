@@ -28,10 +28,16 @@ export function maybeTriggerJackAfterWork(chat: ChatManager, gameState: GameStat
   return true;
 }
 
+/** この会話で受け付ける選択キー(= 確定稿の選択肢 key。`afterWorkDestination` の実値と一致)。
+ *  型注釈が本体。`options` にこの型に無い key が増えたらここでコンパイルエラーになる。 */
+const VALID_KEYS: readonly AfterWorkDestination[] = JACK_AFTER_WORK.options.map((o) => o.key);
+
 /**
  * CHAT の選択回答時に呼ぶ副作用。`choiceId` がこの会話でなければ何もしない。
- * プレイヤーの選択文の追加とプロンプト解除は `ChatManager.resolveChoice` 側が済ませている前提で、
- * ここは「選択値を Current Run に反映」+「Jack の返信2通」だけを行う。
+ * プレイヤーの選択文の追加とプロンプト解除は `ChatManager.resolveChoice` 側が済ませている前提だが、
+ * ここでも `key` を "pub" | "coast" | "sleep" の実値として検証し、不正値・Jack チャンネル不在なら
+ * GameState も CHAT も一切変更しない(呼び出し元の実装ミスや不正入力への防御)。
+ * 正常時のみ「選択値を Current Run に反映」+「Jack の返信2通」を行う。
  */
 export function applyJackAfterWorkChoice(
   chat: ChatManager,
@@ -40,8 +46,10 @@ export function applyJackAfterWorkChoice(
   key: string,
 ): void {
   if (choiceId !== JACK_AFTER_WORK.choiceId) return;
-  gameState.data.afterWorkDestination = key as AfterWorkDestination;
-  const reply = JACK_AFTER_WORK.replies[key as AfterWorkDestination];
-  if (reply) chat.addMessage("jack", reply);
+  const validKey = VALID_KEYS.find((k) => k === key);
+  if (!validKey) return;
+  if (!chat.channels.some((c) => c.id === "jack")) return;
+  gameState.data.afterWorkDestination = validKey;
+  chat.addMessage("jack", JACK_AFTER_WORK.replies[validKey]);
   chat.addMessage("jack", JACK_AFTER_WORK.commonReply);
 }
