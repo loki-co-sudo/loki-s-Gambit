@@ -683,6 +683,125 @@ describe("Chapter 6 M15 PRIVILEGE II", () => {
   });
 });
 
+describe("Chapter 6 M16 FORENSICS", () => {
+  const m = (env: ReturnType<typeof createTestContext>, id: string) =>
+    env.missions.missions.find((x) => x.id === id);
+  const m16 = () => new MissionManager().missions.find((x) => x.id === "m16-forensics");
+
+  it("submit auth.log-2026072703 で完了、access.log の同時間帯セグメントは不正解で「消された側ではない」と返す", async () => {
+    const env = createTestContext();
+    env.missions.accept("m16-forensics");
+    await runLine("submit access.log-2026072703", env.ctx);
+    expect(m(env, "m16-forensics")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("消された側ではない");
+    await runLine("submit auth.log-2026072703", env.ctx);
+    expect(m(env, "m16-forensics")?.completed).toBe(true);
+  });
+
+  it("総当たりを記録しただけの auth.log-2026072621 は不正解で「触られていない」と返す", async () => {
+    const env = createTestContext();
+    env.missions.accept("m16-forensics");
+    await runLine("submit auth.log-2026072621", env.ctx);
+    expect(m(env, "m16-forensics")?.completed).toBe(false);
+    expect(env.lines.join("\n")).toContain("触られていない");
+  });
+
+  it("誤答の system 文に「不正解:」「惜しい:」の採点調プレフィックスを使わない", () => {
+    const cfg = m16()!.submit!;
+    for (const flag of ["access.log-2026072703", "auth.log-2026072621", "10.0.2.49", "auth.log", "foo"]) {
+      const msg = cfg.incorrectMessage(flag);
+      expect(msg.startsWith("不正解:"), `"${flag}" の誤答文が採点調`).toBe(false);
+      expect(msg.startsWith("惜しい:"), `"${flag}" の誤答文が採点調`).toBe(false);
+    }
+  });
+
+  it("依頼者は Maya、前提は m15-privilege-ii、id/表示順/報酬を維持し仮ミッション一覧から外れている", () => {
+    const mission = m16();
+    expect(mission?.mail.from).toBe("maya.whitmore@argus-sec.example");
+    expect(mission?.submit?.successChat?.channelId).toBe("maya");
+    expect(mission?.requiresMissionId).toBe("m15-privilege-ii");
+    expect(mission?.mail.displayOrder).toBe(62);
+    expect(mission?.submit?.answer).toBe("auth.log-2026072703");
+    expect(mission?.submit?.reward).toBe(450);
+    expect(mission?.revealBriefingInTerminal).toBeUndefined();
+    expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "m16-forensics")).toBe(false);
+    const text = [
+      ...(mission?.briefing ?? []),
+      ...(mission?.mail.body ?? []),
+      mission?.mail.subject ?? "",
+      mission?.mail.preview ?? "",
+      mission?.title ?? "",
+      mission?.submit?.successChat?.text ?? "",
+    ].join("\n");
+    for (const w of ["プレースホルダー", "未実装", "M16", "M14", "K04", "時間が飛", "跳躍", "corpsec", "ショック"]) {
+      expect(text.includes(w), `M16 の外向きテキストに "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("argus-logstore (10.0.2.49) の VFS が M16 の前提を満たす(3トークン literal / 攻撃手順の語なし / Trace マーカーなし)", () => {
+    const host = HOSTS.find((h) => h.hostname === "argus-logstore");
+    expect(host?.ip).toBe("10.0.2.49");
+    const vfs = host!.buildFs();
+    const manifest = vfs.readFile("/srv/logs/argus-webhost/integrity-manifest.md");
+    const notes = vfs.readFile("/srv/logs/argus-webhost/forensics-notes.md");
+    expect(manifest.ok && notes.ok).toBe(true);
+    const onPath = (manifest.ok ? manifest.content : "") + "\n" + (notes.ok ? notes.content : "");
+    // submit ビルダー(independent)は画面に出た値しか出せない。解答/decoy は台帳とメモに literal で。
+    for (const token of ["auth.log-2026072703", "access.log-2026072703", "auth.log-2026072621"]) {
+      expect(onPath.includes(token), `台帳/メモに "${token}" が literal で無い`).toBe(true);
+    }
+    // NPC ドキュメントに攻撃手順の語 / スロット符牒 / Trace マーカーは書かない(banner 側で説明する)。
+    const wholeHost = vfs.walkFiles("/").map((f) => f.file.content).join("\n");
+    for (const w of ["authorized_keys", "M16", "M14", "keep-reversible", "static-second-hop", "phase-locked", "corpsec"]) {
+      expect(wholeHost.includes(w), `argus-logstore の VFS に "${w}" が混入`).toBe(false);
+    }
+  });
+
+  it("解答/decoy が他ミッションの解答・decoy と部分文字列衝突しない(両方向)", () => {
+    const mine = ["auth.log-2026072703", "access.log-2026072703", "auth.log-2026072621"];
+    const others = new MissionManager().missions
+      .filter((x) => x.id !== "m16-forensics" && x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])])
+      .filter((v) => v.length >= 3);
+    for (const a of mine) {
+      for (const b of others) {
+        expect(a.toLowerCase().includes(b.toLowerCase()), `${a} が ${b} を含む`).toBe(false);
+        expect(b.toLowerCase().includes(a.toLowerCase()), `${b} が ${a} を含む`).toBe(false);
+      }
+    }
+  });
+
+  it("ホスト全体を1行ずつ scan すると、独立モードの submit 候補が M16 の3トークンちょうどになる", () => {
+    // M14/M15 と同型の contract。argus-logstore は他ミッション(M14)のログから
+    // 派生した最初のホストなので、ファイル1枚ではなくツリー全体を舐める。
+    const mgr = new MissionManager();
+    const candidates = mgr.missions
+      .filter((x) => x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])]);
+    const vfs = HOSTS.find((h) => h.hostname === "argus-logstore")!.buildFs();
+    const gs = new GameState();
+    for (const { file } of vfs.walkFiles("/")) {
+      for (const line of file.content.split("\n")) {
+        recordDiscoveredAnswers(gs, line, candidates);
+      }
+    }
+    const m16pool = new Set([
+      mgr.missions.find((x) => x.id === "m16-forensics")!.submit!.answer,
+      ...mgr.missions.find((x) => x.id === "m16-forensics")!.submit!.decoys!,
+    ]);
+    const offered = gs.data.discoveredAnswers.filter((v) => m16pool.has(v));
+    expect(new Set(offered)).toEqual(
+      new Set(["auth.log-2026072703", "access.log-2026072703", "auth.log-2026072621"]),
+    );
+    const foreignAnswers = mgr.missions
+      .filter((x) => x.id !== "m16-forensics" && x.submit)
+      .map((x) => x.submit!.answer)
+      .filter((a) => a.length >= 4);
+    const leaked = foreignAnswers.filter((a) => gs.data.discoveredAnswers.includes(a));
+    expect(leaked, `argus-logstore に他ミッションの正解が混入: ${leaked.join(", ")}`).toEqual([]);
+  });
+});
+
 describe("Chapter 3 M09 SHADOW CONTACT / C01 NADIA (Phase 5 Step 5 unit 5)", () => {
   const m = (env: ReturnType<typeof createTestContext>, id: string) =>
     env.missions.missions.find((x) => x.id === id);

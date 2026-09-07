@@ -3,6 +3,7 @@ import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createArgusWebhostFileSystem } from "./argusWebhost";
 import { createArgusHardeningFileSystem } from "./argusHardening";
+import { createArgusLogstoreFileSystem } from "./argusLogstore";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createCorpsecFusionFileSystem } from "./corpsecFusion";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
@@ -250,6 +251,17 @@ export const HOSTS: HostDef[] = [
     sshUser: "webadmin",
     sshPassword: "Argus-Hardening-2026",
     buildFs: createArgusHardeningFileSystem,
+  },
+  {
+    // M16 FORENSICS 用。Maya (ARGUS) が顧客サイトのログを長期保管している集約サーバ。
+    // M14 の続きで、侵入者の行動時系列を作る過程で認証ログの改ざんが疑われる。
+    // 読み取り専用。SSH 認証情報は依頼メール本文 (ARGUS 発行の調査用アカウント)。
+    ip: "10.0.2.49",
+    hostname: "argus-logstore",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "webadmin",
+    sshPassword: "Argus-LogStore-2026",
+    buildFs: createArgusLogstoreFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。

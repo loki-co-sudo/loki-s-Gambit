@@ -35,6 +35,21 @@ import type { Mission } from "./missionManager";
  *   `avatar-upload.php` (悪用された「入口」であって「設置物」ではない。締め直しは Maya)。
  * - independent モードの submit ビルダーは discoveredAnswers にある値しか候補に出せない。
  *   3トークンはすべて access.log 本文と `ls uploads/` / `ls account/` に literal で現れる。
+ *
+ * M16 FORENSICS:
+ * - M14 の続き。侵入者は webshell 経由で webadmin のログイン鍵を増やし、そのまま
+ *   SSH ログインした。その時間帯 (27/Jul 03:00-04:00) の auth.log セグメントだけが
+ *   集約前に差し替えられている。argus-logstore (10.0.2.49) の
+ *   /srv/logs/argus-webhost/ で integrity-manifest.md と forensics-notes.md、
+ *   wtmp.txt を読み、検証 FAIL + ハッシュ鎖が非連結のセグメント =
+ *   `auth.log-2026072703` を submit (`<ログ名>-<YYYYMMDDHH>`)。
+ * - デコイ: `access.log-2026072703` (同時間帯の access.log。webshell の POST を記録した
+ *   側で行数・sha256 一致、鎖も linked) / `auth.log-2026072621` (前日夜の無関係な
+ *   総当たりを記録しただけ。Failed password が並ぶが行数・sha256 一致)。
+ *   検証 FAIL + 鎖断絶 vs 検証 OK で弁別する (M15 の dbdump と同型)。
+ * - 決め手は wtmp.txt: 消された SSH セッションがバイナリ側には残っている
+ *   (flat file だけ改ざん)。攻撃手順の語は banner のみ。
+ * - 3トークンはすべて integrity-manifest.md と forensics-notes.md に literal で現れる。
  */
 
 const M14_WEB_INCIDENT: Mission = {
@@ -191,4 +206,85 @@ const M15_PRIVILEGE_II: Mission = {
   },
 };
 
-export const CHAPTER6_MISSIONS: Mission[] = [M14_WEB_INCIDENT, M15_PRIVILEGE_II];
+const M16_FORENSICS: Mission = {
+  id: "m16-forensics",
+  title: "フォレンジック: 認証ログの真正性確認",
+  briefing: [
+    "先日 webshell を特定した顧客サイトの続き。侵入者の行動時系列を作るため、集約サーバ argus-logstore (10.0.2.49) に SSH 接続せよ(認証情報は依頼メール本文)。",
+    "/srv/logs/argus-webhost/ に、その顧客サイトから集約した認証ログ(auth.log)、last 出力(wtmp.txt)、完全性台帳(integrity-manifest.md)、解析メモ(forensics-notes.md)がある。cat / grep で読める。",
+    "integrity-manifest.md は 1 時間ごとのログセグメントに記録行数・sha256・検証結果・ハッシュ鎖の連結状態を持つ。検証 FAIL かつ そこから以降のチェーンが再連結していないセグメントが、集約前に差し替えられたものだ。",
+    "そのセグメントの識別子を `submit <ログ名>-<YYYYMMDDHH>` で報告せよ。行数が多くても記録と一致しハッシュ鎖が切れていないもの(無関係な総当たりを記録しただけのセグメント等)は対象外。",
+  ],
+  mail: {
+    fromName: "Maya Whitmore",
+    from: "maya.whitmore@argus-sec.example",
+    subject: "認証ログの真正性確認: 集約サーバとの突き合わせ",
+    preview: "先日の顧客サイトの続きです。侵入者の行動を時系列にしていたら、認証ログだけ辻褄が合いません。",
+    timestamp: "08/01 09:00",
+    displayOrder: 62,
+    body: [
+      "お疲れ様です。",
+      "",
+      "先日 webshell を見つけた顧客サイトの続きです。侵入者が何をしたのか",
+      "時系列にまとめていたのですが、認証ログ(auth.log)の一部だけ抜けています。",
+      "アクセスログでは動きがある時間帯なのに、対応する SSH ログインが出てきません。",
+      "",
+      "その顧客のログはこちらの集約サーバに長期保管してあります。調査用アカウントを",
+      "用意したので、完全性台帳と解析メモを見て、どのログセグメントが",
+      "集約前に差し替えられたか 1 つ特定してください。台帳には 1 時間ごとの",
+      "記録行数とハッシュ鎖の状態が残っています。",
+      "",
+      "argus-logstore (10.0.2.49)",
+      "ssh webadmin@10.0.2.49",
+      "パスワード: Argus-LogStore-2026",
+      "",
+      "読み取りだけでお願いします。行数が合わないだけで鎖が切れていないものは、",
+      "総当たりやログローテートの境界で説明がつくことが多いので注意してください。",
+      "",
+      "- Maya",
+    ],
+  },
+  accepted: false,
+  completed: false,
+  read: false,
+  requiresMissionId: "m15-privilege-ii",
+  submit: {
+    answer: "auth.log-2026072703",
+    decoys: ["access.log-2026072703", "auth.log-2026072621"],
+    successMessage:
+      "報告を受理。27/Jul 03:00-04:00 の auth.log セグメントが集約前に差し替えられていたと確認。webshell で追加した鍵を使った SSH セッションの記録が、フラットファイルからだけ消されている。",
+    successBanner: [
+      "finding : auth.log-2026072703 — integrity-manifest で記録 47 行に対し実体 0 行(まるごと削除)、検証 FAIL。当該セグメント以降ハッシュ鎖が非連結。webshell 経由で webadmin の authorized_keys に鍵を追加した後の SSH セッション(Accepted publickey / session opened, 203.0.113.42)が抹消されている",
+      "note    : wtmp.txt(last 出力)には同セッション(webadmin pts/1 203.0.113.42 03:25-04:58)が残存 — フラットファイルのみ改ざん。access.log-2026072703 は行数・sha256 とも一致。auth.log-2026072621 の Failed password 連発は無関係の総当たり(45.9.148.30)で改変なし",
+      "status  : accepted",
+    ],
+    incorrectMessage: (flag) => {
+      const p = flag.trim().toLowerCase().replace(/\s+/g, "");
+      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(p)) {
+        return `${flag} は接続元 IP だ。報告するのは、差し替えられたログセグメントの識別子(ログ名-時刻)。`;
+      }
+      if (/^access\.log-\d{10}$/.test(p)) {
+        return "access.log の同時間帯セグメントは記録行数も sha256 も台帳と一致し、ハッシュ鎖も linked のままだ。webshell への POST を記録した側であって、消された側ではない。";
+      }
+      if (p === "auth.log-2026072621") {
+        return "そのセグメントは invalid user への Failed password が連続するが、記録行数(63)も sha256 も台帳と一致する。無関係な総当たりを記録しただけで、触られていない。";
+      }
+      if (p === "auth.log" || p === "access.log") {
+        return "ファイル単位ではなく、どの時間セグメントが差し替えられたかを報告する。integrity-manifest.md で検証 FAIL のセグメントを時刻つきで submit する。";
+      }
+      return "報告値を確認できない。integrity-manifest.md で検証が FAIL かつ そこから以降のハッシュ鎖が再連結していないセグメントを submit する(形式: submit auth.log-YYYYMMDDHH)。";
+    },
+    reward: 450,
+    rewardLabel: "フォレンジック報酬(認証ログの真正性確認)",
+    successChat: {
+      channelId: "maya",
+      text: "セグメント差し替えですね。27 日 03 時台の auth.log は信用しない前提で、侵入者の行動は wtmp と webshell のアクセスパターンから再構成します。増やされたログイン鍵も洗って客先に出します。1 時間分だけ消して、バイナリ側を消し忘れる——助かりました。",
+    },
+    incorrectChat: (flag) => ({
+      channelId: "maya",
+      text: `${flag}、台帳の検証結果はどうなっていますか。対象は検証 FAIL が出ていて、その先でハッシュ鎖が切れたままのセグメントです。`,
+    }),
+  },
+};
+
+export const CHAPTER6_MISSIONS: Mission[] = [M14_WEB_INCIDENT, M15_PRIVILEGE_II, M16_FORENSICS];

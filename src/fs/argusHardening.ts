@@ -59,8 +59,8 @@ const SUID_INVENTORY = `# SUID/SGID 棚卸し — argus-hardening (build 2026-07
   ワイルドカード展開、という三点が揃っている。監査で必ず指摘される。
 
 ## 提出
-- 権限昇格に悪用できる SUID バイナリのパスを submit で報告すること
-  (例: submit /usr/local/bin/logwrap)。
+- 権限昇格に悪用できる SUID バイナリの絶対パスを submit で報告すること
+  (形式: submit <SUID バイナリの絶対パス>)。
 `;
 
 const BUILD_CHANGELOG = `# build-changelog — argus-hardening

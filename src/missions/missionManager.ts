@@ -363,9 +363,12 @@ export class MissionManager {
     // M13 CORRELATION(`m13-correlation`、unit 12。新規ホスト corpsec-fusion、submit TA-0019。
     // 3指標の相関 = K04 の餌。successorTrace 非依存)。詳細は `chapter5.ts`。
     ...CHAPTER5_MISSIONS.map((m) => ({ ...m })),
-    // Chapter 6 INDEPENDENT: M14 WEB INCIDENT(`m14-web-incident`、依頼者 Maya、
-    // 新規ホスト argus-webhost 10.0.2.47、submit thumb.php。K04 後の日常業務トーン、
-    // Successor/Hidden 観測点なし)。詳細は `chapter6.ts`。
+    // Chapter 6 INDEPENDENT: M14 WEB INCIDENT(`m14-web-incident`、新規ホスト argus-webhost
+    // 10.0.2.47、submit thumb.php)、M15 PRIVILEGE II(`m15-privilege-ii`、新規ホスト
+    // argus-hardening 10.0.2.48、SUID 攻撃面、submit /usr/local/bin/logwrap)、
+    // M16 FORENSICS(`m16-forensics`、新規ホスト argus-logstore 10.0.2.49、認証ログの
+    // 改ざん検出、submit auth.log-2026072703)。いずれも依頼者 Maya、K04 後の日常業務トーン、
+    // Successor/Hidden 観測点なし。詳細は `chapter6.ts`。
     ...CHAPTER6_MISSIONS.map((m) => ({ ...m })),
     {
       id: "persistence-check",

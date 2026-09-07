@@ -75,13 +75,14 @@ function terminalPlaceholder(opts: PlaceholderOpts): Mission {
 
 // (防御コンソール系の仮ミッション生成 `defensePlaceholder` は、最後の defense 仮ミッション
 //  k04-the-gambit が Phase 5 Step 5 unit 13 で `chapter5.ts` へ本実装されたため撤去。
-//  残る仮ミッション m14 / m15 / m16 / c03 / c04 はいずれも TERMINAL 系。)
+//  残る仮ミッション c03 / c04 はいずれも TERMINAL 系。)
 
 /**
  * 本編スパイン(`docs/15` Phase 5 の spine)に沿って並べた仮ミッション。
  * 既存ミッションの間に挿し込まれ、`requiresMissionId` は1本の鎖として組まれる
  * (m02 / m03 は `chapter1.ts`、m04 は `chapter2.ts`、m08 / shadow-contact / k02 は
- *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts`、m12 / m13 / k04 は `chapter5.ts` で本実装済み):
+ *  `chapter3.ts`、m10 / c02 / m11 / k03 は `chapter4.ts`、m12 / m13 / k04 は `chapter5.ts`、
+ *  m14 / m15 / m16 は `chapter6.ts` で本実装済み):
  *   ... → log-analysis → m02 → m03 → m04 → privilege-escalation → persistence-check
  *       → repeat-offender → m08 → shadow-contact → k02 → m10 → c02 → m11 → k03
  *       → m12 → m13 → k04 → m14 → m15 → m16 → c03 → c04 → final-showdown
@@ -126,15 +127,9 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   //  main.ts の DEFENSE_SCENARIOS_BY_MISSION_ID / isTheGambit 分岐に配線済み。skipCompletionFx: true、
   //  クリア直後にショック演出 → assistanceMode independent)。前提チェーンの1つ前は m13-correlation のまま。
   // --- Chapter 6 INDEPENDENT ---
-  // M14 WEB INCIDENT / M15 PRIVILEGE II は `chapter6.ts` の CHAPTER6_MISSIONS で本実装済み。
-  // m16-forensics の前提チェーンの1つ前は m15-privilege-ii のまま。
-  terminalPlaceholder({
-    id: "m16-forensics",
-    slot: "M16 FORENSICS",
-    requiresMissionId: "m15-privilege-ii",
-    displayOrder: 62,
-    timestamp: "08/01 09:00",
-  }),
+  // M14 WEB INCIDENT / M15 PRIVILEGE II / M16 FORENSICS は `chapter6.ts` の
+  // CHAPTER6_MISSIONS で本実装済み。c03-aftermath の前提チェーンの1つ前は
+  // m16-forensics のまま。
   terminalPlaceholder({
     id: "c03-aftermath",
     slot: "C03 AFTERMATH",
