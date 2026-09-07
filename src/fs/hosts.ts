@@ -2,6 +2,7 @@ import { CommandContext } from "../shell/context";
 import { VirtualFileSystem } from "./vfs";
 import { createAcmeWebFileSystem } from "./acmeWeb";
 import { createArgusWebhostFileSystem } from "./argusWebhost";
+import { createArgusHardeningFileSystem } from "./argusHardening";
 import { createCorpsecIntelFileSystem } from "./corpsecIntel";
 import { createCorpsecFusionFileSystem } from "./corpsecFusion";
 import { createCorpsecLabFileSystem } from "./corpsecLab";
@@ -239,6 +240,16 @@ export const HOSTS: HostDef[] = [
     sshUser: "webadmin",
     sshPassword: "Argus-WebHost-2026",
     buildFs: createArgusWebhostFileSystem,
+  },
+  {
+    // M15 PRIVILEGE II 用。Maya (ARGUS) の顧客が監査に向けて用意したハードニング済みビルド。
+    // SUID/SGID の攻撃面レビュー。SSH 認証情報は依頼メール本文 (ARGUS 発行の調査用アカウント)。
+    ip: "10.0.2.48",
+    hostname: "argus-hardening",
+    ports: [{ port: 22, service: "ssh" }],
+    sshUser: "webadmin",
+    sshPassword: "Argus-Hardening-2026",
+    buildFs: createArgusHardeningFileSystem,
   },
   {
     // C02 OWEN SHAW 用。ロンドン警視庁サイバー犯罪捜査班の外部協力者向け読み取り専用共有。

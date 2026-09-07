@@ -126,15 +126,8 @@ export const PLACEHOLDER_MISSIONS: Mission[] = [
   //  main.ts の DEFENSE_SCENARIOS_BY_MISSION_ID / isTheGambit 分岐に配線済み。skipCompletionFx: true、
   //  クリア直後にショック演出 → assistanceMode independent)。前提チェーンの1つ前は m13-correlation のまま。
   // --- Chapter 6 INDEPENDENT ---
-  // M14 WEB INCIDENT は `chapter6.ts` の CHAPTER6_MISSIONS で本実装済み。
-  // 前提チェーンの1つ前は k04-the-gambit のまま。
-  terminalPlaceholder({
-    id: "m15-privilege-ii",
-    slot: "M15 PRIVILEGE II",
-    requiresMissionId: "m14-web-incident",
-    displayOrder: 61,
-    timestamp: "07/31 09:00",
-  }),
+  // M14 WEB INCIDENT / M15 PRIVILEGE II は `chapter6.ts` の CHAPTER6_MISSIONS で本実装済み。
+  // m16-forensics の前提チェーンの1つ前は m15-privilege-ii のまま。
   terminalPlaceholder({
     id: "m16-forensics",
     slot: "M16 FORENSICS",

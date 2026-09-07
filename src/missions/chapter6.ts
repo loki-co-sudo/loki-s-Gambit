@@ -12,6 +12,18 @@ import type { Mission } from "./missionManager";
  * - Successor / Hidden の観測点は置かない (Ch6 は時間跳躍の再解釈に関与しない。
  *   Hidden の4マーカーは world.ts + K04 で配置済み。`docs/15` §5 / §8)。
  *
+ * M15 PRIVILEGE II:
+ * - M06 PRIVILEGE (sudo の過剰な NOPASSWD) の "II"。今度は **SUID** = 別の権限昇格
+ *   プリミティブ。argus-hardening (10.0.2.48) の SUID/SGID 棚卸し
+ *   (`/opt/ops/suid-inventory.md`) を読み、権限昇格に悪用できる1本 =
+ *   `/usr/local/bin/logwrap` (SUID root + ユーザー由来の引数 + 書き込み可能ディレクトリの
+ *   ワイルドカード tar) を submit。
+ * - デコイ: `/usr/bin/passwd` (OS 標準、シェルに化けない) / `/usr/local/bin/dbdump`
+ *   (SGID dba = root ではない、引数固定、実行後に権限を落とす)。
+ *   「SUID root 全部が問題ではなく、シェル取得/任意書き込み/引数素通しがあるものだけ」。
+ * - このゲームに `find` / `ls -l` が無いため、棚卸しドキュメントを「find の結果 + 由来」
+ *   として読ませる (M10/M11/M13 の cat-doc-submit パターン)。
+ *
  * M14 WEB INCIDENT:
  * - Maya の顧客サイトに設置された webshell を特定する調査。K01 / M01 と同じ
  *   「悪性と無関係の弁別」型。argus-webhost (10.0.2.47) に SSH で入り、
@@ -102,4 +114,81 @@ const M14_WEB_INCIDENT: Mission = {
   },
 };
 
-export const CHAPTER6_MISSIONS: Mission[] = [M14_WEB_INCIDENT];
+const M15_PRIVILEGE_II: Mission = {
+  id: "m15-privilege-ii",
+  title: "権限昇格レビュー: SUID の攻撃面",
+  briefing: [
+    "Maya の顧客が監査に向けて用意したハードニング済みビルドをレビューする。argus-hardening (10.0.2.48) に SSH 接続せよ(認証情報は依頼メール本文)。",
+    "/opt/ops/suid-inventory.md に SUID/SGID の棚卸し(各エントリの由来・引数の扱いつき)がある。cat / grep で読める。",
+    "OS 標準の SUID は通常機能に必要でシェルには化けない。root 特権 + ユーザー由来の引数 + 書き込み可能ディレクトリのワイルドカード、が揃った1本だけが権限昇格に使える。",
+    "そのバイナリのパスを `submit <パス>` で報告せよ(例: submit /usr/local/bin/logwrap)。",
+  ],
+  mail: {
+    fromName: "Maya Whitmore",
+    from: "maya.whitmore@argus-sec.example",
+    subject: "監査前レビュー: SUID の棚卸し",
+    preview: "顧客がハードニング済みビルドを立てました。外部監査の前に SUID まわりを一度見てもらえますか。",
+    timestamp: "07/31 09:00",
+    displayOrder: 61,
+    body: [
+      "お疲れ様です。",
+      "",
+      "顧客のひとつが、外部監査に向けてサーバーをハードニング済みビルドで",
+      "立て直しました。sudo の設定も含めて一通り見直したそうです。",
+      "",
+      "見てほしいのは SUID / SGID の攻撃面です。棚卸し(各バイナリの由来と",
+      "引数の扱いつき)を /opt/ops/suid-inventory.md に置いてあります。",
+      "この中で、権限昇格に悪用できるものが1つあれば、そのパスを送ってください。",
+      "監査で指摘される前にこちらで対応します。",
+      "",
+      "argus-hardening (10.0.2.48)",
+      "ssh webadmin@10.0.2.48",
+      "パスワード: Argus-Hardening-2026",
+      "",
+      "読み取りだけでお願いします。標準の SUID まで拾わないように——",
+      "問題になるのは、あとから足された便利ツールの類です。",
+      "",
+      "- Maya",
+    ],
+  },
+  accepted: false,
+  completed: false,
+  read: false,
+  requiresMissionId: "m14-web-incident",
+  submit: {
+    answer: "/usr/local/bin/logwrap",
+    decoys: ["/usr/bin/passwd", "/usr/local/bin/dbdump"],
+    successMessage:
+      "報告を受理。/usr/local/bin/logwrap を権限昇格に悪用可能な SUID と特定。SUID root のまま /var/log/app/ 配下をワイルドカードで tar にまとめており、同ディレクトリに書き込める利用者が tar のオプション注入で root 実行できる。",
+    successBanner: [
+      "finding : /usr/local/bin/logwrap — SUID root + 出力先をユーザー引数で受け取り + /var/log/app/(app グループ書込可)を tar `*` 展開。--checkpoint-action 系のオプション注入で root コマンド実行",
+      "note    : passwd / su / sudo / chsh は OS 標準でシェル化不可。dbdump は SGID dba(非 root)+ 引数固定で悪用経路なし",
+      "status  : accepted",
+    ],
+    incorrectMessage: (flag) => {
+      const p = flag.trim().toLowerCase().replace(/\/+$/, "");
+      if (["/usr/bin/passwd", "/usr/bin/su", "/usr/bin/sudo", "/usr/bin/chsh", "passwd", "su", "sudo", "chsh"].includes(p)) {
+        return `${flag} は OS 標準の SUID だ。inventory の由来どおり通常機能に必要で、シェル取得や任意書き込みには使えない。`;
+      }
+      if (p === "/usr/local/bin/dbdump" || p === "dbdump") {
+        return "dbdump は SGID(root ではなく dba グループ)で、DB 名も設定ファイルから読み、実行後に権限を落とす。ここから昇格する経路は無い。";
+      }
+      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(p)) {
+        return `${flag} は IP だ。報告するのは SUID バイナリのパス。`;
+      }
+      return "報告値を確認できない。/opt/ops/suid-inventory.md の各エントリの由来と引数の扱いを読み、root 特権 + ユーザー引数 + 書き込み可能ディレクトリのワイルドカードが揃ったパスを submit する。";
+    },
+    reward: 400,
+    rewardLabel: "権限昇格レビュー報酬(SUID の攻撃面)",
+    successChat: {
+      channelId: "maya",
+      text: "logwrap ですね。SUID を落として、必要なら引数固定の sudo ラッパーに置き換えるよう客先に出します。標準の SUID と、あとから足された便利ツールを分けて見られれば十分です。助かりました。",
+    },
+    incorrectChat: (flag) => ({
+      channelId: "maya",
+      text: `${flag} は inventory の由来を見るとどうですか。標準の SUID か、権限を落としているものなら、そこから root にはなれないはずです。あとから足された1本を探してください。`,
+    }),
+  },
+};
+
+export const CHAPTER6_MISSIONS: Mission[] = [M14_WEB_INCIDENT, M15_PRIVILEGE_II];
