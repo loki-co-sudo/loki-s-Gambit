@@ -93,13 +93,13 @@ const K02_LOKI: Mission = {
     answer: "l0k1", decoys: ["nullbyte", "m1mir"],
     successMessage: "報告を受理。3件(INC-2023-114 / INC-2024-201 / INC-2025-077)に共通する署名 l0k1 を特定。",
     successBanner: [
-      "finding : 現場のメモの署名 `l0k1` と主張の立て方が 2 年以上一貫(手口=侵入経路は毎回違う)",
-      "note    : 単発の攻撃者ではなく、年単位で活動する同一人物とみられる",
-      "note    : dropzone の `l0ki_ghost` はこの `l0k1` の現行ハンドルとみられる", "status  : accepted",
+      "finding : INC-2023-114 / INC-2024-201 / INC-2025-077 の現場メモに署名 `l0k1`",
+      "note    : 3件の侵入経路はそれぞれ異なる",
+      "status  : accepted",
     ],
     incorrectMessage: (flag) => {
       const p = flag.trim().toLowerCase().replace(/^[—\-\s]+/, "");
-      if (p === "l0ki_ghost" || p === "loki_ghost") return "それは dropzone で使われていた現行のハンドルだ。古い3件のメモに共通する署名は `l0k1`(例: submit l0k1)。";
+      if (p === "l0ki_ghost" || p === "loki_ghost") return "それは dropzone で使われていたハンドルだ。今回照合する古い3件のメモには出ていない。";
       if (p === "nullbyte" || p === "m1mir") return `${flag} は INC-*.md の1件にしか出てこない。3件以上に共通する署名を探せ。`;
       return "/srv/intel/loki/ の INC-*.md を読み比べ、3件以上に共通する要素(手口ではなく、残されたメモの側)を1つに絞れ。";
     },
