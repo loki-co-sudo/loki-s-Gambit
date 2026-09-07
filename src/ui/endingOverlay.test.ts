@@ -34,14 +34,26 @@ describe("ENDING_SCRIPTS(`docs/15` item 10)", () => {
     expect(titles.size).toBe(1);
   });
 
-  it("SUCCESSOR の beats は扉→ノック(`docs/05`)、TRUE の beats は P960 ログ行(`docs/08`)", () => {
+  it("SUCCESSOR の beats は扉→ノック(`docs/05`)", () => {
     const succ = ENDING_SCRIPTS.successor.beats.join("\n");
     expect(succ).toContain("扉");
     expect(succ).toContain("ノック");
-    const tru = ENDING_SCRIPTS.true.beats.join("\n");
-    expect(tru).toContain("telemetry.command received");
-    expect(tru).toContain("cognition.output emitted");
-    expect(tru).toContain("notification rendered");
+  });
+
+  it("TRUE は card ではなく terminal presentation。lines と、入力済み・未実行の prompt/typed を持つ", () => {
+    const t = ENDING_SCRIPTS.true;
+    expect(t.presentation).toBe("terminal");
+    expect(t.terminal?.lines.length ?? 0).toBeGreaterThan(0);
+    expect((t.terminal?.prompt ?? "").length).toBeGreaterThan(0);
+    expect((t.terminal?.typed ?? "").length).toBeGreaterThan(0);
+    // beats は使わない。
+    expect(t.beats).toEqual([]);
+  });
+
+  it("card ルート(normal / successor / contractor)は presentation を明示しないか card", () => {
+    for (const e of ["normal", "successor", "contractor"] as const) {
+      expect(ENDING_SCRIPTS[e].presentation ?? "card").toBe("card");
+    }
   });
 
   it("NORMAL は独白のみで beats を持たない", () => {
@@ -94,13 +106,25 @@ describe("EndingOverlay.play", () => {
     expect(el.overlayEl.classList.contains("ending-overlay--card")).toBe(true);
   });
 
-  it("2回目の play は前回の beats をクリアしてから始める", async () => {
+  it("TRUE(terminal): カードを出さず、素ターミナルへ落ちて prompt+typed で止まる", async () => {
     const el = setup();
     const overlay = new EndingOverlay(el);
     await overlay.play(ENDING_SCRIPTS.true);
-    const firstCount = el.beatsEl.querySelectorAll(".ending-overlay__beat").length;
-    expect(firstCount).toBe(ENDING_SCRIPTS.true.beats.length);
+    expect(el.overlayEl.classList.contains("ending-overlay--terminal")).toBe(true);
+    expect(el.overlayEl.classList.contains("ending-overlay--card")).toBe(false);
+    expect(el.cardEl.classList.contains("hidden")).toBe(true);
+    const prompt = el.beatsEl.querySelector(".ending-overlay__term-prompt");
+    expect(prompt?.textContent).toContain(ENDING_SCRIPTS.true.terminal!.typed); // 入力済み
+    expect(prompt?.querySelector(".ending-overlay__term-cursor")).toBeTruthy(); // 未実行(カーソル点滅)
+  });
+
+  it("2回目の play は前回の行をクリアし、terminal→card へ切り替わる", async () => {
+    const el = setup();
+    const overlay = new EndingOverlay(el);
+    await overlay.play(ENDING_SCRIPTS.true);
     await overlay.play(ENDING_SCRIPTS.contractor);
+    expect(el.overlayEl.classList.contains("ending-overlay--terminal")).toBe(false);
+    expect(el.beatsEl.querySelectorAll(".ending-overlay__term-line")).toHaveLength(0);
     expect(el.beatsEl.querySelectorAll(".ending-overlay__beat")).toHaveLength(
       ENDING_SCRIPTS.contractor.beats.length,
     );

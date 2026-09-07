@@ -17,6 +17,8 @@ export class MailView {
     private readonly onSendReport: (missionId: string) => void = () => {},
     /** プレイヤーの識別名(完了報告メールの `{name}` 置換用、2026-09-07)。 */
     private readonly getPlayerName: () => string = () => "",
+    /** 依頼メール本文を開いたとき(既読化と同じ契機。G_KEY の前金入金 = `Mission.onMailOpen` 用)。 */
+    private readonly onOpenMission: (missionId: string) => void = () => {},
   ) {}
 
   render(): void {
@@ -122,6 +124,7 @@ export class MailView {
     item.addEventListener("click", () => {
       this.selectedId = mission.id;
       this.missions.markRead(mission.id);
+      this.onOpenMission(mission.id);
       this.container.replaceChildren();
       this.container.appendChild(this.buildDetail(mission.id));
     });

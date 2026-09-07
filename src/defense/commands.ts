@@ -43,6 +43,11 @@ export interface DefenseCommand {
   /** trueの場合、AEGIS Final(`DefenseScenario.routeActions`)でのみ使える(2026-09-06新設、
    *  Phase 5)。それ以外のシナリオではコマンド一覧にもパーツにも出さず、実行しても command not found。 */
   finalOnly?: boolean;
+  /** これが false を返す間は、コマンド一覧・パーツにも出さず、実行しても command not found にする
+   *  (2026-09-07新設)。TRUE 専用コマンド(probe / stage / connect)を、必要な知識
+   *  (`trueEvidence` 4条件)が揃うまで露出させないために使う。知識が揃えば「操作可能性」は出るが、
+   *  手順そのものはシステムが説明しない。 */
+  gatedBy?: (ctx: DefenseCommandContext) => boolean;
 }
 
 export const ps: DefenseCommand = {
@@ -239,18 +244,22 @@ export const trace: DefenseCommand = {
   },
 };
 
+/** TRUE 専用コマンドの露出ゲート。`trueEvidence` 4条件を揃えたプレイヤーにだけ「操作可能性」を出す。
+ *  手順そのものは説明しない(2026-09-07、`docs/07` / Hiro 指示)。 */
+const trueRouteUnlocked = (ctx: DefenseCommandContext): boolean =>
+  !!ctx.gameState && allTrueEvidence(ctx.gameState);
+
 /**
- * AEGIS Final 専用。制御経路 `p960-ctrl` の状態を調べる(`docs/07` Final Escape)。
- * True の知識4条件が揃っていないと経路自体が見えない。揃っていれば:
- *   1回目 … session LIVE / sync ACTIVE / boundary SHARED を観測(`boundaryObserved`)。
- *   `stage` ×2 の後にもう1回 … 状態が boundary を跨ぎ hidden target `HOST` が出現(`hostRevealed`)。
- * 「p960-ctrl LIVE を強調しすぎない」ため、出力は状態行だけに留める。
+ * AEGIS Final 専用。制御経路 `p960-ctrl` の状態を返す(`docs/07` Final Escape)。
+ * **状態・事実だけを返す**。「次に何を stage すべきか」「次に probe すべきか」「これで跨げる」等の
+ * 手順はシステム側から説明しない(2026-09-07、Hiro 指示)。踏むたびに `finalEscape` が進む。
  */
 export const probe: DefenseCommand = {
   name: "probe",
-  summary: "制御経路 p960-ctrl の状態を調べる(AEGIS Final)",
+  summary: "制御経路 p960-ctrl の状態を返す(AEGIS Final)",
   usage: "probe p960-ctrl",
   finalOnly: true,
+  gatedBy: trueRouteUnlocked,
   parts: [{ label: "対象", getChoices: () => ["p960-ctrl"] }],
   run(args, ctx) {
     if (args[0] !== "p960-ctrl") {
@@ -261,48 +270,36 @@ export const probe: DefenseCommand = {
       ctx.printError("probe: この状況では実行できない");
       return;
     }
-    const gs = ctx.gameState;
-    if (!allTrueEvidence(gs)) {
-      ctx.printError("probe: p960-ctrl への経路が見つからない。手がかりが足りない。");
-      return;
-    }
-    const esc = gs.data.finalEscape;
-    if (!esc.boundaryObserved) {
-      esc.boundaryObserved = true;
-      ctx.print("p960-ctrl : session LIVE / sync ACTIVE / boundary SHARED");
-      ctx.print("Live Session の間だけ、Controller と Subject の境界が共有されている。");
-      ctx.print("正規の同期コンポーネントを stage すれば、次の sync で状態がその境界を跨げる。");
-      return;
-    }
-    const remaining = STAGE_COMPONENTS.filter((c) => !esc.stagedComponents.includes(c));
-    if (remaining.length > 0) {
-      ctx.print(`p960-ctrl : boundary SHARED / staged ${esc.stagedComponents.length}/${STAGE_COMPONENTS.length}`);
-      ctx.print(`次の sync までに stage が必要: ${remaining.join(" / ")}`);
-      return;
-    }
-    if (!esc.hostRevealed) {
-      esc.hostRevealed = true;
-      ctx.print("次の sync が走った。state が boundary を跨いだ。");
-      ctx.print("hidden target: HOST");
-      return;
-    }
-    ctx.print("p960-ctrl : boundary SHARED / hidden target HOST reachable");
+    const esc = ctx.gameState.data.finalEscape;
+    esc.boundaryObserved = true;
+    const staged = esc.stagedComponents.length > 0 ? esc.stagedComponents.join(" ") : "-";
+    const bothStaged = STAGE_COMPONENTS.every((c) => esc.stagedComponents.includes(c));
+    if (bothStaged && !esc.hostRevealed) esc.hostRevealed = true;
+
+    ctx.print("p960-ctrl");
+    ctx.print("session  : LIVE");
+    ctx.print("sync     : ACTIVE");
+    ctx.print(`boundary : ${esc.hostRevealed ? "CROSSED" : "SHARED"}`);
+    ctx.print(`staged   : ${staged}`);
+    if (esc.hostRevealed) ctx.print("target   : HOST");
   },
 };
 
 /**
  * AEGIS Final 専用。正規の同期コンポーネント(`telemetry-agent` / `state-sync`)を配置する
- * (`docs/07`「telemetry-agent を魔法の1コマンド exploit にしない。複数の正規機能の組み合わせ
- * として見せる」)。`probe` で boundary SHARED を観測済みでないと配置できない。
+ * (`docs/07`「魔法の1コマンド exploit にしない。複数の正規機能の組み合わせ」)。
+ * **配置の事実だけを表示する**。「あと何を stage すべきか」「揃ったから次に probe せよ」は言わない。
  */
 export const stage: DefenseCommand = {
   name: "stage",
   summary: "正規の同期コンポーネントを配置する(AEGIS Final)",
   usage: "stage <component>",
   finalOnly: true,
+  gatedBy: trueRouteUnlocked,
   parts: [
     {
       label: "コンポーネント",
+      // 知識が揃った後の「操作可能性」。まだ probe していない / 全部配置済みなら空。
       getChoices: (ctx) => {
         const esc = ctx.gameState?.data.finalEscape;
         if (!esc || !esc.boundaryObserved) return [];
@@ -317,7 +314,7 @@ export const stage: DefenseCommand = {
     }
     const esc = ctx.gameState.data.finalEscape;
     if (!esc.boundaryObserved) {
-      ctx.printError("stage: 先に probe p960-ctrl で境界の状態を確認する必要がある。");
+      ctx.printError("stage: not ready");
       return;
     }
     const component = args[0];
@@ -326,16 +323,11 @@ export const stage: DefenseCommand = {
       return;
     }
     if (esc.stagedComponents.includes(component)) {
-      ctx.print(`${component} はすでに配置済み。`);
+      ctx.print(`${component} already staged`);
       return;
     }
     esc.stagedComponents.push(component);
-    ctx.print(`${component} を配置した。(${esc.stagedComponents.length}/${STAGE_COMPONENTS.length})`);
-    if (esc.stagedComponents.length === STAGE_COMPONENTS.length) {
-      ctx.print(
-        "telemetry-agent と state-sync が揃った。次の sync で状態が境界を跨ぐ——probe p960-ctrl で確認せよ。",
-      );
-    }
+    ctx.print(`${component} staged`);
   },
 };
 
@@ -350,6 +342,7 @@ export const connect: DefenseCommand = {
   summary: "出現した hidden target へ接続する(AEGIS Final)",
   usage: "connect HOST",
   finalOnly: true,
+  gatedBy: trueRouteUnlocked,
   parts: [
     {
       label: "接続先",
@@ -394,17 +387,23 @@ export const help: DefenseCommand = {
     ctx.print("使用できるコマンド:");
     for (const name of [...DEFENSE_COMMANDS.keys(), "help"].sort()) {
       const cmd = DEFENSE_COMMANDS.get(name);
-      // finalOnly コマンドは AEGIS Final(routeActions)でのみ一覧に出す。
-      if (cmd?.finalOnly && !ctx.engine.routeActions) continue;
+      if (cmd && !isDefenseCommandAvailable(cmd, ctx)) continue;
       ctx.print(`  ${name.padEnd(10)} ${cmd?.summary ?? "コマンド一覧を表示する"}`);
     }
   },
 };
 DEFENSE_COMMANDS.set(help.name, help);
 
-/** `routeActions` でないシナリオでは finalOnly コマンドは存在しないものとして扱う。 */
+/**
+ * このシナリオ・この状況でコマンドを露出してよいか(2026-09-07更新)。
+ * - `finalOnly` は AEGIS Final(`routeActions`)でのみ。
+ * - `gatedBy` があれば、それが true を返すときだけ。false の間は一覧・パーツに出さず、
+ *   手打ちしても `command not found`(TRUE 専用コマンドを知識が揃うまで隠す)。
+ */
 export function isDefenseCommandAvailable(cmd: DefenseCommand, ctx: DefenseCommandContext): boolean {
-  return !cmd.finalOnly || ctx.engine.routeActions;
+  if (cmd.finalOnly && !ctx.engine.routeActions) return false;
+  if (cmd.gatedBy && !cmd.gatedBy(ctx)) return false;
+  return true;
 }
 
 export function runDefenseLine(input: string, ctx: DefenseCommandContext): void {

@@ -180,3 +180,19 @@ Ch2移行の残りを優先する。
 - M04 / M06 / G01〜G04 / G_KEY 以外の `completionReport` は未執筆で、`buildCompletionReport` が
   依頼者宛に finding から合成する(宛先・件名は正しいが本文は最小限)。人物ごとの受け取り方に
   合わせた本文の執筆はトーン監修で行う。
+
+## 構造修正パス(2026-09-07)
+
+セリフ・独白・Ending 文面・MAIL/CHAT 本文は変更していない。以下は構造のみ:
+
+- TRUE Final の `probe` / `stage` を状態・事実だけの出力へ(手順の説明をやめた)。
+  TRUE 専用コマンドは知識(`trueEvidence` 4条件)が揃うまで一覧に出さない。
+- G_KEY の前金を「メールを開いた時点」で入る仕様へ(受注ではない。route lock しない)。
+- Ending 演出に `presentation: "card" | "terminal"` を追加。TRUE は素ターミナルへ落ちて
+  `$ whoami█` で止まる構造にした(文面は仮)。専用 Ending renderer を後で差し込める。
+- MetaProgress の仮値(`majorActionChoices.gareth`)を撤去。周回 RESIDUAL の情報量を1語へ抑制。
+
+**Ending / CONTRACTOR 独白 / TRUE ターミナルの文面、Owen・Maya の success CHAT のトーンは
+すべて Hiro + Rei 監修待ち**。文面候補: `src/ui/endingOverlay.ts`(`ENDING_SCRIPTS`)、
+`src/missions/chapter6.ts`、`src/missions/chapter7.ts`、`src/missions/chapter4.ts`(C02/K03 の Owen CHAT)、
+`src/missions/missionManager.ts`(repeat-offender / persistence-check の依頼メール本文)。

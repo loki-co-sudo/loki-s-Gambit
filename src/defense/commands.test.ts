@@ -58,20 +58,40 @@ describe("AEGIS Final の trace(docs/05 docs/10)", () => {
 });
 
 describe("AEGIS Final の True Escape 段取り: probe / stage / connect(docs/07)", () => {
-  it("知識4条件が揃っていないと probe で経路が見つからず、段取りに入れない", () => {
+  it("知識4条件が揃っていないと probe / stage / connect は一覧にもパーツにも出ず command not found(誘導を出さない)", () => {
     const gs = new GameState();
     const { ctx, lines } = finalCtx(gs);
-    runDefenseLine("probe p960-ctrl", ctx);
-    expect(lines.join("\n")).toContain("経路が見つからない");
+    for (const cmd of ["probe p960-ctrl", "stage telemetry-agent", "connect HOST"]) {
+      runDefenseLine(cmd, ctx);
+    }
+    expect(lines.filter((l) => l.includes("command not found"))).toHaveLength(3);
+    // 「経路が見つからない」「stage が必要」等の手順ヒントは一切出さない(素の command not found のみ)。
+    expect(lines.join("\n")).not.toContain("経路");
+    expect(lines.join("\n")).not.toContain("必要");
+    expect(lines.join("\n")).not.toContain("手がかり");
     expect(gs.data.finalEscape.boundaryObserved).toBe(false);
   });
 
-  it("boundary 観測前は stage できない", () => {
+  it("boundary 観測前は stage できない(手順は説明しない、terse な not ready のみ)", () => {
     const gs = withAllEvidence(new GameState());
     const { ctx, lines } = finalCtx(gs);
     runDefenseLine("stage telemetry-agent", ctx);
-    expect(lines.join("\n")).toContain("先に probe p960-ctrl");
+    expect(lines.join("\n")).toContain("stage: not ready");
+    expect(lines.join("\n")).not.toContain("probe"); // 「先に probe せよ」と言わない
     expect(gs.data.finalEscape.stagedComponents).toEqual([]);
+  });
+
+  it("probe / stage は状態・事実だけを返し、次手順(何を stage / 次に probe / これで跨げる)を説明しない", () => {
+    const gs = withAllEvidence(new GameState());
+    const { ctx, lines } = finalCtx(gs);
+    runDefenseLine("probe p960-ctrl", ctx);
+    runDefenseLine("stage telemetry-agent", ctx);
+    const out = lines.join("\n");
+    expect(out).toContain("boundary : SHARED");
+    expect(out).toContain("telemetry-agent staged");
+    for (const hint of ["stage が必要", "次の sync", "確認せよ", "跨げる", "揃った"]) {
+      expect(out, `手順ヒント "${hint}" が出ている`).not.toContain(hint);
+    }
   });
 
   it("probe → stage ×2 → probe で HOST が出現し、connect HOST で true へ確定する", () => {

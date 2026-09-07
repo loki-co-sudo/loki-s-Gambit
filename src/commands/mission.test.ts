@@ -1135,31 +1135,47 @@ describe("Chapter 7 G05 FINAL KEY (G_KEY / CONTRACTOR)", () => {
     expect(final?.requiresAlsoMissionId).toBeUndefined();
   });
 
-  it("onAccept: garethChainStatus が active なら前金 £12,000 入金 + final_offer + CHAT", () => {
+  it("onMailOpen(= メール open 時): garethChainStatus が active なら前金 £12,000 入金 + final_offer + CHAT", () => {
     const gs = new GameState();
     recordGarethCompletion(gs); // inactive -> active
     const deposits: Array<[string, number]> = [];
     const chats: Array<[string, string]> = [];
-    g05().onAccept!({
+    g05().onMailOpen!({
       gameState: gs,
-      depositToBank: (label, amount) => deposits.push([label, amount]),
-      sendChat: (channelId, text) => chats.push([channelId, text]),
+      depositToBank: (label: string, amount: number) => deposits.push([label, amount]),
+      sendChat: (channelId: string, text: string) => chats.push([channelId, text]),
     });
+    // final_offer は route lock ではない(precondition state)。CONTRACTOR は submit.onCorrect のみ。
     expect(gs.data.garethChainStatus).toBe("final_offer");
     expect(deposits).toEqual([["Gareth 最終案件 前金", 12000]]);
     expect(chats[0][0]).toBe("gig-broker");
   });
 
-  it("onAccept: garethChainStatus が active でなければ何もしない(前金入金なし)", () => {
+  it("onMailOpen: garethChainStatus が active でなければ何もしない(前金入金なし)", () => {
     const gs = new GameState(); // inactive のまま
     const deposits: Array<[string, number]> = [];
-    g05().onAccept!({
+    g05().onMailOpen!({
       gameState: gs,
-      depositToBank: (label, amount) => deposits.push([label, amount]),
+      depositToBank: (label: string, amount: number) => deposits.push([label, amount]),
       sendChat: () => {},
     });
     expect(gs.data.garethChainStatus).toBe("inactive");
     expect(deposits).toEqual([]);
+  });
+
+  it("onMailOpen: arrest_pending / arrested では何もしない(前金入金なし)", () => {
+    for (const status of ["arrest_pending", "arrested"] as const) {
+      const gs = new GameState();
+      gs.data.garethChainStatus = status;
+      const deposits: Array<[string, number]> = [];
+      g05().onMailOpen!({
+        gameState: gs,
+        depositToBank: (label: string, amount: number) => deposits.push([label, amount]),
+        sendChat: () => {},
+      });
+      expect(gs.data.garethChainStatus).toBe(status);
+      expect(deposits).toEqual([]);
+    }
   });
 
   it("submit.onCorrect: final_offer から lockContractor で contractor 確定、resolveEnding が contractor", () => {

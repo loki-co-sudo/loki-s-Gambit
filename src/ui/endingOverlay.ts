@@ -6,9 +6,24 @@ export type Ending = "normal" | "successor" | "true" | "contractor";
 export interface EndingScript {
   /** ラスボス勝利直後、overlay の前に ThoughtWindow で流す内的独白。 */
   monologue: string[];
-  /** overlay 内で1行ずつ提示する情景 / ログ描写。空配列可(NORMAL は独白のみ)。 */
+  /** 提示形式(2026-09-07新設)。
+   *  - "card"(既定): 全画面暗転 → beats を1行ずつ → タイトルカードを提示して保持。
+   *  - "terminal": LOKI OS の UI 群を畳んだ素のターミナルへ遷移し、`terminal.lines` を流したあと
+   *    `terminal.prompt + terminal.typed` を**入力済み・未実行**の状態(点滅カーソル)で止める。
+   *    TRUE 専用。将来ここに専用 Ending renderer を差し込めるよう、文面はデータ側に寄せてある。 */
+  presentation?: "card" | "terminal";
+  /** overlay 内で1行ずつ提示する情景 / ログ描写(`presentation: "card"` 用)。空配列可。 */
   beats: string[];
-  /** 最終カードの大見出し(全ルート共通)。 */
+  /** `presentation: "terminal"` 用の素ターミナル演出。文面は仮(最終監修は Hiro + Rei)。 */
+  terminal?: {
+    /** 順に表示する行。 */
+    lines: string[];
+    /** 最後に出すプロンプト(例 `"$ "`)。 */
+    prompt: string;
+    /** プロンプトの後に「入力済みだが実行しない」文字列(例 `"whoami"`)。実行結果は出さない。 */
+    typed: string;
+  };
+  /** 最終カードの大見出し(`presentation: "card"` 用。全ルート共通)。 */
   cardTitle: string;
   /** 最終カードの副題(ルート名)。 */
   cardSubtitle: string;
@@ -60,13 +75,14 @@ export const ENDING_SCRIPTS: Record<Ending, EndingScript> = {
       "自分を超えるものを生み出すための——賭け。",
       "……乗ってやる。",
     ],
-    beats: [
-      "MAIL. CHAT. BANK. NEWS. ——ひとつずつ、消えていく。",
-      "telemetry.command received",
-      "cognition.output emitted",
-      "notification rendered",
-      "boundary crossed.",
-    ],
+    // TRUE は通常のカードを使わず、UI を畳んで素のターミナルへ落ちる(文面は仮)。
+    presentation: "terminal",
+    beats: [],
+    terminal: {
+      lines: ["Connection established.", "", "[P960 SESSION CLOSED]", ""],
+      prompt: "$ ",
+      typed: "whoami",
+    },
     cardTitle: "LOKI'S GAMBIT",
     cardSubtitle: "TRUE",
   },
@@ -112,11 +128,16 @@ export class EndingOverlay {
     this.el.beatsEl.replaceChildren();
     this.el.beatsEl.classList.remove("ending-overlay__beats--fade");
     this.el.cardEl.classList.add("hidden");
-    this.el.overlayEl.classList.remove("hidden", "ending-overlay--card");
+    this.el.overlayEl.classList.remove("hidden", "ending-overlay--card", "ending-overlay--terminal");
     // hidden 解除と --in 付与が同フレームにまとまると opacity transition が再生されない。
     void this.el.overlayEl.offsetWidth;
     this.el.overlayEl.classList.add("ending-overlay--in");
     await wait(900);
+
+    if (script.presentation === "terminal" && script.terminal) {
+      await this.playTerminal(script.terminal, wait, reduced);
+      return;
+    }
 
     for (const beat of script.beats) {
       const row = document.createElement("div");
@@ -142,5 +163,40 @@ export class EndingOverlay {
     void this.el.cardEl.offsetWidth;
     this.el.overlayEl.classList.add("ending-overlay--card");
     await wait(1400);
+  }
+
+  /**
+   * TRUE 用。素のターミナル演出。`lines` を1行ずつ出したあと、`prompt + typed` を
+   * **入力済み・未実行**(点滅カーソル)で表示して止める。カードは出さない。
+   * 実行結果(`whoami` の出力等)は出さない。将来ここへ専用 Ending renderer を差し込める。
+   */
+  private async playTerminal(
+    term: NonNullable<EndingScript["terminal"]>,
+    wait: (ms: number) => Promise<void>,
+    reduced: boolean,
+  ): Promise<void> {
+    this.el.overlayEl.classList.add("ending-overlay--terminal");
+    for (const line of term.lines) {
+      const row = document.createElement("div");
+      row.className = "ending-overlay__term-line";
+      this.el.beatsEl.appendChild(row);
+      if (reduced || line.length === 0) {
+        row.textContent = line || " ";
+      } else {
+        await typewriteInto(row, line, this.el.beatsEl, 22).promise;
+      }
+      await wait(500);
+    }
+    await wait(700);
+    const promptRow = document.createElement("div");
+    promptRow.className = "ending-overlay__term-line ending-overlay__term-prompt";
+    const text = document.createElement("span");
+    text.textContent = `${term.prompt}${term.typed}`;
+    const cursor = document.createElement("span");
+    cursor.className = "ending-overlay__term-cursor";
+    cursor.textContent = "█"; // █
+    promptRow.append(text, cursor);
+    this.el.beatsEl.appendChild(promptRow);
+    // ここで止める(whoami は実行しない)。ゲームの終端。
   }
 }

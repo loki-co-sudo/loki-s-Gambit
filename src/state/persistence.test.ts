@@ -104,7 +104,7 @@ describe("MissionManager snapshot / restore", () => {
 
   it("セーブに無い id は既定値のまま(前方互換)", () => {
     const b = new MissionManager();
-    b.restoreRunState([{ id: "does-not-exist", accepted: true, completed: true, read: true, onAcceptFired: true }]);
+    b.restoreRunState([{ id: "does-not-exist", accepted: true, completed: true, read: true }]);
     expect(b.missions.every((m) => !m.completed)).toBe(true);
   });
 

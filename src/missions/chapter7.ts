@@ -166,8 +166,11 @@ const G05_FINAL_KEY: Mission = {
   read: false,
   requiresMissionId: "c04-temp-alliance",
   requiresAlsoMissionId: "g04-foothold",
-  onAccept: (ctx) => {
-    // active でなければ何もしない(arrest_pending 等の異常系での前金入金を防ぐ)。
+  // G_KEY のメールを**開いた時点**で前金が入る(まだ受注はしていない、`docs/13`)。
+  // `mailOpenEffectFired` で1回だけ。前金入金 / final_offer への遷移は route lock ではない
+  // (CONTRACTOR lock は完了報告の送信 = `submit.onCorrect` = `lockContractor` のみ)。
+  onMailOpen: (ctx) => {
+    // active でなければ何もしない(arrest_pending / arrested / 既 final_offer での前金入金を防ぐ)。
     if (!ctx.gameState || !openGarethFinalOffer(ctx.gameState)) return;
     ctx.depositToBank("Gareth 最終案件 前金", 12000);
     ctx.sendChat(

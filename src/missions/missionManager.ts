@@ -130,13 +130,15 @@ export interface Mission {
    *  submit ミッションの `submit.successChat` にあたるもの。防御ミッションは submit を持たないため
    *  Mission 直下に置き、main.ts の防御コンソール onFinish(勝利)から `reward` と一緒に発火する。 */
   completionChat?: { channelId: string; text: string };
-  /** ミッション受注(= MAIL で「ミッション開始」を押した瞬間)の副作用(2026-09-07新設、G_KEY 用)。
-   *  受諾前に前金を BANK へ入金する(`docs/13` / Gareth 3.8「まだ受けるとは言ってない」「知ってる」)
-   *  ような、受注そのものに意味がある稀なミッションだけが使う。main.ts の accept ハンドラが
-   *  `onAcceptFired` を見て1回だけ呼ぶ。`submit.onCorrect` と対になる契機。 */
-  onAccept?: (ctx: MissionAcceptContext) => void;
-  /** `onAccept` を発火済みか(冪等ガード。main.ts が立てる)。 */
-  onAcceptFired?: boolean;
+  /** MAIL の依頼メール本文を**初めて開いた瞬間**の副作用(2026-09-07新設、G_KEY 用。
+   *  当初は受注時=`onAccept`だったが、`docs/13` の「G_KEY のメールを開いた時点で前金が入る。
+   *  まだ受注はしていない」に合わせて mail-open へ移した)。前金を BANK へ入金するような、
+   *  メールの到着そのものに意味がある稀なミッションだけが使う。main.ts の mail-open ハンドラが
+   *  `mailOpenEffectFired` を見て1回だけ呼ぶ。**前金入金だけでは route lock しない**
+   *  (CONTRACTOR lock は `submit.onCorrect` = 完了報告の送信時のみ)。 */
+  onMailOpen?: (ctx: MissionMailOpenContext) => void;
+  /** `onMailOpen` を発火済みか(冪等ガード。main.ts が立てる。`MissionRunState` でセーブ対象)。 */
+  mailOpenEffectFired?: boolean;
   /** 完了方式(2026-09-07新設、`docs/15`)。
    *  - "report"(通常案件): 技術条件を満たしても即 `completed` にせず `reportReady` を立てる。
    *    プレイヤーが MAIL から固定文面の完了報告メールを「送信」した時点で `finalizeMission` が
@@ -227,10 +229,10 @@ export function buildCompletionReport(
   };
 }
 
-/** `Mission.onAccept` に渡す最小限のコンテキスト(2026-09-07新設)。
+/** `Mission.onMailOpen` に渡す最小限のコンテキスト(2026-09-07新設)。
  *  BankManager / ChatManager の型を missionManager が直接 import すると循環しやすいため、
  *  必要な操作だけを関数として受け取る。 */
-export interface MissionAcceptContext {
+export interface MissionMailOpenContext {
   gameState: GameState | undefined;
   depositToBank: (label: string, amount: number) => void;
   sendChat: (channelId: string, text: string) => void;
@@ -948,13 +950,16 @@ export class MissionManager {
   ): { mission: Mission; reward?: { amount: number; label: string } } | undefined {
     const mission = this.missions.find((m) => m.id === missionId);
     if (!mission || mission.completed) return undefined;
+    // 副作用の順序(`docs/15` §1.6): completed → 報酬 → CHAT → route/Gareth 副作用(onCorrect)
+    // → notifyCompleted(= 完了リスナー: 次ミッション解放 / Gareth skip 判定 / 完了演出 / autosave)。
+    // すべて「正式完了」時のみ。report 方式では completeRootEscalation / submit / MailView 送信の
+    // いずれの経路もここにしか来ないため、報告送信前に副作用が漏れることはない。
     mission.completed = true;
     mission.reportReady = false;
 
     let reward: { amount: number; label: string } | undefined;
     const cfg = mission.submit;
     if (cfg) {
-      cfg.onCorrect?.(ctx.gameState);
       if (cfg.reward > 0) {
         ctx.depositToBank(cfg.rewardLabel, cfg.reward);
         reward = { amount: cfg.reward, label: cfg.rewardLabel };
@@ -969,6 +974,9 @@ export class MissionManager {
     if (mission.completionChat) {
       ctx.sendChat(mission.completionChat.channelId, mission.completionChat.text);
     }
+    // route / Gareth chain 等の状態副作用(G_KEY の lockContractor、G01〜G04 の
+    // recordGarethCompletion 等)は報酬・CHAT の後、完了リスナーの前。
+    cfg?.onCorrect?.(ctx.gameState);
 
     this.notifyCompleted(mission);
     return { mission, reward };
@@ -1007,7 +1015,7 @@ export class MissionManager {
       completed: m.completed,
       read: m.read,
       reportReady: m.reportReady ?? false,
-      onAcceptFired: m.onAcceptFired ?? false,
+      mailOpenEffectFired: m.mailOpenEffectFired ?? false,
       retired: m.retired ?? false,
     }));
   }
@@ -1028,7 +1036,7 @@ export class MissionManager {
       m.read = s.read;
       // 復元時は「技術条件達成済み・報告未送信」も保持する(完了済みなら reportReady は無視)。
       m.reportReady = !s.completed && (s.reportReady ?? false);
-      m.onAcceptFired = s.onAcceptFired;
+      m.mailOpenEffectFired = s.mailOpenEffectFired ?? false;
       m.retired = s.retired ?? false;
     }
   }
@@ -1042,6 +1050,6 @@ export interface MissionRunState {
   read: boolean;
   /** report 方式で技術条件達成済み・完了報告メール未送信(2026-09-07)。 */
   reportReady?: boolean;
-  onAcceptFired: boolean;
+  mailOpenEffectFired?: boolean;
   retired?: boolean;
 }

@@ -949,15 +949,15 @@ function main(): void {
     hideShell: () => root.classList.add("ending-shell-hidden"),
     onEnding: (ending) => {
       // 1周ぶんの要約を MetaProgress へ(`docs/06`)。
-      // majorRelationshipChoices / afterWorkDestination はまだ対応する「選択」機構が無いので空のまま。
+      // ゲーム内にまだ存在しない「選択」は仮値で埋めない(Hiro 指示 2026-09-07):
+      // - majorRelationshipChoices / majorActionChoices … 対応する選択機構が無いので空。
+      // - afterWorkDestination … Jack との日常 CHAT での選択機構ができるまで null(TRUE End が将来利用)。
+      // 記録するのは実際に観測・到達した事実だけ(ending / playerName / 発見)。
       saveManager.appendRun({
         ending,
         playerName: gameState.data.playerName,
         majorRelationshipChoices: {},
-        majorActionChoices: {
-          // 現状トラッキング可能なのは Gareth chain の帰結だけ(inactive / active / arrested / contractor 等)。
-          gareth: gameState.data.garethChainStatus,
-        },
+        majorActionChoices: {},
         trueDiscoveries: Object.entries(gameState.data.trueEvidence)
           .filter(([, v]) => v)
           .map(([k]) => k),
@@ -1286,17 +1286,6 @@ function main(): void {
     if (!missions.isInboxVisible(missionId)) return;
     missions.accept(missionId);
 
-    // 受注の瞬間に副作用があるミッション(G_KEY = 受諾前に前金を BANK へ、`docs/13`)。
-    // 1回だけ。この後の startMission → showView("terminal") で BANK/CHAT は再描画される。
-    if (mission.onAccept && !mission.onAcceptFired) {
-      mission.onAcceptFired = true;
-      mission.onAccept({
-        gameState,
-        depositToBank: (label, amount) => bankManager.deposit(label, amount),
-        sendChat: (channelId, text) => chatManager.addMessage(channelId, text),
-      });
-    }
-
     if (mission.kind === "defense") {
       const isFinalShowdown = mission.id === "final-showdown";
 
@@ -1400,6 +1389,19 @@ function main(): void {
     showView("mail");
   },
   () => gameState.data.playerName,
+  // 依頼メールを開いた契機(既読化と同時)。G_KEY はここで前金 £12,000 を1回だけ入金する
+  // (`docs/13`。受注前・route lock なし。`mailOpenEffectFired` で冪等 + セーブ対象)。
+  (missionId) => {
+    const m = missions.missions.find((x) => x.id === missionId);
+    if (!m || !m.onMailOpen || m.mailOpenEffectFired) return;
+    m.mailOpenEffectFired = true;
+    m.onMailOpen({
+      gameState,
+      depositToBank: (label, amount) => bankManager.deposit(label, amount),
+      sendChat: (channelId, text) => chatManager.addMessage(channelId, text),
+    });
+    if (gameStarted) saveManager.scheduleSave();
+  },
   );
 
   // ハンバーガーメニュー: 開閉トグル、メニュー内の項目タップ・メニュー外タップで閉じる。

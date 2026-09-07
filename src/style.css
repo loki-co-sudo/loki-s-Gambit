@@ -3346,11 +3346,58 @@ button {
   display: none;
 }
 
+/* TRUE 専用: カードを出さず、素のターミナルへ落ちる。左寄せ・等幅、装飾なし(`docs/08`)。 */
+.ending-overlay--terminal {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: clamp(16px, 8vh, 80px) clamp(16px, 6vw, 96px);
+}
+
+.ending-overlay--terminal .ending-overlay__beats {
+  align-items: flex-start;
+  text-align: left;
+  max-width: none;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #f2f2f2;
+}
+
+.ending-overlay__term-line {
+  min-height: 1.7em;
+  white-space: pre-wrap;
+}
+
+.ending-overlay__term-prompt {
+  display: flex;
+  align-items: baseline;
+}
+
+.ending-overlay__term-cursor {
+  display: inline-block;
+  margin-left: 1px;
+  color: var(--fg-bright);
+  animation: ending-term-blink 1s step-end infinite;
+}
+
+@keyframes ending-term-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ending-overlay,
   .ending-overlay__beats,
   .ending-overlay__card {
     transition: none;
+  }
+  .ending-overlay__term-cursor {
+    animation: none;
   }
 }
 

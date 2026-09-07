@@ -45,18 +45,19 @@ describe("MetaProgress の archive 反映(`docs/06`、`docs/15` item 11)", () =>
     return r.ok ? r.content : "";
   };
 
-  it("周回なし: RESIDUAL に prior 行を足さない", () => {
+  it("周回なし: RESIDUAL に mark 行を足さない", () => {
     const text = residual(createInitialFileSystem());
     expect(text).toContain("subject-71");
-    expect(text).not.toContain("prior");
+    expect(text).not.toContain("mark    :");
   });
 
-  it("周回あり: 割り当て回数と直近の帰結を中立表現で1行足す(「あなた」「前回」は書かない)", () => {
-    const text = residual(createInitialFileSystem({ pastEndings: ["normal", "true"] }));
-    expect(text).toContain("2 alloc(s) on this partition");
-    expect(text).toContain("boundary crossed"); // true の中立タグ
-    expect(text).not.toContain("あなた");
-    expect(text).not.toContain("前回");
-    expect(text).not.toContain("前周");
+  it("周回あり: 残骸に紛れた1語のフラグ行だけ足す(回数・outcome・「前周」等を出さない)", () => {
+    const base = residual(createInitialFileSystem());
+    const withRuns = residual(createInitialFileSystem({ pastEndings: ["normal", "true"] }));
+    const added = withRuns.slice(base.length); // 追加ぶんだけを見る
+    expect(added).toBe("mark    : crossed\n"); // 直近 = true → 中立1語。回数も outcome も無い
+    for (const w of ["alloc", "outcome", "prior", "run", "周回", "前周", "前回", "あなた", "2"]) {
+      expect(added, `"${w}" が追加行に出ている`).not.toContain(w);
+    }
   });
 });
