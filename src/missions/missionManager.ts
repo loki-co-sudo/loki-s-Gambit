@@ -42,9 +42,9 @@ export interface MissionSubmitConfig {
   /** 正解時にCHATへ届けるメッセージ(省略可)。 */
   successChat?: { channelId: string; text: string };
   /** 正解時に、`successChat` とは別のチャンネルへもう1通届けるメッセージ(省略可、2026-09-06新設)。
-   *  依頼者(`successChat`)とは別の人物が同じクリアに反応する場合に使う。`successChat` の直後に
-   *  `commands/mission.ts` から発火する。`onMissionCompleted` リスナー経由ではないので、Phase 6 の
-   *  復元(`markCompleted`)では再生されない = restore-safe(`successChat` と同じ理由)。 */
+   *  依頼者(`successChat`)とは別の人物が同じクリアに反応する場合に使う。`finalizeMission` が
+   *  `successChat` の直後に送る(2026-09-07 の完了報告方式で他の CHAT 副作用とともに funnel へ集約)。
+   *  `restoreRunState` は `finalizeMission` を通らない直接代入なので、復元では再生されない = restore-safe。 */
   successChatExtra?: { channelId: string; text: string };
   /** 不正解時にCHATへ届けるメッセージ(省略可、提出した値を受け取って組み立てる)。 */
   incorrectChat?: (submittedFlag: string) => { channelId: string; text: string };

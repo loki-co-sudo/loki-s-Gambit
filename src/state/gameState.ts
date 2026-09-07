@@ -244,7 +244,8 @@ export function recordDiscoveredAnswers(gameState: GameState, text: string, cand
  *
  * 既存のSessionState・MissionManager・BankManager・ChatManager・NewsManager・
  * TrainingManagerは個々の責務を保持したまま`main.ts`側で別途インスタンス化されており、
- * ここには含めていない。これらを含めた完全なセーブ/ロードはPhase 6で扱う。
+ * ここには含めていない。これらを横断する保存/復元は `src/state/saveManager.ts`
+ * (各マネージャの `snapshot*` / `restore*` を束ねる)が担う(2026-09-07 実装済み)。
  */
 export class GameState {
   data: GameStateData;

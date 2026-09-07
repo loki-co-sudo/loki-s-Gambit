@@ -7,21 +7,25 @@ import { RouteLock } from "./gameState";
  * 用途: 固定のPROJECT 960 archive履歴に加えて、過去の実プレイの重要選択に応じて
  * Past Subject の archive 表現を微調整する(「前周のあなた」とは明言しない)。
  *
- * Phase 2 の時点では型と器のみ。`main.ts` からのインスタンス化・localStorage への
- * 永続化・archive 表示への反映は Phase 6 で行う(`docs/06` `docs/11` Phase 6)。
+ * インスタンス化・localStorage への永続化(`SaveManager` の `META_KEY`)・エンディング到達時の
+ * `appendRun` は 2026-09-07 に配線済み。archive *表示* への反映は現状 RESIDUAL の1語フラグ
+ * (`createInitialFileSystem({ pastEndings })`)のみ。RunSummary の relationship/action choices を
+ * 使ったより踏み込んだ差分は、ゲーム内に対応する「選択」機構ができてから(後続、Hiro + Rei 判断)。
  *
  * 依存方向の約束: このファイルは `gameState.ts` を import してよいが、`gameState.ts` は
- * `metaProgress.ts` を import しない(循環回避)。Phase 6 で「過去周のarchiveをseedする」等が
- * 必要になった場合は、main.ts 側で両者を繋ぐこと。
+ * `metaProgress.ts` を import しない(循環回避)。「過去周の archive を seed する」処理は
+ * `main.ts` 側で両者を繋ぐ(NEW GAME 時に `loadMeta().data.completedRuns` を読む)。
  */
 
 /** 1周分の要約。保存候補は `docs/06`。 */
 export interface RunSummary {
   ending: Exclude<RouteLock, "none">;
   playerName: string;
-  /** 主要な人間関係の選択(Maya / Nadia / Jack / Owen / Gareth との距離感など)。キーはPhase 5で確定。 */
+  /** 主要な人間関係の選択(Maya / Nadia / Jack / Owen / Gareth との距離感など)。
+   *  対応する選択機構がゲーム内にできるまで空。仮値で埋めない(Hiro 指示 2026-09-07)。 */
   majorRelationshipChoices: Record<string, string>;
-  /** 主要な行動選択(探索の深さ、Gareth案件の受否など)。キーはPhase 5で確定。 */
+  /** 主要な行動選択(探索の深さ、Gareth案件の受否など)。
+   *  同上。空のまま(Gareth chain の帰結を記録するかは Hiro + Rei 判断待ち)。 */
   majorActionChoices: Record<string, string>;
   /** True / Successor で観測した重要な発見のid。 */
   trueDiscoveries: string[];

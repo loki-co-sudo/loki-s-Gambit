@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createInitialFileSystem } from "../fs/world";
+import { GameState } from "./gameState";
 import { VirtualFileSystem } from "../fs/vfs";
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
@@ -74,11 +75,21 @@ describe("TrainingManager snapshot / restore", () => {
 });
 
 describe("MissionManager snapshot / restore", () => {
-  it("accepted / completed / read / onAcceptFired をラウンドトリップする", () => {
+  it("accepted / completed / read / reportReady / mailOpenEffectFired をラウンドトリップする", () => {
     const a = new MissionManager();
     a.accept("onboarding");
     a.markRead("onboarding");
     a.markCompleted("onboarding");
+    // report 方式のミッションで「技術条件達成・報告未送信」も保持されること。
+    a.accept("m02-open-port");
+    a.markObjectiveSatisfied("m02-open-port", {
+      gameState: new GameState(),
+      depositToBank: () => {},
+      sendChat: () => {},
+    });
+    const m2a = a.missions.find((x) => x.id === "m02-open-port")!;
+    m2a.mailOpenEffectFired = true;
+    expect(m2a.reportReady).toBe(true);
     const snap = JSON.parse(JSON.stringify(a.snapshotRunState()));
 
     const b = new MissionManager();
@@ -87,6 +98,10 @@ describe("MissionManager snapshot / restore", () => {
     expect(m.accepted).toBe(true);
     expect(m.completed).toBe(true);
     expect(m.read).toBe(true);
+    const m2 = b.missions.find((x) => x.id === "m02-open-port")!;
+    expect(m2.reportReady).toBe(true);
+    expect(m2.completed).toBe(false);
+    expect(m2.mailOpenEffectFired).toBe(true);
   });
 
   it("restoreRunState は onMissionCompleted リスナーを発火させない(restore-safe)", () => {

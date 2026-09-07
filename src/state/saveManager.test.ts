@@ -58,6 +58,48 @@ describe("SaveManager", () => {
     expect(b.session.baseVfs.readFile("/root/note.txt")).toEqual({ ok: true, content: "残しておく" });
   });
 
+  it("Final 進行中 / Gareth chain / 知識条件の途中状態もラウンドトリップする", () => {
+    const a = freshRefs();
+    // AEGIS Final の途中(probe 済み・1コンポーネント stage 済みで中断)。
+    a.gameState.data.finalEscape = {
+      boundaryObserved: true,
+      stagedComponents: ["telemetry-agent"],
+      hostRevealed: false,
+    };
+    // Gareth chain: 1回スルー済み(連続カウンタ 1、まだ active)。
+    a.gameState.data.garethChainStatus = "active";
+    a.gameState.data.garethConsecutiveSkips = 1;
+    // 知識条件を一部だけ観測済み。
+    a.gameState.data.trueEvidence = { residual: true, control: true, bridge: false, window: false };
+    a.gameState.data.successorTrace = {
+      fingerprint: true,
+      infrastructure: false,
+      timingPattern: false,
+      liveTraceResolved: false,
+    };
+    a.gameState.data.discoveredIps = ["10.0.9.5"];
+    new SaveManager(a).save();
+
+    const b = freshRefs();
+    expect(new SaveManager(b).load()).toBe(true);
+    expect(b.gameState.data.finalEscape).toEqual({
+      boundaryObserved: true,
+      stagedComponents: ["telemetry-agent"],
+      hostRevealed: false,
+    });
+    expect(b.gameState.data.garethChainStatus).toBe("active");
+    expect(b.gameState.data.garethConsecutiveSkips).toBe(1);
+    expect(b.gameState.data.trueEvidence).toEqual({
+      residual: true,
+      control: true,
+      bridge: false,
+      window: false,
+    });
+    expect(b.gameState.data.successorTrace.fingerprint).toBe(true);
+    expect(b.gameState.data.successorTrace.liveTraceResolved).toBe(false);
+    expect(b.gameState.data.discoveredIps).toEqual(["10.0.9.5"]);
+  });
+
   it("load はセーブが無ければ false(呼び出し元は新規開始)", () => {
     expect(new SaveManager(freshRefs()).load()).toBe(false);
   });
