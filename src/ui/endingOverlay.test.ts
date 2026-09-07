@@ -15,11 +15,16 @@ function setup(): EndingOverlayElements {
 }
 
 describe("ENDING_SCRIPTS(`docs/15` item 10)", () => {
-  it("4ルートすべてに独白とタイトルカードの文面がある", () => {
+  it("4ルートすべてにタイトルカードの文面があり、card ルートは独白も持つ", () => {
     for (const ending of ALL_ENDINGS) {
       const s = ENDING_SCRIPTS[ending];
-      expect(s.monologue.length, `${ending} の monologue`).toBeGreaterThan(0);
-      expect(s.monologue.every((l) => l.trim().length > 0)).toBe(true);
+      // terminal presentation(TRUE)は独白を持たない = 演出そのものに委ねる(§11 item 5)。
+      if ((s.presentation ?? "card") === "card") {
+        expect(s.monologue.length, `${ending} の monologue`).toBeGreaterThan(0);
+        expect(s.monologue.every((l) => l.trim().length > 0)).toBe(true);
+      } else {
+        expect(s.monologue, `${ending} は terminal なので独白なし`).toEqual([]);
+      }
       expect(s.cardTitle.trim().length, `${ending} の cardTitle`).toBeGreaterThan(0);
       expect(s.cardSubtitle.trim().length, `${ending} の cardSubtitle`).toBeGreaterThan(0);
     }
