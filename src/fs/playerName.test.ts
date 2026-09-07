@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCorpsecFusionFileSystem } from "./corpsecFusion";
-import { controlSessionLog, CONTROL_SESSION_LOG } from "./world";
+import { controlSessionLog, CONTROL_SESSION_LOG, createInitialFileSystem } from "./world";
 
 describe("playerName の本文への差し込み(`docs/15` item 12)", () => {
   it("corpsec-fusion の assessment.md: 名前なしは匿名の「外部協力者」のまま", () => {
@@ -36,5 +36,27 @@ describe("playerName の本文への差し込み(`docs/15` item 12)", () => {
     expect(log).not.toContain("no operator note.");
     // True 判定マーカーはそのまま。
     expect(log).toContain("assistance.profile = reduced");
+  });
+});
+
+describe("MetaProgress の archive 反映(`docs/06`、`docs/15` item 11)", () => {
+  const residual = (fs: ReturnType<typeof createInitialFileSystem>) => {
+    const r = fs.readFile("/mnt/runtime/.cache/71/.text");
+    return r.ok ? r.content : "";
+  };
+
+  it("周回なし: RESIDUAL に prior 行を足さない", () => {
+    const text = residual(createInitialFileSystem());
+    expect(text).toContain("subject-71");
+    expect(text).not.toContain("prior");
+  });
+
+  it("周回あり: 割り当て回数と直近の帰結を中立表現で1行足す(「あなた」「前回」は書かない)", () => {
+    const text = residual(createInitialFileSystem({ pastEndings: ["normal", "true"] }));
+    expect(text).toContain("2 alloc(s) on this partition");
+    expect(text).toContain("boundary crossed"); // true の中立タグ
+    expect(text).not.toContain("あなた");
+    expect(text).not.toContain("前回");
+    expect(text).not.toContain("前周");
   });
 });

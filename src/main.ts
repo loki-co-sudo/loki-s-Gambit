@@ -1503,6 +1503,12 @@ function main(): void {
         // NEW GAME、または CONTINUE のロードに失敗 → まっさらから始める。
         saveManager.clearSave();
         gameState.data.playerName = playerName;
+        // 過去に完走した周がある場合、RESIDUAL(前 Subject の残骸)に周回数と直近の帰結を
+        // 1行だけ足す(`docs/06`。「前周のあなた」とは書かない)。周回が無ければ何もしない。
+        const pastEndings = saveManager.loadMeta().data.completedRuns.map((r) => r.ending);
+        if (pastEndings.length > 0) {
+          session.baseVfs.replaceState(createInitialFileSystem({ pastEndings }).toJSON());
+        }
       }
       gameStarted = true;
       // 復元 / 初期化した状態を全ビューへ反映してからデスクトップ起動シーケンスへ。

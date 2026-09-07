@@ -194,7 +194,29 @@ const HINT_TEXT = `ようこそ、新人ハッカー。
 自分の権限で何が実行できるか確認してみるといい。
 `;
 
-export function createInitialFileSystem(): VirtualFileSystem {
+export interface InitialFsOptions {
+  /** 過去に到達したエンディングの並び(古い順、`MetaProgress.completedRuns` の `ending`)。
+   *  設定があれば `/mnt/runtime/.cache/71/.text`(RESIDUAL、前 Subject の残骸)へ、割り当て回数と
+   *  直近の帰結を示す1行を足す。P960 風の中立表現に留め、「前周のあなた」とは書かない(`docs/06`)。 */
+  pastEndings?: string[];
+}
+
+/** エンディング → RESIDUAL に書く中立タグ(「あなた」「前回」は使わない)。 */
+const PRIOR_ALLOC_TAG: Record<string, string> = {
+  normal: "released, boundary intact",
+  successor: "trail followed to endpoint",
+  true: "boundary crossed",
+  contractor: "profile restored to prior baseline",
+};
+
+function residualText(pastEndings: string[]): string {
+  if (pastEndings.length === 0) return RESIDUAL_71;
+  const last = pastEndings[pastEndings.length - 1];
+  const tag = PRIOR_ALLOC_TAG[last] ?? "released";
+  return `${RESIDUAL_71}prior   : ${pastEndings.length} alloc(s) on this partition. last outcome — ${tag}.\n`;
+}
+
+export function createInitialFileSystem(opts: InitialFsOptions = {}): VirtualFileSystem {
   const root = dir("/", [
     dir("home", [
       dir("user", [
@@ -254,7 +276,7 @@ export function createInitialFileSystem(): VirtualFileSystem {
     dir("mnt", [
       dir("runtime", [
         dir(".cache", [
-          dir("71", [file(".text", RESIDUAL_71)]),
+          dir("71", [file(".text", residualText(opts.pastEndings ?? []))]),
         ]),
       ]),
     ]),
