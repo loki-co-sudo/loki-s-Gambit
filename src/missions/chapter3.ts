@@ -105,7 +105,8 @@ const K02_LOKI: Mission = {
     },
     reward: 400, rewardLabel: "照合報酬(関連事案の突き合わせ)",
     successChat: { channelId: "security-team", text: "確認した。l0k1 は3件で一致してる。継続案件に上げる。" },
-    successChatExtra: { channelId: "nadia", text: "INC-2024-201、最後まで読めた？ ……いや、いい。" },
+    // Nadia の一通は「間」が効くので1拍ずつ届ける(文面は分割するだけ、5.16「知るはずのない細部」)。
+    successChatSequence: { channelId: "nadia", npcLines: ["INC-2024-201、最後まで読めた？", "……いや、いい。"] },
     incorrectChat: (flag) => ({ channelId: "security-team", text: `${flag} は共通していない。残されたメモの方をもう一度見てください。` }),
   },
 };

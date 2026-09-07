@@ -265,9 +265,10 @@ const K03_OLD_HABITS: Mission = {
     },
     reward: 0,
     rewardLabel: "",
-    successChat: {
+    // Owen の payload は「間」が効くので1拍ずつ届ける(文面は分割するだけ、4.7 verbatim)。
+    successChatSequence: {
       channelId: "owen",
-      text: "nightjar。合ってる。……そのやり方を、どこで覚えた？",
+      npcLines: ["nightjar。合ってる。", "……そのやり方を、どこで覚えた？"],
     },
     incorrectChat: (flag) => ({
       channelId: "owen",

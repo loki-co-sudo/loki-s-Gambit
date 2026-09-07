@@ -975,6 +975,11 @@ function main(): void {
     gameState,
     depositToBank: (label, amount) => bankManager.deposit(label, amount),
     sendChat: (channelId, text) => chatManager.addMessage(channelId, text),
+    startChatSequence: (channelId, id, npcLines) =>
+      chatManager.startSequence(channelId, {
+        id,
+        steps: npcLines.map((text) => ({ from: "npc", text, advance: "tap" })),
+      }),
   };
   // True Endの証拠を初めて観測したときの一言解釈(`docs/08` Insight Notification、Phase 4)。
   const insightView = new InsightNotificationView({ toastEl: insightToast, bodyEl: insightToastBody });

@@ -46,6 +46,12 @@ export interface MissionSubmitConfig {
    *  `successChat` の直後に送る(2026-09-07 の完了報告方式で他の CHAT 副作用とともに funnel へ集約)。
    *  `restoreRunState` は `finalizeMission` を通らない直接代入なので、復元では再生されない = restore-safe。 */
   successChatExtra?: { channelId: string; text: string };
+  /** 正解時に、CHAT を「間」を効かせて1拍ずつ届ける会話シーケンス(省略可、2026-09-07新設)。
+   *  `successChat` / `successChatExtra` の代わりに、そのチャンネルへ `npcLines` を上から順に、
+   *  画面タップで進む step として出す(`finalizeMission` が `startChatSequence` 経由で起動。
+   *  未対応の呼び出し元では全行をまとめて `sendChat` するフォールバック)。文面は分割するだけで
+   *  変えない。重要会話だけで使う。 */
+  successChatSequence?: { channelId: string; npcLines: string[] };
   /** 不正解時にCHATへ届けるメッセージ(省略可、提出した値を受け取って組み立てる)。 */
   incorrectChat?: (submittedFlag: string) => { channelId: string; text: string };
   /** 正解時にGameStateへ副作用を適用する汎用フック(2026-07-28新設)。個別の単発フラグでは
@@ -167,6 +173,8 @@ export interface MissionFinalizeContext {
   gameState: GameState | undefined;
   depositToBank: (label: string, amount: number) => void;
   sendChat: (channelId: string, text: string) => void;
+  /** 会話シーケンス(`submit.successChatSequence`)の起動口。未指定なら全行を `sendChat` で流す。 */
+  startChatSequence?: (channelId: string, id: string, npcLines: string[]) => void;
 }
 
 /** ミッションの実効的な完了方式。`kind: "defense"` は常に immediate。 */
@@ -979,7 +987,13 @@ export class MissionManager {
         reward = { amount: cfg.reward, label: cfg.rewardLabel };
       }
       if (cfg.successChat) ctx.sendChat(cfg.successChat.channelId, cfg.successChat.text);
-      if (cfg.successChatExtra) ctx.sendChat(cfg.successChatExtra.channelId, cfg.successChatExtra.text);
+      if (cfg.successChatSequence) {
+        const { channelId, npcLines } = cfg.successChatSequence;
+        if (ctx.startChatSequence) ctx.startChatSequence(channelId, `${mission.id}-success`, npcLines);
+        else for (const line of npcLines) ctx.sendChat(channelId, line);
+      } else if (cfg.successChatExtra) {
+        ctx.sendChat(cfg.successChatExtra.channelId, cfg.successChatExtra.text);
+      }
     }
     if (mission.reward) {
       ctx.depositToBank(mission.reward.label, mission.reward.amount);

@@ -187,3 +187,54 @@ describe("buildCompletionReport", () => {
     expect(report.body.join("\n")).toContain("- corvid");
   });
 });
+
+describe("submit.successChatSequence(finalizeMission、2026-09-07)", () => {
+  it("startChatSequence があれば会話シーケンスとして起動する(最初の1拍のみ)", () => {
+    const env = setup();
+    env.ctx.startChatSequence = (channelId, id, npcLines) =>
+      env.chat.startSequence(channelId, {
+        id,
+        steps: npcLines.map((text) => ({ from: "npc" as const, text, advance: "tap" as const })),
+      });
+    satisfy(env, "k03-old-habits");
+    env.missions.finalizeMission("k03-old-habits", env.ctx);
+
+    const owen = env.chat.channels.find((c) => c.id === "owen")!;
+    expect(owen.messages.map((m) => m.text)).toEqual(["nightjar。合ってる。"]);
+    expect(owen.pendingSequence?.steps.map((s) => s.text)).toEqual([
+      "nightjar。合ってる。",
+      "……そのやり方を、どこで覚えた？",
+    ]);
+  });
+
+  it("startChatSequence 未指定なら全行を sendChat で流す(フォールバック)", () => {
+    const env = setup(); // ctx に startChatSequence 無し
+    satisfy(env, "k03-old-habits");
+    env.missions.finalizeMission("k03-old-habits", env.ctx);
+
+    const owen = env.chat.channels.find((c) => c.id === "owen")!;
+    expect(owen.messages.map((m) => m.text)).toEqual([
+      "nightjar。合ってる。",
+      "……そのやり方を、どこで覚えた？",
+    ]);
+    expect(owen.pendingSequence).toBeUndefined();
+  });
+
+  it("K02: successChat(security-team)は通常送信、Nadia はシーケンス", () => {
+    const env = setup();
+    env.ctx.startChatSequence = (channelId, id, npcLines) =>
+      env.chat.startSequence(channelId, {
+        id,
+        steps: npcLines.map((text) => ({ from: "npc" as const, text, advance: "tap" as const })),
+      });
+    satisfy(env, "k02-loki");
+    env.missions.finalizeMission("k02-loki", env.ctx);
+
+    const team = env.chat.channels.find((c) => c.id === "security-team")!;
+    const nadia = env.chat.channels.find((c) => c.id === "nadia")!;
+    expect(team.messages.at(-1)?.text).toContain("l0k1 は3件で一致");
+    expect(team.pendingSequence).toBeUndefined();
+    expect(nadia.messages.map((m) => m.text)).toEqual(["INC-2024-201、最後まで読めた？"]);
+    expect(nadia.pendingSequence).toBeTruthy();
+  });
+});

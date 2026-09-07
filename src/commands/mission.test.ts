@@ -54,6 +54,11 @@ function sendReport(env: ReturnType<typeof createTestContext>, missionId: string
     gameState: env.ctx.gameState,
     depositToBank: (label: string, amount: number) => env.bank.deposit(label, amount),
     sendChat: (channelId: string, text: string) => env.chat.addMessage(channelId, text),
+    startChatSequence: (channelId: string, id: string, npcLines: string[]) =>
+      env.chat.startSequence(channelId, {
+        id,
+        steps: npcLines.map((text) => ({ from: "npc" as const, text, advance: "tap" as const })),
+      }),
   });
 }
 
@@ -1423,17 +1428,19 @@ describe("Chapter 3 K02 LOKI (Phase 5 Step 5 unit 6)", () => {
   it("正解時、依頼者(security-team)と Nadia(nadia)の2チャンネルへ CHAT が届く", () => {
     const submit = k02()?.submit;
     expect(submit?.successChat?.channelId).toBe("security-team");
-    expect(submit?.successChatExtra?.channelId).toBe("nadia");
-    // Nadia の一通は corpsec 内部 report の伏字に触れる(5.16「知るはずのない細部」)。
-    expect(submit?.successChatExtra?.text).toContain("INC-2024-201");
+    // Nadia の一通は「間」を効かせて会話シーケンスで届ける(5.16「知るはずのない細部」)。
+    expect(submit?.successChatSequence?.channelId).toBe("nadia");
+    const nadiaLines = (submit?.successChatSequence?.npcLines ?? []).join("\n");
+    expect(nadiaLines).toContain("INC-2024-201");
     // 断定・自己言及はしない(5.18)。
-    expect(submit?.successChatExtra?.text).not.toMatch(/私が|ロキは私|Loki は私/);
+    expect(nadiaLines).not.toMatch(/私が|ロキは私|Loki は私/);
+    expect(submit?.successChatExtra).toBeUndefined();
     const chat = new ChatManager();
     expect(chat.channels.some((c) => c.id === "nadia")).toBe(true);
     expect(chat.channels.some((c) => c.id === "security-team")).toBe(true);
   });
 
-  it("successChat / successChatExtra は完了報告の送信時に発火し、両チャンネルが未読になる", async () => {
+  it("successChat / Nadia シーケンスは完了報告の送信時に発火し、両チャンネルが未読になる", async () => {
     const env = createTestContext();
     env.missions.accept("k02-loki");
     await runLine("submit l0k1", env.ctx);
@@ -1442,8 +1449,13 @@ describe("Chapter 3 K02 LOKI (Phase 5 Step 5 unit 6)", () => {
     sendReport(env, "k02-loki");
     const nadia = env.ctx.chat.channels.find((c) => c.id === "nadia");
     const team = env.ctx.chat.channels.find((c) => c.id === "security-team");
+    // シーケンスの最初の1拍だけ届いて未読(続きはプレイヤーがタップ)。
     expect(nadia?.hasUnread).toBe(true);
-    expect(nadia?.messages.at(-1)?.text).toContain("INC-2024-201");
+    expect(nadia?.messages.map((m) => m.text)).toEqual(["INC-2024-201、最後まで読めた？"]);
+    expect(nadia?.pendingSequence?.steps.map((s) => s.text)).toEqual([
+      "INC-2024-201、最後まで読めた？",
+      "……いや、いい。",
+    ]);
     expect(team?.hasUnread).toBe(true);
   });
 
@@ -1750,16 +1762,34 @@ describe("Chapter 4 K03 OLD HABITS (Phase 5 Step 5 unit 10)", () => {
     expect(mission?.mail.displayOrder).toBe(43);
     expect(mission?.submit?.answer).toBe("nightjar");
     expect(mission?.submit?.reward).toBe(0);
-    expect(mission?.submit?.successChat?.channelId).toBe("owen");
+    expect(mission?.submit?.successChatSequence?.channelId).toBe("owen");
     expect(mission?.revealBriefingInTerminal).toBeUndefined();
     expect(PLACEHOLDER_MISSIONS.some((p) => p.id === "k03-old-habits")).toBe(false);
-    // K03 の payload = Owen verbatim「そのやり方を、どこで覚えた?」。successChat に一度だけ。
-    expect(mission?.submit?.successChat?.text).toContain("そのやり方を、どこで覚えた");
+    // K03 の payload = Owen verbatim「そのやり方を、どこで覚えた?」。会話シーケンスで1拍ずつ、一度だけ。
+    const owenLines = (mission?.submit?.successChatSequence?.npcLines ?? []).join("\n");
+    expect(owenLines).toContain("そのやり方を、どこで覚えた");
+    expect(owenLines).toContain("nightjar。合ってる。");
+    expect(mission?.submit?.successChat).toBeUndefined();
     // スロット符牒・Trace マーカーは本文に出さない。
     const text = [...mission!.briefing, ...mission!.mail.body, mission!.mail.subject].join("\n");
     for (const w of ["K03", "M11", "phase-locked"]) {
       expect(text.includes(w), `K03 の本文に "${w}" が混入`).toBe(false);
     }
+  });
+
+  it("完了報告の送信で Owen の会話シーケンスが始まる(最初の1拍 + 未読、続きはタップ)", async () => {
+    const env = createTestContext();
+    env.missions.accept("k03-old-habits");
+    await runLine("submit nightjar", env.ctx);
+    expect(env.ctx.chat.channels.find((c) => c.id === "owen")?.messages.length).toBe(0);
+    sendReport(env, "k03-old-habits");
+    const owen = env.ctx.chat.channels.find((c) => c.id === "owen")!;
+    expect(owen.hasUnread).toBe(true);
+    expect(owen.messages.map((m) => m.text)).toEqual(["nightjar。合ってる。"]);
+    expect(env.chat.hasAdvanceableSequence("owen")).toBe(true);
+    env.chat.advanceSequence("owen");
+    expect(owen.messages.map((m) => m.text)).toEqual(["nightjar。合ってる。", "……そのやり方を、どこで覚えた？"]);
+    expect(owen.pendingSequence).toBeUndefined();
   });
 
   it("met-timeline ホストと alignment.md が K03 の前提(submit 候補 + Timing マーカー)を満たす", () => {
