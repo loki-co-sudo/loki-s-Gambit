@@ -156,8 +156,8 @@ export class MatrixRain {
 
     const elapsed = performance.now() - this.diveStartTime;
     const rampProgress = Math.min(1, elapsed / this.diveRampMs);
-    const eased = rampProgress * rampProgress; // ease-in: 急に始まらず、じわっと加速する
-    const baseSpeed = (1.2 + eased * 46) * this.frameDelta / 16.667;
+    const eased = Math.pow(rampProgress, 3); // Brief anticipation, then a steep acceleration.
+    const baseSpeed = maxDistance * (.0015 + eased * .105) * this.frameDelta / 16.667;
 
     ctx.fillStyle = "#030809";
     ctx.fillRect(0, 0, this.width, this.height);
@@ -167,7 +167,9 @@ export class MatrixRain {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, this.width, this.height);
     // Expanding perspective gates give the tunnel depth as the camera accelerates.
-    const travel = elapsed * .00014 + Math.pow(rampProgress, 3) * .36;
+    // Integral of the speed curve: gates keep their top speed after the ramp.
+    const cruise = Math.max(0, elapsed - this.diveRampMs) / this.diveRampMs;
+    const travel = elapsed * .0001 + .95 * Math.pow(rampProgress, 4) + 3.8 * cruise;
     for (let gate = 0; gate < 5; gate++) {
       const depth = (gate / 5 + travel) % 1;
       const radius = 18 + depth * depth * maxDistance * 1.25;
@@ -181,7 +183,7 @@ export class MatrixRain {
     ctx.textBaseline = "middle";
 
     for (const p of this.diveParticles) {
-      p.distance += baseSpeed * (0.15 + p.distance / maxDistance);
+      p.distance += baseSpeed * (0.2 + 1.4 * p.distance / maxDistance);
       if (p.distance > maxDistance) {
         p.distance = maxDistance * .035;
         p.angle = Math.random() * Math.PI * 2;
@@ -190,7 +192,7 @@ export class MatrixRain {
       const t = p.distance / maxDistance;
       const x = cx + Math.cos(p.angle) * p.distance;
       const y = cy + Math.sin(p.angle) * p.distance;
-      const tail = Math.max(1, p.distance - (12 + eased * 290) * t);
+      const tail = Math.max(1, p.distance - maxDistance * (.012 + eased * .58) * t);
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(p.angle) * tail, cy + Math.sin(p.angle) * tail);
       ctx.lineTo(x, y);
