@@ -45,8 +45,8 @@ public/       manifest.json, service-worker.js, favicon.svg/ico, apple-touch-ico
     - デスクトップ起動ログの `Loading user session: <名前>... OK`(`DesktopView.bootAndShow(sessionUser)`)
     - M13 CORRELATION の `assessment.md`「出典」節 —「同一の外部協力者(handle: <名前>)から報告された」(`createCorpsecFusionFileSystem(playerName)`。SSH 時に `ctx.gameState.data.playerName` を渡す)
     - ショック後に出現する CONTROL ログの最終行 —「subject resumed. profile alias: <名前>.」(`controlSessionLog(playerName)`)。P960 内部用語では SUBJECT=主人公 / OPERATOR=外部制御側なので、入力名は operator ではなく subject の profile alias として載る(True 後の再読で用語矛盾にならないため)
-- **タイトルのビジュアル（2026-09-08更新）**: 黒と淡いグリーンの二段ロゴ、細い円弧、周辺に流れる控えめなコード背景を採用。ボタンはキーボードフォーカスを明示し、スマートフォン縦画面・横画面に対応する。
-- CONTINUE / NEW GAME どちらからも、約2.15秒の潜り込み演出を再生する。ロゴが奥へ収束し、円弧が広がり、細い光跡と小さな文字片が中心から加速する（約1550ms）。続く600msの暗転で、NEW GAMEは識別名入力、CONTINUEは復元へ接続する。Canvasは描画密度を最大2倍に対応し、加速量をフレーム間隔で補正する。`prefers-reduced-motion: reduce` では背景アニメーションと潜り込みを省略する。
+- **タイトルのビジュアル（2026-09-08更新）**: 従来の一行・等幅ロゴとネオングリーンの発光を軸に、CRT走査線と流れるコード背景を重ねたサイバーパンク調。ボタンはキーボードフォーカスを明示し、スマートフォン縦画面・横画面に対応する。
+- CONTINUE / NEW GAME どちらからも、約2.15秒の潜り込み演出を再生する。ロゴが奥へ収束し、緑とシアンの光跡300本、小さな文字片、奥行きのあるリングが中心から加速する（約1550ms）。続く600msの暗転で、NEW GAMEは識別名入力、CONTINUEは復元へ接続する。Canvasは描画密度を最大2倍に対応し、加速量をフレーム間隔で補正する。`prefers-reduced-motion: reduce` では背景アニメーションと潜り込みを省略する。
 - 続いて **デスクトップ画面**(`src/ui/desktopView.ts`)が表示される。「LOKI OS v3.1.4 booting...」のような簡易ブート文言が数行流れた後(`DesktopView.bootAndShow`)、PCのデスクトップのようにアイコン(**MAIL / CHAT / BANK / NEWS / TRAINING**)とタスクバー(常時更新される時計付き)が現れる。**PCが起動する感じ**を演出するための画面で、まだ何のアプリも開いていない状態を表す。ブート文言のオーバーレイは`pointer-events: none`にしてあり、表示中でも下のアイコンへのタップは妨げない。
 - デスクトップの「MAIL」アイコンをタップすると、そこで初めて今までの **MAIL**(受信トレイ)アプリ画面に切り替わる。一般的なメールアプリを模したUI(送信者アイコン・件名・プレビュー・時刻、未読は太字)で、各ミッションが1通のメールとして届く。
 - メールを開くと本文(依頼内容のストーリー)が表示され、本文中の「▶ ミッション開始」リンクをクリックするとミッションを受諾できる。受信トレイは一般的なメールアプリと同様、**新しいメールが上にくる順**で並ぶ(`MailView`が`mail.displayOrder`で降順ソート。表示用の`mail.timestamp`文字列とは独立管理、詳細は後述)。

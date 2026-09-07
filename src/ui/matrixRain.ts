@@ -27,7 +27,7 @@ export class MatrixRain {
   private readonly fontSize = 16;
   private readonly frameIntervalMs = 60;
   private readonly divingFrameIntervalMs = 16;
-  private readonly diveParticleCount = 170;
+  private readonly diveParticleCount = 300;
   /** 速度が最高潮に達するまでの時間。急に始まった感じにならないよう、ゆっくり立ち上げる。 */
   private readonly diveRampMs = 1200;
   private readonly reducedMotion: boolean;
@@ -157,15 +157,26 @@ export class MatrixRain {
     const elapsed = performance.now() - this.diveStartTime;
     const rampProgress = Math.min(1, elapsed / this.diveRampMs);
     const eased = rampProgress * rampProgress; // ease-in: 急に始まらず、じわっと加速する
-    const baseSpeed = (0.8 + eased * 32) * this.frameDelta / 16.667;
+    const baseSpeed = (1.2 + eased * 46) * this.frameDelta / 16.667;
 
     ctx.fillStyle = "#030809";
     ctx.fillRect(0, 0, this.width, this.height);
     const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxDistance * .65);
-    glow.addColorStop(0, `rgba(111, 186, 153, ${.06 + eased * .1})`);
+    glow.addColorStop(0, `rgba(36, 239, 143, ${.1 + eased * .2})`);
     glow.addColorStop(1, "rgba(3, 8, 9, 0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, this.width, this.height);
+    // Expanding perspective gates give the tunnel depth as the camera accelerates.
+    const travel = elapsed * .00014 + Math.pow(rampProgress, 3) * .36;
+    for (let gate = 0; gate < 5; gate++) {
+      const depth = (gate / 5 + travel) % 1;
+      const radius = 18 + depth * depth * maxDistance * 1.25;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, radius, radius * .68, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(45, 235, 167, ${Math.sin(depth * Math.PI) * (.1 + eased * .18)})`;
+      ctx.lineWidth = .7 + depth;
+      ctx.stroke();
+    }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -179,17 +190,18 @@ export class MatrixRain {
       const t = p.distance / maxDistance;
       const x = cx + Math.cos(p.angle) * p.distance;
       const y = cy + Math.sin(p.angle) * p.distance;
-      const tail = Math.max(1, p.distance - (8 + eased * 180) * t);
+      const tail = Math.max(1, p.distance - (12 + eased * 290) * t);
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(p.angle) * tail, cy + Math.sin(p.angle) * tail);
       ctx.lineTo(x, y);
-      ctx.strokeStyle = `rgba(148, 207, 182, ${Math.min(.7, t * .7)})`;
-      ctx.lineWidth = .5 + t * .9;
+      const color = p.angle % 1.1 < .16 ? "56, 213, 255" : "70, 255, 145";
+      ctx.strokeStyle = `rgba(${color}, ${Math.min(.9, .12 + t * .9)})`;
+      ctx.lineWidth = .6 + t * 1.5;
       ctx.stroke();
       // Small fragments keep the data-space identity without oversized glyphs.
       if (p.angle % .7 < .12) {
         ctx.font = `${8 + t * 5}px monospace`;
-        ctx.fillStyle = `rgba(176, 218, 193, ${t * .6})`;
+        ctx.fillStyle = `rgba(174, 255, 207, ${t * .85})`;
         ctx.fillText(p.glyph, x, y);
       }
     }
