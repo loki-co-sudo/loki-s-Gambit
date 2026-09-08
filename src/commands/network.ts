@@ -31,7 +31,6 @@ export const nmap: Command = {
     {
       label: "対象IP",
       getChoices: (ctx) => (ctx.training ? trainingChoices(ctx, "nmap") : discoveredHostIps(ctx)),
-      allowFreeText: true,
     },
   ],
   async run(args, ctx) {

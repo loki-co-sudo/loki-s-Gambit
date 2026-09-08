@@ -9,9 +9,26 @@ export interface HostSession {
 
 export class SessionState {
   private stack: HostSession[];
+  /**
+   * `ls -a` で隠しエントリ(ドット始まり)を表示したディレクトリの集合（`hostname:絶対パス` でキー）。
+   * パーツ選択UIのファイル/ディレクトリ候補は、実シェルの `ls` 既定に合わせて通常は隠しを出さず、
+   * そのディレクトリで一度 `ls -a` すると以降は候補にも出す（`docs/07` の自発的な隠し探索を尊重）。
+   * `resetToBase()`（ミッション切り替え）でクリアする。セーブには持ち越さない。
+   */
+  private hiddenRevealed = new Set<string>();
 
   constructor(localVfs: VirtualFileSystem, opts?: { hostname?: string }) {
     this.stack = [{ hostname: opts?.hostname ?? "kali", user: "user", isRoot: false, vfs: localVfs }];
+  }
+
+  /** `ls -a` が実行されたディレクトリ（絶対パス）を「隠しも表示済み」として記録する。 */
+  revealHidden(absPath: string): void {
+    this.hiddenRevealed.add(`${this.current.hostname}:${absPath}`);
+  }
+
+  /** そのディレクトリ（絶対パス）で既に `ls -a` 済みか。 */
+  isHiddenRevealed(absPath: string): boolean {
+    return this.hiddenRevealed.has(`${this.current.hostname}:${absPath}`);
   }
 
   get current(): HostSession {
@@ -49,6 +66,7 @@ export class SessionState {
       // baseだけになるまでpopし続ける(popHostは1件のみの時false)。
     }
     this.stack[0].vfs.resetCwd();
+    this.hiddenRevealed.clear();
   }
 
   becomeRoot(): void {

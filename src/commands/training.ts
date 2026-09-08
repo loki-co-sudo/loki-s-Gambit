@@ -22,10 +22,9 @@ export const report: Command = {
   usage: "report <answer>",
   parts: [
     {
+      // 自由入力はやめ、ドリル中に画面で見たトークンから選ばせる(コマンド欄の手打ちに頼らない)。
       label: "答え",
-      getChoices: () => [],
-      allowFreeText: true,
-      freeTextPlaceholder: "見つけた答えを入力",
+      getChoices: (ctx) => ctx.training?.discoveredAnswers ?? [],
     },
   ],
   run(args, ctx) {

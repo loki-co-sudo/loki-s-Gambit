@@ -25,12 +25,21 @@ export interface BuilderCommand {
   slots: BuilderSlot[];
 }
 
-/** 「ターゲット」タブに表示する、ここまでに判明した対象の一覧(2026-07-31新設)。 */
+/**
+ * 「ターゲット」タブに表示する、ここまでに「目にした」対象の一覧(2026-07-31、2026-09-08拡張)。
+ * コマンドを選択中なら、チップのタップで空きスロットへそのまま入る。
+ */
 export interface BuilderTargets {
   /** ミッションメールの本文やcat結果などで一度でも見せたホストIP。 */
   ips: string[];
   /** 現在地の子ディレクトリ名(cd/lsの候補と同じ)。 */
   dirs: string[];
+  /** 現在地のファイル名(catの候補と同じ)。 */
+  files: string[];
+  /** submit の解答候補のうち、画面に一度でも表示されたもの(受注中ミッション分に絞る)。 */
+  answers: string[];
+  /** ssh/su のパスワードのうち、メール本文やcat等で一度でも表示されたもの。 */
+  credentials: string[];
 }
 
 export interface CommandBuilderOptions {
@@ -55,9 +64,6 @@ export class CommandBuilder {
   private selectedName: string | null = null;
   private slotChoice: (string | null)[] = [];
   private slotFreeText: string[] = [];
-  /** コマンド一覧の検索クエリ(2026-07-27新設)。実測で「目的のコマンドをスクロールして
-   *  探す手間」が確認されたため、名前・説明文の部分一致でその場で絞り込めるようにする。 */
-  private searchQuery = "";
 
   private previewEl: HTMLElement | null = null;
 
@@ -87,13 +93,13 @@ export class CommandBuilder {
 
     if (this.selectedCategory === TARGET_CATEGORY) {
       this.previewEl = null;
-      wrapper.appendChild(this.renderTargetPanel(targets ?? { ips: [], dirs: [] }));
+      wrapper.appendChild(
+        this.renderTargetPanel(targets ?? { ips: [], dirs: [], files: [], answers: [], credentials: [] }),
+      );
       this.opts.container.appendChild(wrapper);
       this.updatePreview();
       return;
     }
-
-    wrapper.appendChild(this.renderSearchRow());
 
     const cmdList = document.createElement("div");
     cmdList.className = "command-builder__commands";
@@ -118,15 +124,30 @@ export class CommandBuilder {
     this.updatePreview();
   }
 
-  /** 「ターゲット」タブの中身。コマンドの組み立てとは独立した、発見済み対象の閲覧専用パネル
-   *  (2026-07-31新設)。値をクリックしてもスロットには入らない、あくまで一覧表示。 */
+  /**
+   * 「ターゲット」タブ。メール・ディレクトリ探索・ファイル閲覧などで「目にした」対象をまとめて置く。
+   * コマンドを選択中なら、チップのタップでそのコマンドの最初の空きスロットへ値が入る
+   * (2026-09-08、手打ちに頼らない入力への集約)。未選択なら一覧表示のみ。
+   */
   private renderTargetPanel(targets: BuilderTargets): HTMLElement {
     const panel = document.createElement("div");
     panel.className = "command-builder__target-panel";
 
+    const spec = this.selectedName ? this.specs.find((s) => s.name === this.selectedName) : undefined;
+
+    const note = document.createElement("div");
+    note.className = "command-builder__target-note";
+    note.textContent = spec
+      ? `選択中: ${spec.name} — 値をタップすると空いている枠に入ります`
+      : "先にコマンドを選ぶと、ここの値をタップで枠に入れられます";
+    panel.appendChild(note);
+
     const groups: { label: string; values: string[] }[] = [
       { label: "IPアドレス", values: targets.ips },
       { label: "ディレクトリ(現在地)", values: targets.dirs },
+      { label: "ファイル(現在地)", values: targets.files },
+      { label: "認証情報(確認済み)", values: targets.credentials },
+      { label: "解答候補(画面で見た値)", values: targets.answers },
     ];
 
     for (const group of groups) {
@@ -147,10 +168,15 @@ export class CommandBuilder {
         row.appendChild(empty);
       } else {
         for (const value of group.values) {
-          const badge = document.createElement("span");
-          badge.className = "cb-chip cb-chip--target";
-          badge.textContent = value;
-          row.appendChild(badge);
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "cb-chip cb-chip--target";
+          chip.textContent = value;
+          chip.disabled = !spec;
+          if (spec) {
+            chip.addEventListener("click", () => this.fillFromTarget(spec, value));
+          }
+          row.appendChild(chip);
         }
       }
       section.appendChild(row);
@@ -158,6 +184,20 @@ export class CommandBuilder {
     }
 
     return panel;
+  }
+
+  /** ターゲットタブのチップから、選択中コマンドの「最初の空きスロット」へ値を入れる。
+   *  空きが無ければ最後のスロットを上書きする。入れたらそのコマンドのカテゴリタブへ戻す。 */
+  private fillFromTarget(spec: BuilderCommand, value: string): void {
+    if (spec.slots.length === 0) return;
+    let idx = spec.slots.findIndex(
+      (_, i) => !this.slotFreeText[i]?.trim() && !this.slotChoice[i],
+    );
+    if (idx === -1) idx = spec.slots.length - 1;
+    this.slotChoice[idx] = value;
+    this.slotFreeText[idx] = "";
+    this.selectedCategory = spec.category;
+    this.render();
   }
 
   reset(): void {
@@ -179,10 +219,14 @@ export class CommandBuilder {
 
   private selectCategory(category: string): void {
     if (this.selectedCategory === category) return;
+    // 「ターゲット」タブとの行き来では選択中コマンドを保持する(タブでスロットを埋めて戻れるように)。
+    const keepSelection = category === TARGET_CATEGORY || this.selectedCategory === TARGET_CATEGORY;
     this.selectedCategory = category;
-    this.selectedName = null;
-    this.slotChoice = [];
-    this.slotFreeText = [];
+    if (!keepSelection) {
+      this.selectedName = null;
+      this.slotChoice = [];
+      this.slotFreeText = [];
+    }
     this.render();
   }
 
@@ -200,32 +244,10 @@ export class CommandBuilder {
     return tabs;
   }
 
-  private renderSearchRow(): HTMLElement {
-    const row = document.createElement("div");
-    row.className = "command-builder__search-row";
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "command-builder__search-input";
-    input.placeholder = "コマンド名で検索...";
-    input.value = this.searchQuery;
-    input.addEventListener("input", () => {
-      this.searchQuery = input.value;
-      const cmdList = this.opts.container.querySelector(".command-builder__commands");
-      if (cmdList instanceof HTMLElement) {
-        const categories = [...new Set(this.specs.map((s) => s.category))];
-        this.renderCommandList(cmdList, categories);
-      }
-    });
-    row.appendChild(input);
-    return row;
-  }
-
   private renderCommandList(container: HTMLElement, categories: string[]): void {
     container.replaceChildren();
-    const q = this.searchQuery.trim().toLowerCase();
     const visibleSpecs = this.specs
       .filter((s) => categories.length <= 1 || s.category === this.selectedCategory)
-      .filter((s) => !q || s.name.toLowerCase().includes(q) || s.summary.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (visibleSpecs.length === 0) {
       const empty = document.createElement("div");
@@ -290,12 +312,12 @@ export class CommandBuilder {
       });
       chipsRow.appendChild(chip);
     }
-    // 自由入力を許さないスロットで候補がまだ1つもない場合(2026-07-31新設、submit用)、
-    // 何も表示されず手詰まりに見えてしまうため、ターゲットタブの空状態と同じ見た目でヒントを出す。
+    // 自由入力を許さないスロットで候補がまだ1つもない場合、何も表示されず手詰まりに見えるため、
+    // ターゲットタブの空状態と同じ見た目でヒントを出す(探索して値を画面に出せば候補に載る)。
     if (slot.choices.length === 0 && !slot.allowFreeText) {
       const empty = document.createElement("span");
       empty.className = "command-builder__target-empty";
-      empty.textContent = "まだ提出できる情報が揃っていない";
+      empty.textContent = "選べる候補がまだありません(探索で見つけた値がここに出ます)";
       chipsRow.appendChild(empty);
     }
     group.appendChild(chipsRow);

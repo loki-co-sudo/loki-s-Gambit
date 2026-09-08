@@ -19,7 +19,6 @@ export const ssh: Command = {
     {
       label: "接続先(user@IP)",
       getChoices: (ctx) => discoveredHostIps(ctx).map((ip) => `user@${ip}`),
-      allowFreeText: true,
     },
   ],
   async run(args, ctx) {
@@ -83,7 +82,6 @@ export const sudo: Command = {
     {
       label: "実行内容",
       getChoices: () => ["-l", "find . -exec /bin/sh \\;"],
-      allowFreeText: true,
       raw: true,
     },
   ],
@@ -174,7 +172,6 @@ export const hydra: Command = {
         ctx.training
           ? trainingChoices(ctx, "hydra")
           : discoveredHostIps(ctx).map((ip) => `-l user -P /usr/share/wordlists/rockyou-mini.txt ssh://${ip}`),
-      allowFreeText: true,
       raw: true,
     },
   ],

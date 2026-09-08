@@ -1,16 +1,34 @@
 import { Command, CommandContext } from "../shell/context";
 
-/** ターゲットタブ(commandBuilder)からも参照するため、現在地の子ディレクトリ一覧としてexportする。 */
-export function dirNames(ctx: CommandContext): string[] {
-  const result = ctx.session.vfs.list(".");
-  if (!result.ok) return [];
-  return result.entries.filter((n) => n.type === "dir" && !n.name.startsWith(".")).map((n) => n.name);
+/** `resolvePath` の結果（セグメント配列）を絶対パス文字列にする。ルートは "/"。 */
+function absPath(ctx: CommandContext, path: string): string {
+  return "/" + ctx.session.vfs.resolvePath(path).join("/");
 }
 
-function fileNames(ctx: CommandContext): string[] {
+/** 現在地でこれまでに `ls -a` して隠しエントリを表示済みか（パーツ選択の候補出し分けに使う）。 */
+function hiddenVisible(ctx: CommandContext): boolean {
+  return ctx.session.isHiddenRevealed(absPath(ctx, "."));
+}
+
+/**
+ * ターゲットタブ(commandBuilder)からも参照するため、現在地の子ディレクトリ一覧としてexportする。
+ * 隠し（ドット始まり）は既定で除外。`includeHidden`（現在地で `ls -a` 済み）のときだけ含める。
+ */
+export function dirNames(ctx: CommandContext, includeHidden = false): string[] {
   const result = ctx.session.vfs.list(".");
   if (!result.ok) return [];
-  return result.entries.filter((n) => n.type === "file" && !n.name.startsWith(".")).map((n) => n.name);
+  return result.entries
+    .filter((n) => n.type === "dir" && (includeHidden || !n.name.startsWith(".")))
+    .map((n) => n.name);
+}
+
+/** 同上、現在地のファイル一覧。 */
+export function fileNames(ctx: CommandContext, includeHidden = false): string[] {
+  const result = ctx.session.vfs.list(".");
+  if (!result.ok) return [];
+  return result.entries
+    .filter((n) => n.type === "file" && (includeHidden || !n.name.startsWith(".")))
+    .map((n) => n.name);
 }
 
 export const ls: Command = {
@@ -19,9 +37,13 @@ export const ls: Command = {
   usage: "ls [-a] [path]",
   parts: [
     {
+      label: "オプション(隠しファイルも表示する場合は -a、省略可)",
+      getChoices: () => ["-a"],
+      optional: true,
+    },
+    {
       label: "対象ディレクトリ(省略可)",
-      getChoices: (ctx) => ["..", ...dirNames(ctx)],
-      allowFreeText: true,
+      getChoices: (ctx) => ["..", ...dirNames(ctx, hiddenVisible(ctx))],
       optional: true,
     },
   ],
@@ -33,6 +55,8 @@ export const ls: Command = {
       ctx.printError(result.error);
       return;
     }
+    // `ls -a` したディレクトリは以降パーツ選択の候補にも隠しエントリを出す(自発的な隠し探索を尊重)。
+    if (showAll) ctx.session.revealHidden(absPath(ctx, target));
     const names = result.entries
       .map((n) => (n.type === "dir" ? `${n.name}/` : n.name))
       .filter((n) => showAll || !n.startsWith("."))
@@ -49,8 +73,7 @@ export const cd: Command = {
   parts: [
     {
       label: "移動先",
-      getChoices: (ctx) => ["..", ...dirNames(ctx)],
-      allowFreeText: true,
+      getChoices: (ctx) => ["..", ...dirNames(ctx, hiddenVisible(ctx))],
     },
   ],
   run(args, ctx) {
@@ -75,8 +98,7 @@ export const cat: Command = {
   parts: [
     {
       label: "ファイル",
-      getChoices: (ctx) => fileNames(ctx),
-      allowFreeText: true,
+      getChoices: (ctx) => fileNames(ctx, hiddenVisible(ctx)),
     },
   ],
   run(args, ctx) {
@@ -125,15 +147,19 @@ export const grep: Command = {
       optional: true,
     },
     {
+      // 検索パターンだけは自由入力を残す(調べる語はメモや本文から読み取るもので、
+      // 固定リストにも「見た値」にも収まらないため。Hiro 指示 2026-09-08)。
       label: "検索パターン",
       getChoices: () => COMMON_GREP_PATTERNS,
       allowFreeText: true,
-      freeTextPlaceholder: "例: 192.168",
+      freeTextPlaceholder: "例: HANDOVER",
     },
     {
       label: "対象ファイル/ディレクトリ",
-      getChoices: (ctx) => [...fileNames(ctx), ...dirNames(ctx)],
-      allowFreeText: true,
+      getChoices: (ctx) => [
+        ...fileNames(ctx, hiddenVisible(ctx)),
+        ...dirNames(ctx, hiddenVisible(ctx)),
+      ],
     },
   ],
   run(args, ctx) {

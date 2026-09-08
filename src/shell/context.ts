@@ -33,6 +33,12 @@ export interface TrainingRuntime {
   drill: TrainingDrill;
   /** 正解報告(report)が成功した時に呼ばれる。TrainingConsole側の完了演出をトリガーする。 */
   onSolved: () => void;
+  /**
+   * ドリル中に画面へ表示された「答えになり得るトークン」(ポート番号・パス・パスワード等)。
+   * `report` のパーツ選択候補に使う(TRAINING は `gameState` を持たないため専用に持つ)。
+   * TrainingConsole が出力行を走査して積む。
+   */
+  discoveredAnswers: string[];
 }
 
 export interface CommandContext extends TerminalIO {

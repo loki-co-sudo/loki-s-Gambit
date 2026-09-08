@@ -19,10 +19,8 @@ export const trace: Command = {
   parts: [
     {
       label: "特徴",
-      // 観測済みでまだ控えていないトークンだけを候補に出す(パーツ選択モード)。
+      // 観測済みでまだ控えていないトークンだけを候補に出す(パーツ選択モード、自由入力なし)。
       getChoices: (ctx) => (ctx.gameState ? pendingTraceArtifacts(ctx.gameState) : []),
-      allowFreeText: true,
-      freeTextPlaceholder: "気づいた特徴",
     },
   ],
   run(args, ctx) {

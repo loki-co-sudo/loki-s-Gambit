@@ -5,6 +5,7 @@ import { ChatManager } from "../missions/chatManager";
 import { MissionManager } from "../missions/missionManager";
 import type { CommandContext } from "../shell/context";
 import { SessionState } from "../shell/session";
+import { report } from "../commands/training";
 import { TrainingManager } from "../missions/trainingManager";
 import { createInitialGameStateData, GameState } from "../state/gameState";
 import { Terminal } from "./terminal";
@@ -303,5 +304,23 @@ describe("スマホ幅の TRAINING コンソールも同じ制約が働く", () 
 
     expect(h.modeToggle.hidden).toBe(false);
     expect(h.screen.querySelector(".training-hint-row__fill-btn")).toBeTruthy();
+  });
+
+  it("report の答え候補は、ドリル中に画面へ出たトークンから拾う(自由入力なし)", () => {
+    setViewport(true);
+    const h = makeTrainingConsole();
+    h.console.start(h.training.drills[0], () => {});
+    const ctx = (h.console as unknown as { ctx: CommandContext }).ctx;
+
+    // report のスロットに自由入力欄は無い。
+    expect(report.parts!.some((s) => s.allowFreeText)).toBe(false);
+    expect(report.parts![0].getChoices(ctx)).not.toContain("8080/tcp");
+
+    // ツール出力が画面に出ると、答えになり得るトークンが候補に載る。
+    ctx.print("PORT   STATE SERVICE");
+    ctx.print("8080/tcp open  http-proxy");
+    const choices = report.parts![0].getChoices(ctx);
+    expect(choices).toContain("8080/tcp");
+    expect(choices).not.toContain("open"); // 一般語は拾わない
   });
 });

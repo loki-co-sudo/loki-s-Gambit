@@ -1,5 +1,5 @@
 import { COMMANDS } from "../commands";
-import { dirNames } from "../commands/basic";
+import { dirNames, fileNames } from "../commands/basic";
 import { BankManager } from "../missions/bankManager";
 import { ChatManager } from "../missions/chatManager";
 import { Mission, MissionManager } from "../missions/missionManager";
@@ -399,7 +399,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       usage: cmd.usage,
       category: cmd.category === "tool" ? "ツール" : "標準コマンド",
       slots: (
-        cmd.parts ?? [{ label: "引数(任意)", getChoices: () => [], allowFreeText: true, optional: true }]
+        // parts 未定義のコマンドは引数なしで実行するだけ(自由入力欄は出さない)。
+        cmd.parts ?? [{ label: "引数(任意)", getChoices: () => [], optional: true }]
       ).map((slot) => ({
         label: slot.label,
         choices: slot.getChoices(this.ctx),
@@ -412,9 +413,20 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   protected buildTargets(): BuilderTargets {
+    const data = this.ctx.gameState?.data;
+    const hidden = this.session.isHiddenRevealed("/" + this.session.vfs.resolvePath(".").join("/"));
+    // 解答候補は submit コマンドの getChoices と同じ絞り込み(受注中・未完了・報告前のプール ∩ 発見済み)。
+    const submitPool = new Set(
+      this.missions.missions
+        .filter((m) => m.accepted && !m.completed && !m.reportReady && m.submit)
+        .flatMap((m) => [m.submit!.answer, ...(m.submit!.decoys ?? [])]),
+    );
     return {
-      ips: this.ctx.gameState?.data.discoveredIps ?? [],
-      dirs: dirNames(this.ctx),
+      ips: data?.discoveredIps ?? [],
+      dirs: dirNames(this.ctx, hidden),
+      files: fileNames(this.ctx, hidden),
+      answers: (data?.discoveredAnswers ?? []).filter((v) => submitPool.has(v)),
+      credentials: data?.discoveredCredentials ?? [],
     };
   }
 

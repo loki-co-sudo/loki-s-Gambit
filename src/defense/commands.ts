@@ -124,7 +124,6 @@ export const kill: DefenseCommand = {
       label: "対象PID",
       getChoices: (ctx) =>
         ctx.engine.processes.filter((p) => p.discovered && !p.killed).map((p) => String(p.pid)),
-      allowFreeText: true,
     },
   ],
   run(args, ctx) {
@@ -159,7 +158,6 @@ export const block: DefenseCommand = {
       label: "対象IP",
       getChoices: (ctx) =>
         ctx.engine.connections.filter((c) => c.discovered && !c.blocked).map((c) => c.remoteIp),
-      allowFreeText: true,
     },
   ],
   run(args, ctx) {
@@ -194,7 +192,6 @@ export const remove: DefenseCommand = {
       label: "対象エントリ",
       getChoices: (ctx) =>
         ctx.engine.persistence.filter((p) => p.discovered && !p.removed).map((p) => p.id),
-      allowFreeText: true,
     },
   ],
   run(args, ctx) {

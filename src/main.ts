@@ -22,7 +22,9 @@ import { SessionState } from "./shell/session";
 import {
   decayDetectionGauge,
   GameState,
+  recordDiscoveredAnswers,
   recordDiscoveredCredentials,
+  recordDiscoveredIps,
   resolveEnding,
 } from "./state/gameState";
 import { advanceGarethArrest, lockRoute, recordGarethSkip } from "./state/routeDecision";
@@ -1442,10 +1444,17 @@ function main(): void {
   (missionId) => {
     const m = missions.missions.find((x) => x.id === missionId);
     if (!m) return;
-    // 依頼メールを開いた = 本文に書かれた接続情報を「確認済み」にする。スマホ幅などで
-    // ssh のパスワードをタップで選べるようにするための候補(`discoveredCredentials`)。
-    // MAIL 画面で本文を読んだだけでは TERMINAL の scanLine を通らないため、ここでも拾う。
-    for (const line of m.mail.body) recordDiscoveredCredentials(gameState, line);
+    // 依頼メールを開いた = 本文に書かれた値を「目にした」ものとして記録する。手打ちを封じた
+    // パーツ選択で ssh 接続先・パスワード・submit 解答をタップで選べるようにするため。
+    // MAIL 画面で本文を読んだだけでは TERMINAL の scanLine を通らないので、ここでも拾う。
+    const answerPool = missions.missions
+      .filter((x) => x.submit)
+      .flatMap((x) => [x.submit!.answer, ...(x.submit!.decoys ?? [])]);
+    for (const line of m.mail.body) {
+      recordDiscoveredCredentials(gameState, line);
+      recordDiscoveredIps(gameState, line);
+      recordDiscoveredAnswers(gameState, line, answerPool);
+    }
     if (!m.onMailOpen || m.mailOpenEffectFired) {
       if (gameStarted) saveManager.scheduleSave();
       return;

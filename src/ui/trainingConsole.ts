@@ -34,10 +34,21 @@ export interface TrainingConsoleElements extends ConsoleBaseElements {
  * 再利用しつつ、セッション・ミッション状態はストーリーから完全に独立させた専用コンソール
  * (DefenseConsoleと同様、TERMINALとは別の専用ウィンドウとして振る舞う)。
  */
+/** 「答えになり得る」トークンの抽出。数字を含む / パス / 6文字以上、を目安に拾う
+ *  (nmap の "tcp"/"open" のような一般語を弾きつつ、ポート番号・パス・パスワードは残す)。 */
+function extractAnswerTokens(line: string): string[] {
+  const raw = line.match(/[A-Za-z0-9][A-Za-z0-9._/:@#-]{1,}/g) ?? [];
+  return raw
+    .map((t) => t.replace(/[.,:;)\]]+$/, ""))
+    .filter((t) => t.length >= 2 && (/\d/.test(t) || t.includes("/") || t.length >= 6));
+}
+
 export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
   private ctx: CommandContext | null = null;
   private drill: TrainingDrill | null = null;
   private onFinish: (() => void) | null = null;
+  /** ドリル中に画面へ出た「答え候補」トークン(`report` のパーツ選択候補、`ctx.training` 経由で参照)。 */
+  private discoveredAnswers: string[] = [];
 
   constructor(
     el: TrainingConsoleElements,
@@ -54,21 +65,38 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     this.el.resultOverlayEl.replaceChildren();
     this.el.titleEl.textContent = `training-range: ${drill.tool}`;
 
+    this.discoveredAnswers = [];
     const session = new SessionState(createTrainingRangeFileSystem(), { hostname: "training-range" });
+    const scan = (line: string): void => {
+      for (const token of extractAnswerTokens(line)) {
+        if (!this.discoveredAnswers.includes(token)) this.discoveredAnswers.push(token);
+      }
+      // 直近40件に丸める(古い出力の候補が延々と残らないように)。
+      if (this.discoveredAnswers.length > 40) this.discoveredAnswers.splice(0, this.discoveredAnswers.length - 40);
+    };
     this.ctx = {
       session,
       missions: new MissionManager(),
       chat: new ChatManager(),
       bank: new BankManager(),
-      print: (line = "") => this.print(line),
+      print: (line = "") => {
+        this.print(line);
+        scan(line);
+      },
       // TRAININGはストーリーから独立(gameStateを持たない)ため、証拠観測は行わず表示のみ。
-      printContent: (line = "") => this.print(line),
-      printError: (line = "") => this.printError(line),
+      printContent: (line = "") => {
+        this.print(line);
+        scan(line);
+      },
+      printError: (line = "") => {
+        this.printError(line);
+        scan(line);
+      },
       clear: () => this.clearScreen(),
       // TRAININGモードのコマンド(nmap/gobuster/hydra/ls/cd/cat/pwd/clear/report)は
       // パスワード入力等の対話を発生させないため、requestLineは呼ばれない想定。
       requestLine: () => Promise.resolve(""),
-      training: { drill, onSolved: () => this.finish() },
+      training: { drill, onSolved: () => this.finish(), discoveredAnswers: this.discoveredAnswers },
     };
     this.updatePromptLabel();
 
