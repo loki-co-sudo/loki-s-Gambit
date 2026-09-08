@@ -22,6 +22,16 @@ export class ChatView {
     private readonly onSequenceAdvanced: () => void = () => {},
   ) {}
 
+  /** スマホの「戻る」スワイプ用。チャンネルを開いていれば一覧へ戻して true、既に一覧なら false。 */
+  goBack(): boolean {
+    if (this.selectedId) {
+      this.selectedId = null;
+      this.render();
+      return true;
+    }
+    return false;
+  }
+
   render(): void {
     const detailId = this.selectedId;
     // replaceChildren はスクロール位置をリセットするので、更新前に状態を控える。

@@ -447,6 +447,7 @@ MAILから「訓練: インシデントレスポンス」を受諾すると、�
 
 ## モバイル対応
 
+- **スマホ幅では画面左端からの右スワイプで「戻る」(2026-09-08)**: MAIL/CHAT/BANK/NEWS/TRAINING の背景画面でのみ有効。左端 40px 以内から始まり右へ 64px 以上動く、縦より横が優勢なスワイプで発火する(`main.ts` の `.app-body` の touch ハンドラ、`isNarrowViewport()` のときだけ)。挙動: MAIL/CHAT で詳細(メール本文 / チャンネル)を開いていれば一覧へ戻す(`MailView.goBack` / `ChatView.goBack`)、既に一覧、または BANK/NEWS/TRAINING なら MAIL(ホーム)へ。TERMINAL/防御/トレーニングコンソール表示中は無効(それぞれ独自のドラッグ・退出操作があるため)。スワイプ直後に発火する `click`(メール行タップ等)は capture フェーズで1回だけ握りつぶす。縦スクロール中は途中でトラッキングを打ち切る。
 - 画面下部に入力欄とショートカットボタン（Tab補完 / Ctrl+C / ls / cd / cat / grep / nmap / ssh / sudo -l / submit / clear）を固定配置
 - **TERMINAL/防御コンソールを開いた直後は入力欄にフォーカスを当てない**(`Terminal.start`/`DefenseConsole.start`ではフォーカスしない、`showView`でも同様)。開いた瞬間にソフトキーボードがせり上がって画面が見づらくなるのを避けるため、実際にタップした時だけフォーカスする。ミッション0のy/nチュートリアル選択のように、開いた直後に`requestLine`(パスワード入力等)が走るケースも同様に扱えるよう、`Terminal.readLine`に`focusOnOpen`引数を用意している
 - 画面のどこをタップしても入力欄にフォーカスが移動(ただしパーツ選択モード中は入力欄がdisabledのため対象外)

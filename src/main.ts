@@ -42,7 +42,7 @@ import { MatrixRain } from "./ui/matrixRain";
 import { NewsView } from "./ui/newsView";
 import { renderShortcutBar } from "./ui/shortcutBar";
 import { Terminal } from "./ui/terminal";
-import { onNarrowViewportChange } from "./ui/viewport";
+import { isNarrowViewport, onNarrowViewportChange } from "./ui/viewport";
 import { ThoughtWindow } from "./ui/thoughtWindow";
 import { StaticNoiseOverlay } from "./ui/staticNoise";
 import { MissionClearOverlay, missionClearLabelFor } from "./ui/missionClearOverlay";
@@ -933,6 +933,8 @@ function main(): void {
     news: newsManager,
   });
   let gameStarted = false;
+  /** いま表示中のビュー。スマホの「戻る」スワイプの分岐に使う。 */
+  let currentView: ViewName = "mail";
   const helpView = new HelpView(helpOverlay, helpBody, helpCloseBtn, [...COMMANDS.values()]);
   const thoughts = new ThoughtWindow({ overlayEl: thoughtOverlay, screenEl: thoughtScreen });
   const staticNoise = new StaticNoiseOverlay(staticNoiseCanvas);
@@ -1147,6 +1149,7 @@ function main(): void {
   });
 
   function showView(view: ViewName): void {
+    currentView = view;
     // 防御中に他の画面へ移動した場合、バックグラウンドでキルチェーンが走り続けないよう停止する
     // (リタイアボタンを使わずMAIL/TERMINALタブで離れた場合の安全策)。
     if (view !== "defense") {
@@ -1467,6 +1470,91 @@ function main(): void {
     });
     if (gameStarted) saveManager.scheduleSave();
   },
+  );
+
+  // --- スマホ: 画面左端からの右スワイプで「戻る」 -----------------------------
+  // MAIL/CHAT/BANK/NEWS/TRAINING の背景画面でのみ有効。詳細を開いていれば一覧へ、
+  // 一覧なら MAIL(ホーム)へ戻す。TERMINAL/DEFENSE 等の浮き窓表示中は無効
+  // (それぞれ独自のドラッグ・退出操作を持つため干渉させない)。
+  const appBody = root.querySelector(".app-body") as HTMLElement;
+  const SWIPE_EDGE_PX = 40; // この px 以内から始まったスワイプだけを「戻る」候補にする
+  const SWIPE_MIN_PX = 64; // 右へこの px 以上動いたら発火
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  let swipeTracking = false;
+  let swipeJustFired = false;
+
+  function navigateBack(): void {
+    if (currentView === "mail") {
+      mail.goBack();
+    } else if (currentView === "chat") {
+      if (!chat.goBack()) showView("mail");
+    } else if (currentView === "bank" || currentView === "news" || currentView === "training") {
+      showView("mail");
+    }
+  }
+
+  const swipeEnabled = (): boolean =>
+    isNarrowViewport() &&
+    currentView !== "terminal" &&
+    currentView !== "defense" &&
+    currentView !== "training-console";
+
+  appBody.addEventListener(
+    "touchstart",
+    (e) => {
+      if (!swipeEnabled() || e.touches.length !== 1) {
+        swipeTracking = false;
+        return;
+      }
+      const t = e.touches[0];
+      swipeStartX = t.clientX;
+      swipeStartY = t.clientY;
+      swipeTracking = swipeStartX <= SWIPE_EDGE_PX;
+    },
+    { passive: true },
+  );
+  appBody.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!swipeTracking || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - swipeStartX;
+      const dy = t.clientY - swipeStartY;
+      // 縦方向が優勢ならスクロール意図とみなして中止する。
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) swipeTracking = false;
+    },
+    { passive: true },
+  );
+  appBody.addEventListener(
+    "touchend",
+    (e) => {
+      if (!swipeTracking) return;
+      swipeTracking = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - swipeStartX;
+      const dy = t.clientY - swipeStartY;
+      if (dx >= SWIPE_MIN_PX && dx > Math.abs(dy) * 1.5) {
+        navigateBack();
+        // このジェスチャ直後に発火する click(メール行タップ等)を1回だけ無視する。
+        swipeJustFired = true;
+        setTimeout(() => {
+          swipeJustFired = false;
+        }, 350);
+      }
+    },
+    { passive: true },
+  );
+  appBody.addEventListener(
+    "click",
+    (e) => {
+      if (swipeJustFired) {
+        swipeJustFired = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true, // capture: 各ビューのハンドラより先に握りつぶす
   );
 
   // ハンバーガーメニュー: 開閉トグル、メニュー内の項目タップ・メニュー外タップで閉じる。

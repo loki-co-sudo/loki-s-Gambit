@@ -49,6 +49,21 @@ export class MailView {
     }
   }
 
+  /** スマホの「戻る」スワイプ用。1階層戻れたら true(再描画済み)、既に一覧なら false。 */
+  goBack(): boolean {
+    if (this.reportPreviewId) {
+      this.reportPreviewId = null;
+      this.render();
+      return true;
+    }
+    if (this.selectedId) {
+      this.selectedId = null;
+      this.render();
+      return true;
+    }
+    return false;
+  }
+
   /** 受信トレイのゲーティング判定。判定ロジック本体は `MissionManager.isInboxVisible` に
    *  一本化しており(fixメモ D-2)、TERMINAL の `missions` コマンドと同じ結果になる。 */
   private isVisible(missionId: string): boolean {
