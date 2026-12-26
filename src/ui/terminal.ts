@@ -226,6 +226,9 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
 ];
 
+/** 結果が出てから次の案内を出すまでの間。続けて出すと結果が案内に埋もれる。 */
+const GUIDE_DELAY_MS = 900;
+
 /** スマホ幅の一覧で先頭に出すコマンド。調査の流れ(見る → 移動 → 読む → 探す → 接続 → 報告)の順。 */
 const PRIMARY_COMMANDS = ["ls", "cd", "cat", "grep", "ssh", "exit", "sudo", "submit", "mail", "missions"];
 
@@ -263,6 +266,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   private modeBeforePrompt: InputMode | null = null;
   /** ミッション0の飛ばせるチュートリアルの進行位置。nullは非進行中(未開始 or 完了・スキップ済み)。 */
   private tutorialStepIndex: number | null = null;
+  /** 案内文の表示待ちか。この間の Ctrl+C は案内を捨てず、すぐに出す。 */
+  private guidePending = false;
   /** 直近に`startMission`で開いたミッションID。同じミッションへの再開時は画面をクリアしない
    *  (2026-07-28新設)。nmap結果やsubmit前の作業ログなど、途中経過を消さないため。 */
   private lastMissionId: string | null = null;
@@ -492,6 +497,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   /** パスワード待ちも含めて打ち切る。 */
   protected cancelRun(): void {
     if (!this.running) return;
+    this.guidePending = false;
     this.pendingResolve = null;
     this.cancelPendingPick = null;
     this.maskedInput = false;
@@ -505,6 +511,10 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   interrupt(): void {
+    if (this.guidePending) {
+      this.skipOutput();
+      return;
+    }
     // 処理中の Ctrl+C は、実機と同じくコマンドを打ち切ってプロンプトへ戻す。
     if (this.running && !this.pendingResolve && !this.cancelPendingPick) {
       this.print("^C");
@@ -513,6 +523,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       this.focus();
       return;
     }
+    this.newBlock();
     this.print(`${this.el.promptEl.textContent}${this.el.inputEl.value}`);
     this.print("^C");
     setInputValue(this.el.inputEl, "");
@@ -625,8 +636,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       });
       row.appendChild(cancel);
 
-      this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-      this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+      this.appendRow(row);
     });
   }
 
@@ -659,8 +669,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
         });
         row.appendChild(btn);
       }
-      this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-      this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+      this.appendRow(row);
     });
   }
 
@@ -691,7 +700,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
 
   protected submitLine(value: string): void {
     if (this.running) return;
-    this.print(`${this.el.promptEl.textContent}${value}`);
+    this.printCommand(`${this.el.promptEl.textContent}${value}`);
     if (value.trim().length > 0) {
       this.history.push(value);
       this.historyIndex = this.history.length;
@@ -707,6 +716,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.dispatchHadError = false;
     try {
       await runLine(value, this.ctx);
+      await this.showGuide(this.advanceOnboardingTutorial(value, modeAtDispatch));
     } finally {
       this.endRun();
       this.updatePromptLabel();
@@ -714,43 +724,45 @@ export class Terminal extends ConsoleBase<TerminalElements> {
         this.focus();
       }
     }
-    this.advanceOnboardingTutorial(value, modeAtDispatch);
   }
 
-  /** ミッション0のチュートリアル進行中、実行されたコマンドが現ステップの待ち条件を満たすか確認して進める。 */
-  private advanceOnboardingTutorial(value: string, modeAtDispatch: InputMode): void {
-    if (this.tutorialStepIndex === null) return;
+  /** ミッション0のチュートリアル進行中、実行されたコマンドが現ステップの待ち条件を満たすか確認して進める。
+   *  続けて表示する案内文を返す(無ければ空)。 */
+  private advanceOnboardingTutorial(value: string, modeAtDispatch: InputMode): string[] {
+    if (this.tutorialStepIndex === null) return [];
     const step = ONBOARDING_STEPS[this.tutorialStepIndex];
-    if (!step) return;
+    if (!step) return [];
     const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
-    if (commandName !== step.command) return;
+    if (commandName !== step.command) return [];
     // モード切り替えを要求するゲートは、実際に切り替えられる画面(guided かつ PC幅)でのみ働かせる。
     // 手打ちを使わせない画面(スマホ幅 / independent)では常に parts なので、この要求で詰まらせない。
     if (step.requireMode && this.canToggleMode() && modeAtDispatch !== step.requireMode) {
-      if (step.modeHint) {
-        this.print("");
-        for (const line of step.modeHint) this.print(line);
-      }
-      return;
+      return step.modeHint ?? [];
     }
     // コマンド名が一致しただけでは実際に成功したとは限らない(ssh接続失敗・タイプミス等)。
     // 実解説が先走って状況と乖離しないよう、実際に成功したことまで確認してから進める。
     const succeeded = step.verify ? step.verify(this.ctx) : !this.dispatchHadError;
     if (!succeeded) {
-      if (step.failureHint) {
-        this.print("");
-        for (const line of step.failureHint) this.print(line);
-      }
-      return;
+      return step.failureHint ?? [];
     }
     this.tutorialStepIndex += 1;
-    this.print("");
     const nextStep = ONBOARDING_STEPS[this.tutorialStepIndex];
     if (!nextStep) {
       this.tutorialStepIndex = null;
-      return;
+      return [];
     }
-    for (const line of this.onboardingStepIntro(nextStep)) this.print(line);
+    return this.onboardingStepIntro(nextStep);
+  }
+
+  /** 結果を見る間を置いてから、案内を結果の下へ出す。結果は画面に残す。 */
+  private async showGuide(lines: string[]): Promise<void> {
+    if (lines.length === 0) return;
+    this.guidePending = true;
+    await this.wait(GUIDE_DELAY_MS);
+    this.guidePending = false;
+    this.continueBlock();
+    this.print("");
+    for (const line of lines) this.printGuide(line);
     this.print("");
   }
 
@@ -856,6 +868,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       parts[parts.length - 1] = matches[0];
       setInputValue(this.el.inputEl, parts.join(" "));
     } else if (matches.length > 1) {
+      this.newBlock();
       this.print(`${this.el.promptEl.textContent}${value}`);
       this.print(matches.join("  "));
     }
@@ -865,6 +878,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     if (matches.length === 1) {
       setInputValue(this.el.inputEl, `${matches[0]} `);
     } else if (matches.length > 1) {
+      this.newBlock();
       this.print(`${this.el.promptEl.textContent}${current}`);
       this.print(matches.join("  "));
     }
@@ -897,6 +911,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.builder.reset();
     this.updatePromptLabel();
     this.clearScreen();
+    this.newBlock();
     this.print(`── ${mission.title} ──`);
     this.print("");
     // 仮ミッション(Phase 5 Step 2+3)は briefing も出力する。`this.ctx.print` を通すことで
@@ -923,11 +938,12 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     ]);
     if (answer === "yes") {
       const introLines = this.canToggleMode() ? ONBOARDING_INTRO_LINES : ONBOARDING_INTRO_LINES_PARTS;
-      for (const line of introLines) this.print(line);
+      this.newBlock();
+      for (const line of introLines) this.printGuide(line);
       // ここから先は一気に全部表示せず、ステップを1つずつ提示し、実際にそのコマンドを
       // 実行してもらってから次のステップを出す(`advanceOnboardingTutorial`が進行を管理する)。
       this.tutorialStepIndex = 0;
-      for (const line of this.onboardingStepIntro(ONBOARDING_STEPS[0])) this.print(line);
+      for (const line of this.onboardingStepIntro(ONBOARDING_STEPS[0])) this.printGuide(line);
       this.print("");
     } else {
       this.print("了解、説明は省略します。詰まったら `help` でコマンド一覧を確認できます。");

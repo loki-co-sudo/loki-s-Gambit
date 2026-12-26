@@ -112,3 +112,98 @@ describe("コマンド出力の間", () => {
     expect(t.lines().at(-1)).toBe("user");
   });
 });
+
+/** jsdom は配置を計算しないため、1行 20px・表示 200px の画面として寸法を与える。 */
+function layout(screen: HTMLElement) {
+  const rows = () => [...screen.querySelectorAll<HTMLElement>(".line")];
+  let top = 0;
+  Object.defineProperties(screen, {
+    clientHeight: { get: () => 200 },
+    scrollHeight: { get: () => rows().length * 20 + 20 },
+    scrollTop: { get: () => top, set: (v: number) => (top = Math.max(0, Math.min(v, Math.max(0, rows().length * 20 - 180)))) },
+  });
+  const original = HTMLElement.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const i = rows().indexOf(this);
+    return i === -1 ? original.call(this) : ({ top: i * 20 - top, bottom: i * 20 + 20 - top } as DOMRect);
+  });
+  return { rows, topOf: (row: HTMLElement) => rows().indexOf(row) * 20 - top };
+}
+
+describe("実行結果の見せ方", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("画面より長い結果は、末尾へ飛ばず打ったコマンドの行から見せ、続きをボタンで送れる", async () => {
+    const t = setup();
+    const { rows, topOf } = layout(t.screen);
+    t.type("help");
+    await vi.advanceTimersByTimeAsync(0);
+    const command = rows().find((r) => r.classList.contains("line--command"))!;
+    expect(rows().length).toBeGreaterThan(12);
+    expect(topOf(command)).toBeGreaterThanOrEqual(0);
+    expect(topOf(command)).toBeLessThan(20);
+
+    const more = t.screen.querySelector<HTMLElement>(".screen-more")!;
+    expect(more.hidden).toBe(false);
+    for (let i = 0; i < 20 && !more.hidden; i++) more.querySelector("button")!.click();
+    expect(more.hidden).toBe(true);
+    expect(topOf(rows().at(-1)!)).toBeLessThan(200);
+  });
+
+  it("間を置いて届く結果は、末尾まで追いかけて見せる", async () => {
+    const t = setup();
+    const { rows, topOf } = layout(t.screen);
+    t.type("gobuster dir -u http://10.0.2.46");
+    let seen = 0;
+    for (let ms = 0; ms < 20000 && t.promptHidden(); ms += 10) {
+      await vi.advanceTimersByTimeAsync(10);
+      const last = rows().at(-1)!;
+      if (last.classList.contains("line--hit")) {
+        seen++;
+        expect(topOf(last)).toBeLessThan(200);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("次のコマンドを打つと、前の出力は暗くなり、今回の結果と見分けられる", async () => {
+    const t = setup();
+    t.type("whoami");
+    await vi.advanceTimersByTimeAsync(0);
+    t.type("pwd");
+    await vi.advanceTimersByTimeAsync(0);
+    const rows = [...t.screen.querySelectorAll(".line")];
+    const from = rows.findIndex((r) => r.classList.contains("line--command") && !r.classList.contains("line--past"));
+    expect(rows[from].textContent).toContain("pwd");
+    expect(rows.slice(0, from).every((r) => r.classList.contains("line--past"))).toBe(true);
+    expect(rows.slice(from).some((r) => r.classList.contains("line--past"))).toBe(false);
+  });
+
+  it.each(["待つ", "Ctrl+C"])("チュートリアルは結果を先に見せ、間を置いてから次の案内を出す(%s)", async (how) => {
+    const t = setup();
+    const done = t.terminal.runOnboardingTutorial();
+    t.screen.querySelector<HTMLButtonElement>("button.terminal-choice-btn")!.click();
+    await done;
+    t.type("ssh user@10.0.2.50");
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const key of "MindTheGap1") t.input.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    t.input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    const welcomed = () => t.lines().some((l) => l.startsWith("Welcome"));
+    for (let i = 0; i < 300 && !welcomed(); i++) await vi.advanceTimersByTimeAsync(10);
+    expect(welcomed()).toBe(true);
+    expect(t.lines().some((l) => l.startsWith("②"))).toBe(false);
+
+    if (how === "待つ") await vi.advanceTimersByTimeAsync(1000);
+    else {
+      t.terminal.interrupt();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    const guide = [...t.screen.querySelectorAll(".line")].find((l) => l.textContent!.startsWith("②"))!;
+    expect(guide.classList.contains("line--guide")).toBe(true);
+    expect(t.promptHidden()).toBe(false);
+  });
+});

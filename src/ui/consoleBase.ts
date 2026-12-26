@@ -29,6 +29,14 @@ export interface ConsoleBaseElements {
   mobileClearBtn: HTMLButtonElement;
 }
 
+/** 塊の先頭を画面の上端に合わせるときに残す余白(px)。 */
+const BLOCK_TOP_MARGIN = 6;
+
+/** ツールが何かを見つけた行・接続や報告に成功した行。答えかどうかに関係なく、発見をすべて同じ強さで目立たせる。 */
+function isHit(line: string): boolean {
+  return /^Discovered open port |^\d+\/tcp\s+open|\(Status: \d+\)|^\[\d+\]\[\w+\] host: |^Welcome to |^調査結果を記録した/.test(line);
+}
+
 /**
  * Terminal/TrainingConsole/DefenseConsoleに共通する「画面出力・入力欄・モード切替・
  * コマンドビルダー配線」を集約した基底クラス。コマンドの実行方法(どのシェルへ渡すか、
@@ -66,6 +74,7 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
       if (this.running) this.skipOutput();
       else this.pickValueFromScreen(e);
     });
+    this.setupMoreButton();
     setupAutoGrow(this.el.inputEl);
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
@@ -105,6 +114,8 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
   /** `CommandContext.wait` の実体。 */
   protected wait(ms: number): Promise<void> {
     if (this.fastForward || ms <= 0) return Promise.resolve();
+    // 間のあとに出るものは新しい塊。早送り中の出力は、まとめて1つの塊になる。
+    this.newBlock();
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.pendingWaits.delete(timer);
@@ -169,26 +180,108 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
   }
 
   protected print(line = ""): void {
-    const row = document.createElement("div");
-    row.className = "line";
-    // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
-    // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
-    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-    row.textContent = line;
-    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+    this.printRow(line, isHit(line) ? "line line--hit" : "line");
   }
 
   protected printError(line = ""): void {
+    this.printRow(line, "line line--error");
+  }
+
+  /** 案内文(チュートリアルの説明など)。コマンドの出力と見分けられる見た目で出す。 */
+  protected printGuide(line = ""): void {
+    this.printRow(line, "line line--guide");
+  }
+
+  /** 打ったコマンドの行。それまでの出力を暗くし、ここから下が今回の結果だと分かるようにする。 */
+  protected printCommand(line: string): void {
+    this.el.screenEl.querySelectorAll(".line").forEach((row) => row.classList.add("line--past"));
+    this.newBlock();
+    this.printRow(line, "line line--command");
+  }
+
+  private printRow(line: string, className: string): void {
     const row = document.createElement("div");
-    row.className = "line line--error";
-    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+    row.className = className;
     row.textContent = line;
-    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+    this.appendRow(row);
+  }
+
+  /** 出力行を画面へ足す。入力行(プロンプト+入力欄)は常に最終行に留めるため、その直前に挿入する
+   *  (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。 */
+  protected appendRow(row: HTMLElement): void {
+    if (this.running) row.classList.add("line--new");
+    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
+    if (this.blockPending) {
+      this.blockStart = row;
+      this.blockPending = false;
+    }
+    this.scrollToLatest();
+  }
+
+  /** いま読ませたい塊の先頭行。スクロールはこの行を画面の上へ追い出さない。 */
+  private blockStart: HTMLElement | null = null;
+  private blockPending = false;
+
+  /** 次に出す行から新しい塊とする。 */
+  protected newBlock(): void {
+    this.blockPending = true;
+  }
+
+  /** 続きの行を、直前の塊の一部として扱う(直前の結果を画面に残したまま足す)。 */
+  protected continueBlock(): void {
+    this.blockPending = false;
+  }
+
+  /** 最新の出力が見える位置へ送る。塊が画面より長いときは、末尾ではなく塊の先頭に合わせる。 */
+  private scrollToLatest(): void {
+    const screen = this.el.screenEl;
+    const bottom = screen.scrollHeight - screen.clientHeight;
+    let top = bottom;
+    if (this.blockStart && screen.contains(this.blockStart)) {
+      const offset = this.blockStart.getBoundingClientRect().top - screen.getBoundingClientRect().top;
+      top = Math.min(bottom, screen.scrollTop + offset - BLOCK_TOP_MARGIN);
+    }
+    screen.scrollTop = Math.max(0, top);
+    this.updateMoreButton();
+  }
+
+  /** 画面の下に続きが隠れている間だけ出すボタン。押すと1画面ぶん送る。 */
+  private readonly moreEl = document.createElement("div");
+
+  private setupMoreButton(): void {
+    this.moreEl.className = "screen-more";
+    this.moreEl.hidden = true;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "screen-more__btn";
+    btn.textContent = "▼ 続き";
+    btn.addEventListener("click", (e) => {
+      // 画面タップ扱い(早送り・値の選択)にしない。
+      e.stopPropagation();
+      const screen = this.el.screenEl;
+      screen.scrollTop += Math.max(40, screen.clientHeight - 48);
+      this.updateMoreButton();
+    });
+    this.moreEl.appendChild(btn);
+    this.el.screenEl.appendChild(this.moreEl);
+    this.el.screenEl.addEventListener("scroll", () => this.updateMoreButton(), { passive: true });
+  }
+
+  private updateMoreButton(): void {
+    const screen = this.el.screenEl;
+    // 残りが空行や入力行だけなら、続きとは扱わない。
+    const last = [...screen.querySelectorAll(".line")].reverse().find((row) => row.textContent !== "");
+    const hiddenBelow = last
+      ? last.getBoundingClientRect().bottom - screen.getBoundingClientRect().top - screen.clientHeight
+      : 0;
+    this.moreEl.hidden = hiddenBelow <= 4;
   }
 
   protected clearScreen(): void {
     // 入力行は画面の子要素として常駐しているため、それ以外の出力行だけを消す。
     this.el.screenEl.querySelectorAll(".line").forEach((row) => row.remove());
+    this.blockStart = null;
+    this.updateMoreButton();
   }
 
   private setupModeToggle(): void {

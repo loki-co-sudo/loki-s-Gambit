@@ -63,7 +63,8 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     this.cancelRun();
     this.drill = drill;
     this.onFinish = onFinish;
-    this.el.screenEl.querySelectorAll(".line").forEach((l) => l.remove());
+    this.clearScreen();
+    this.newBlock();
     this.el.resultOverlayEl.classList.add("hidden");
     this.el.resultOverlayEl.replaceChildren();
     this.el.titleEl.textContent = `training-range: ${drill.tool}`;
@@ -143,8 +144,7 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
       });
       row.append(fillBtn);
     }
-    this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-    this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
+    this.appendRow(row);
   }
 
   private updatePromptLabel(): void {
@@ -185,7 +185,7 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     // ここでガードすると「もう一度挑戦する」で開き直した際に一切コマンドを実行できなくなる
     // 不具合になっていた(2026-07-27修正)。
     if (!this.ctx || !this.drill || this.running) return;
-    this.print(`${this.el.promptEl.textContent}${value}`);
+    this.printCommand(`${this.el.promptEl.textContent}${value}`);
     void this.dispatch(value);
   }
 

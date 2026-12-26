@@ -56,7 +56,8 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     this.winNotice = winNotice;
     this.explainedCommands.clear();
     // 入力行は画面(screenEl)の子要素として常駐しているため、それ以外の出力行だけを消す。
-    this.el.screenEl.querySelectorAll(".line").forEach((el) => el.remove());
+    this.clearScreen();
+    this.newBlock();
     this.el.resultOverlayEl.classList.add("hidden");
     this.el.resultOverlayEl.replaceChildren();
 
@@ -64,6 +65,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
       onTick: () => this.renderStageBar(),
       onStageAdvance: () => {
         this.renderStageBar();
+        this.newBlock();
         this.printError("--- 侵攻が一段階進行した ---");
         this.advanceTrustPropagation();
       },
@@ -112,6 +114,7 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
   retire(): void {
     if (!this.engine || this.engine.currentOutcome !== "ongoing") return;
     this.stop();
+    this.newBlock();
     this.print("");
     this.printError(">>> 対応を中断し、現場から退避した。");
   }
@@ -174,21 +177,30 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
 
   protected submitLine(value: string): void {
     if (!this.engine || !this.ctx || this.engine.currentOutcome !== "ongoing") return;
-    this.print(`${PROMPT}${value}`);
-    // 時間制限なしのチュートリアルでは、コマンド名ごとに初回実行時だけ解説を挟む
-    // (2026-07-28新設)。「何を分析して、何を実行するコマンドか」を学びながら進める狙い。
-    if (this.engine.isUntimed) {
-      const name = value.trim().split(/\s+/)[0];
-      const cmd = DEFENSE_COMMANDS.get(name);
-      if (cmd?.tutorialNote && !this.explainedCommands.has(name)) {
-        this.explainedCommands.add(name);
-        for (const line of cmd.tutorialNote) this.print(line);
-        this.print("");
-      }
+    this.printCommand(`${PROMPT}${value}`);
+    // 防御コマンドは待ちを挟まず終わる。実行中の印は、出た行を今回の結果として光らせるため。
+    this.running = true;
+    try {
+      runDefenseLine(value, this.ctx);
+    } finally {
+      this.running = false;
     }
-    runDefenseLine(value, this.ctx);
+    this.explainFirstUse(value);
     if (this.mode === "parts") this.builder.render();
     if (this.mode !== "parts") this.focus();
+  }
+
+  /** 時間制限なしのチュートリアルでは、コマンド名ごとに初回だけ解説を添える。「何を分析して、何を実行する
+   *  コマンドか」を学びながら進める狙い。先に出すと狭い画面で結果が隠れるため、結果の下に出す。 */
+  private explainFirstUse(value: string): void {
+    if (!this.engine?.isUntimed || this.engine.currentOutcome !== "ongoing") return;
+    const name = value.trim().split(/\s+/)[0];
+    const cmd = DEFENSE_COMMANDS.get(name);
+    if (!cmd?.tutorialNote || this.explainedCommands.has(name)) return;
+    this.explainedCommands.add(name);
+    this.print("");
+    for (const line of cmd.tutorialNote) this.printGuide(line);
+    this.print("");
   }
 
   private finish(won: boolean): void {

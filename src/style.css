@@ -740,6 +740,73 @@ button {
   min-height: 1.4em;
 }
 
+/* 打ったコマンドの行。ここから下が今回の結果、上が前回まで。 */
+.screen .line--command {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  font-weight: 700;
+}
+
+.screen .line--past { opacity: 0.5; }
+
+/* 案内文。コマンドの出力(緑)と混ざらないよう、色と左の線で分ける。 */
+.screen .line--guide {
+  padding-left: 10px;
+  border-left: 2px solid #4a90b8;
+  color: #a9d8f0;
+  text-shadow: none;
+}
+
+/* ツールの発見・接続成功。 */
+.screen .line--hit {
+  color: #fff;
+  font-weight: 700;
+}
+
+/* 実行で出た行は、一拍おいて光って現れ、地の色へ落ち着く。 */
+.screen .line--new:not(.line--guide, .line--past, :empty) { animation: line-arrive 0.9s ease-out; }
+.screen .line--hit.line--new:not(.line--past) { animation: line-hit 1.4s ease-out; }
+
+@keyframes line-arrive {
+  0%, 9% { opacity: 0; }
+  10% { opacity: 1; background: rgba(200, 255, 216, 0.28); }
+  100% { opacity: 1; background: transparent; }
+}
+
+@keyframes line-hit {
+  0% { background: rgba(120, 220, 150, 0.5); }
+  100% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen .line--new.line--new:not(.line--guide, .line--past, :empty) { animation: none; }
+}
+
+/* 出力が画面の下に続いているときだけ出る「続き」ボタン。高さを持たせず、出力の位置を動かさない。 */
+.screen-more {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+}
+
+.screen-more[hidden] { display: none; }
+
+/* 画面の下端いっぱいの帯にして、途中で切れた行の上に乗せる(読める行の一部だけを隠さない)。 */
+.screen-more__btn {
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  bottom: -10px;
+  height: 44px;
+  border: 0;
+  background: linear-gradient(transparent, #06180c 45%);
+  color: var(--fg-bright);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 /* TRAININGコンソールのヒント行: テキストの隣に「入力欄にセット」ボタンを添える。 */
 .training-hint-row {
   display: flex;
