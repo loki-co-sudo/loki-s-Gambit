@@ -1,4 +1,5 @@
 import { Mission } from "../missions/missionManager";
+import { isNarrowViewport } from "./viewport";
 
 export interface MissionNavElements {
   overlayEl: HTMLElement;
@@ -22,6 +23,9 @@ export interface MissionNavElements {
  * かなりの面積を占めるため、この窓がコマンドチップの上に重なり操作を妨げてしまう
  * (実機確認で発見)。タイトルバーだけ残してステップ一覧を畳める▼/▲ボタンを追加し、
  * 邪魔な時はワンタップで退避できるようにした。既定は展開(初心者がまず手順を見られるように)。
+ *
+ * **スマホ幅(2026-12-26)**: 画面上部の1行の帯として畳んだ状態で出す(`mobile.css`)。帯のどこを
+ * タップしても開閉する。下へ向かって開くため、矢印の向きは PC 幅と逆になる。
  */
 export class MissionNav {
   private collapsed = false;
@@ -34,19 +38,27 @@ export class MissionNav {
       this.hide();
       onClose?.();
     });
-    this.el.collapseBtnEl.addEventListener("click", () => this.toggleCollapse());
+    this.el.collapseBtnEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.toggleCollapse();
+    });
+    this.el.titleEl.addEventListener("click", () => {
+      if (isNarrowViewport()) this.toggleCollapse();
+    });
   }
 
   private toggleCollapse(): void {
-    this.collapsed = !this.collapsed;
-    this.el.windowEl.classList.toggle("mission-nav-window--collapsed", this.collapsed);
-    this.el.collapseBtnEl.textContent = this.collapsed ? "▲" : "▼";
+    this.setCollapsed(!this.collapsed);
+  }
+
+  private setCollapsed(collapsed: boolean): void {
+    this.collapsed = collapsed;
+    this.el.windowEl.classList.toggle("mission-nav-window--collapsed", collapsed);
+    this.el.collapseBtnEl.textContent = collapsed !== isNarrowViewport() ? "▲" : "▼";
   }
 
   show(mission: Mission): void {
-    this.collapsed = false;
-    this.el.windowEl.classList.remove("mission-nav-window--collapsed");
-    this.el.collapseBtnEl.textContent = "▼";
+    this.setCollapsed(isNarrowViewport());
     this.el.titleEl.textContent = `ナビゲーション — ${mission.title}`;
     this.el.screenEl.replaceChildren();
     mission.briefing.forEach((step, i) => {

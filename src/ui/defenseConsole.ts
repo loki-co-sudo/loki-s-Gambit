@@ -98,6 +98,8 @@ export class DefenseConsole extends ConsoleBase<DefenseConsoleElements> {
     this.renderStageBar();
     // 狭い画面(スマホ幅)では setInputModeIntent の中で parts に落とし込まれる。
     this.setInputModeIntent("typed", { silent: true });
+    // 前回の途中で選んだコマンドや値を持ち越さない。
+    this.builder.reset();
     this.engine.start();
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
   }

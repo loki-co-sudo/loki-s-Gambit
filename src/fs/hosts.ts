@@ -404,3 +404,15 @@ export const HOST_SSH_PASSWORDS: string[] = [...new Set(HOSTS.map((h) => h.sshPa
 export function discoveredHostIps(ctx: CommandContext): string[] {
   return ctx.gameState ? ctx.gameState.data.discoveredIps : KNOWN_HOST_IPS;
 }
+
+/**
+ * `ssh` のパーツ選択に出す接続先(2026-12-26新設)。`user@IP` の形で目にしたことのある接続先を
+ * そのまま出し、ログイン名をまだ見ていないホストだけ `user@IP` で補う。
+ */
+export function discoveredSshTargets(ctx: CommandContext): string[] {
+  const seen = ctx.gameState?.data.discoveredSshTargets ?? [];
+  return discoveredHostIps(ctx).flatMap((ip) => {
+    const targets = seen.filter((t) => t.endsWith(`@${ip}`));
+    return targets.length > 0 ? targets : [`user@${ip}`];
+  });
+}

@@ -173,6 +173,9 @@ export interface GameStateData {
    *  (`recordDiscoveredCredentials`。`discoveredAnswers` とは責務を分ける —
    *  `MindTheGap1` があちらに載るのは「たまたま onboarding の decoy だから」でしかない)。 */
   discoveredCredentials: string[];
+  /** 画面やメールで `user@IP` の形で目にしたSSHの接続先(`ssh` のパーツ選択の候補、2026-12-26新設)。
+   *  ログイン名はホストごとに違うため、IPだけから組み立てず、実際に見た表記を使う。 */
+  discoveredSshTargets: string[];
   /** Successor 必須Traceの「観測済み」だが「まだ記録していない」手がかりトークン(2026-09-06新設、
    *  Phase 5 unit 7)。`observeTrace()`(`src/state/successorTrace.ts`、`ctx.printContent` 経由)が
    *  マーカー行を見たときに載せる。プレイヤーが `trace <トークン>` で控えて初めて
@@ -208,6 +211,7 @@ export function createInitialGameStateData(): GameStateData {
     discoveredIps: [],
     discoveredAnswers: [],
     discoveredCredentials: [],
+    discoveredSshTargets: [],
     observedTraceArtifacts: [],
     afterWorkDestination: null,
   };
@@ -237,6 +241,11 @@ export function recordDiscoveredIps(gameState: GameState, text: string): void {
   for (const ip of KNOWN_HOST_IPS) {
     if (text.includes(ip) && !gameState.data.discoveredIps.includes(ip)) {
       gameState.data.discoveredIps.push(ip);
+    }
+  }
+  for (const [target, ip] of text.matchAll(/[A-Za-z_][\w.-]*@(\d{1,3}(?:\.\d{1,3}){3})(?!\d)/g)) {
+    if (KNOWN_HOST_IPS.includes(ip) && !gameState.data.discoveredSshTargets.includes(target)) {
+      gameState.data.discoveredSshTargets.push(target);
     }
   }
 }
@@ -299,6 +308,8 @@ export class GameState {
     // 同上、スマホ認証情報ピッカー導入前のセーブには discoveredCredentials が無い。空配列で補う
     // (データ構造は変わらないため version は上げない。プレイヤーは再度画面で見れば埋め直せる)。
     if (data.discoveredCredentials === undefined) data.discoveredCredentials = [];
+    // 接続先(user@IP)の記録を始める前のセーブも同様(依頼メールを開き直せば埋まる)。
+    if (data.discoveredSshTargets === undefined) data.discoveredSshTargets = [];
     return new GameState(data);
   }
 }

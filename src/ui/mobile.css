@@ -1,0 +1,108 @@
+/* スマホ幅(viewport.ts の MOBILE_QUERY と同じ 700px 以下)だけの上書き。
+   PC 幅には一切影響させない。他のスタイルより後に読み込むこと。 */
+@media (max-width: 700px) {
+  /* --- 共通ヘッダー: 飾りの最小化/最大化を外し、押せるボタンだけを 44px で置く --- */
+  .app-header { min-height: 48px; padding: 2px 6px; }
+  .app-menu-btn { width: 44px; height: 44px; }
+  .app-header__right .app-ctrl-btn:not(.app-ctrl-btn--close) { display: none; }
+  .app-ctrl-btn--close { width: 44px; height: 44px; font-size: 15px; }
+  .app-menu__item { min-height: 46px; font-size: 14px; }
+  #app:not(.hidden) ~ .bgm-toggle { top: calc(env(safe-area-inset-top, 0px) + 2px); right: 6px; width: 44px; height: 44px; }
+  .app-header__right { margin-right: 50px; }
+
+  /* --- TERMINAL / TRAINING: 浮き窓をやめて全画面にする --- */
+  .terminal-overlay,
+  html.keyboard-open .terminal-overlay { padding: 0; gap: 0; background: var(--bg); }
+  .window-stack { width: 100%; gap: 0; }
+  .terminal-overlay .terminal-titlebar { display: none; }
+  .terminal-window,
+  .builder-window { border: 0; border-radius: 0; box-shadow: none; }
+  /* PC 幅で最小化したまま幅が狭まっても、本体を隠したままにしない(戻すボタンが無いため)。 */
+  .terminal-window--collapsed { flex: 1 1 50%; }
+  .terminal-window--collapsed .terminal-body { display: flex; }
+
+  .window-stack--split .terminal-window,
+  .window-stack--split .defense-main { flex: 1 1 0; }
+  .window-stack--split .builder-window { flex: 0 0 48%; border-top: 1px solid #49564e; }
+  .window-stack--defense.window-stack--split .builder-window { flex-basis: 52%; border-top-color: #7a2020; }
+  html.keyboard-open .window-stack--split .builder-window { flex-basis: 66%; }
+
+  /* スマホ幅は常にパーツ選択なので、手打ち用の「実行」「削除」は使わない。 */
+  .cmd-input:disabled ~ .input-row__mobile-actions { display: none; }
+
+  /* --- COMMAND BUILDER --- */
+  .builder-titlebar { min-height: 52px; padding: 4px 8px 4px 12px; }
+  .builder-titlebar .cb-btn { min-height: 44px; font-size: 15px; }
+  .builder-titlebar .cb-btn--execute { min-width: 128px; font-weight: 700; }
+  /* 段階式では「← 一覧」が取り消しを兼ねる。 */
+  .builder-titlebar .cb-btn--clear { display: none; }
+  .command-builder-container { padding: 8px 10px 12px; overscroll-behavior: contain; }
+  .command-builder__tabs { gap: 6px; }
+  .command-builder__tab { min-height: 44px; font-size: 13px; }
+  .command-builder--compact .command-builder__commands {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    gap: 8px;
+    overflow: visible;
+  }
+  .command-builder .cb-chip,
+  .credential-pick .cb-chip {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 12px;
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-shadow: none;
+    text-align: left;
+  }
+  .command-builder--compact .command-builder__commands .cb-chip { padding: 6px 4px; text-align: center; }
+  .cb-chip--more { opacity: 0.8; }
+  .command-builder__slots { gap: 12px; }
+  .command-builder__chips { gap: 8px; }
+  .command-builder__slot-label,
+  .command-builder__target-note { font-size: 12px; }
+  /* 16px 未満の入力欄は、iOS がフォーカス時に画面を拡大してしまう。 */
+  .command-builder__freetext { min-height: 44px; font-size: 16px; }
+
+  /* --- 手順ナビ: 上部の1行の帯。下の操作パネルには重ねず、開くと出力側へ伸びる --- */
+  .mission-nav-overlay { align-items: flex-start; padding: 0; }
+  .mission-nav-window { width: 100%; max-height: 46%; border-width: 0 0 1px; border-radius: 0; box-shadow: none; }
+  .mission-nav-titlebar { min-height: 44px; padding: 0 0 0 12px; border-bottom: 0; }
+  .mission-nav-titlebar__title { font-size: 12px; line-height: 44px; }
+  .mission-nav-close-btn,
+  .mission-nav-collapse-btn { width: 44px; height: 44px; font-size: 15px; }
+  .app-body:has(> .mission-nav-overlay:not(.hidden)) > .terminal-overlay,
+  .app-body:has(> .mission-nav-overlay:not(.hidden)) > .defense-overlay { padding-top: 45px; }
+
+  /* --- 出力画面内のボタン、各アプリの導線 --- */
+  .terminal-choice-btn { min-height: 44px; font-size: 14px; }
+  .defense-retire-btn { min-height: 44px; padding-inline: 14px; }
+  .defense-header { padding: 4px 10px 8px; }
+  .defense-header__top { margin-bottom: 4px; }
+  .defense-result .cb-btn,
+  .mission-clear-card .cb-btn { min-height: 44px; padding-inline: 18px; font-size: 14px; }
+  .mail-back, .chat-back, .news-back, .training-back { min-height: 44px; padding-inline: 8px; }
+  .mail-toolbar, .chat-toolbar, .news-toolbar, .training-toolbar { padding-block: 2px; }
+  .mail-link,
+  .training-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 22px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+  /* メール本文は1行ずつ段落になっているため、行間を詰めて続きの文として読めるようにする。 */
+  .mail-detail__body p { margin-bottom: 3px; }
+}
+
+/* 段階式の2画面目(スマホ幅でだけ描画される)。 */
+.command-builder__step { display: flex; flex-direction: column; gap: 12px; }
+.command-builder__step-header { display: flex; align-items: center; gap: 12px; }
+.command-builder__back { flex: 0 0 auto; min-height: 44px; padding: 0 12px; background: transparent; color: #a3bbae; border: 1px solid #405347; border-radius: 4px; font: inherit; font-size: 13px; }
+.command-builder__step-text { min-width: 0; }
+.command-builder__step-title { color: var(--fg-bright); font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.command-builder__step-summary { color: #a3bbae; font-size: 12px; line-height: 1.4; }

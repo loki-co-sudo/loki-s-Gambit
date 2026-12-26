@@ -24,7 +24,8 @@ export const report: Command = {
     {
       // 自由入力はやめ、ドリル中に画面で見たトークンから選ばせる(コマンド欄の手打ちに頼らない)。
       label: "答え",
-      getChoices: (ctx) => ctx.training?.discoveredAnswers ?? [],
+      // 直前の出力に答えがあることが多いため、新しく見た値から並べる。
+      getChoices: (ctx) => [...(ctx.training?.discoveredAnswers ?? [])].reverse(),
     },
   ],
   run(args, ctx) {
@@ -39,7 +40,8 @@ export const report: Command = {
     const { drill, onSolved } = ctx.training;
     // drill.completedは「一度でもクリアしたか」(次tier解放の判定用)であり、
     // 「もう一度挑戦する」でのリトライを弾く理由にはならない(2026-07-27修正)。
-    const answer = args[0];
+    // nmap の出力どおり「3306/tcp」と報告しても、ポート番号として受け取る。
+    const answer = args[0].replace(/^(\d+)\/(?:tcp|udp)$/, "$1");
     if (answer === drill.answer) {
       drill.completed = true;
       ctx.print(drill.successMessage);

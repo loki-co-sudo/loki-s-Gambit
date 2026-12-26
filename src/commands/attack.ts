@@ -1,5 +1,5 @@
-import { discoveredHostIps, findHostByIp } from "../fs/hosts";
-import { Command } from "../shell/context";
+import { discoveredSshTargets, findHostByIp } from "../fs/hosts";
+import { Command, CommandContext } from "../shell/context";
 import { registerDetectionEvent } from "../state/gameState";
 import { sleep } from "../util/sleep";
 import { localTimestamp, printDetectionFlavor } from "./network";
@@ -18,7 +18,7 @@ export const ssh: Command = {
   parts: [
     {
       label: "接続先(user@IP)",
-      getChoices: (ctx) => discoveredHostIps(ctx).map((ip) => `user@${ip}`),
+      getChoices: (ctx) => discoveredSshTargets(ctx),
     },
   ],
   async run(args, ctx) {
@@ -160,6 +160,16 @@ export const su: Command = {
   },
 };
 
+/** `gigs/meridian/` の辞書。G03 の依頼で使うと伝えられた後だけ候補に出す。 */
+const LEGACY_WORDLIST = "/home/user/gigs/meridian/wordlist-legacy.txt";
+
+function storyWordlists(ctx: CommandContext): string[] {
+  const legacyKnown = ctx.missions.missions.some((m) => m.id === "g03-directory" && m.accepted);
+  return ["/usr/share/wordlists/rockyou-mini.txt", ...(legacyKnown ? [LEGACY_WORDLIST] : [])].filter(
+    (path) => ctx.session.vfs.readFile(path).ok,
+  );
+}
+
 export const hydra: Command = {
   name: "hydra",
   summary: "パスワードリストを使ったブルートフォース攻撃を行う",
@@ -167,11 +177,23 @@ export const hydra: Command = {
   category: "tool",
   parts: [
     {
-      label: "実行内容",
+      label: "辞書",
       getChoices: (ctx) =>
         ctx.training
-          ? trainingChoices(ctx, "hydra")
-          : discoveredHostIps(ctx).map((ip) => `-l user -P /usr/share/wordlists/rockyou-mini.txt ssh://${ip}`),
+          ? trainingChoices(ctx, "hydra").map((syntax) => syntax.replace(/\s*ssh:\/\/\S+$/, ""))
+          : storyWordlists(ctx).map((path) => `-P ${path}`),
+      raw: true,
+    },
+    {
+      label: "対象",
+      // ログイン名はホストごとに違うため、画面やメールで見た接続先(user@IP)から組み立てる。
+      getChoices: (ctx) =>
+        ctx.training
+          ? trainingChoices(ctx, "hydra").flatMap((syntax) => syntax.match(/ssh:\/\/\S+$/) ?? [])
+          : discoveredSshTargets(ctx).map((t) => {
+              const [user, ip] = t.split("@");
+              return `-l ${user} ssh://${ip}`;
+            }),
       raw: true,
     },
   ],

@@ -287,7 +287,7 @@ const G03_DIRECTORY: Mission = {
     body: [
       "古い環境の引き継ぎが止まってる。",
       "",
-      "10.0.5.30。",
+      "archive@10.0.5.30。",
       "使えそうな辞書は前と同じ場所に置いた。",
       "入れたら export/ を見て、outpost-relay の管理者名だけ送ってくれ。",
       "",
@@ -344,7 +344,7 @@ const G04_FOOTHOLD: Mission = {
     body: [
       "前の続き。",
       "",
-      "手に入れた情報で outpost-relay に入れる。",
+      "手に入れた情報で outpost-relay に入れる。staff@10.0.4.12。",
       "中の route を見て、外から直接見えない区画を一つ教えてくれ。",
       "変更は要らない。",
       "",

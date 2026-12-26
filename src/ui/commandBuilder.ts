@@ -6,6 +6,8 @@
  * 入力欄にライブ反映することを想定している。
  */
 
+import { matchChoice } from "./valuePicker";
+
 export interface BuilderSlot {
   label: string;
   choices: string[];
@@ -23,6 +25,9 @@ export interface BuilderCommand {
   /** タブ分けの表示名(例: "標準コマンド"/"ツール")。1種類しかなければタブ自体を表示しない。 */
   category: string;
   slots: BuilderSlot[];
+  /** スマホ幅の一覧で先頭に出す、よく使うコマンドの並び順(小さいほど前)。
+   *  指定の無いコマンドは「その他」に畳む。カテゴリ内に1つも指定が無ければ全件を出す。 */
+  primaryOrder?: number;
 }
 
 /**
@@ -54,6 +59,8 @@ export interface CommandBuilderOptions {
   /** 「標準コマンド」「ツール」の横に「ターゲット」タブを追加する場合に指定する(2026-07-31新設)。
    *  nullを返すコンソール(TRAINING/防御コンソール等)ではターゲットタブ自体を出さない。 */
   getTargets?: () => BuilderTargets | null;
+  /** true の間は、コマンド選択と対象選択を別画面に分ける段階式で表示する(スマホ幅、2026-12-26新設)。 */
+  isCompact?: () => boolean;
 }
 
 const TARGET_CATEGORY = "ターゲット";
@@ -66,6 +73,10 @@ export class CommandBuilder {
   private slotFreeText: string[] = [];
 
   private previewEl: HTMLElement | null = null;
+  /** 段階式表示で「その他」のコマンドを開いているか。 */
+  private showAllCommands = false;
+  /** 値から選び始めたときの値。セット中は、その値を使えるコマンドだけを並べる。 */
+  private pickedValue: string | null = null;
 
   constructor(private readonly opts: CommandBuilderOptions) {
     this.opts.executeBtn.addEventListener("click", () => this.execute());
@@ -82,10 +93,23 @@ export class CommandBuilder {
       this.selectedCategory = categories[0] ?? null;
     }
 
+    const compact = this.isCompact();
+    // 描き直しで中身を差し替えても、読んでいた位置を保つ。
+    const scrollTop = this.opts.container.scrollTop;
     this.opts.container.replaceChildren();
 
     const wrapper = document.createElement("div");
-    wrapper.className = "command-builder";
+    wrapper.className = `command-builder${compact ? " command-builder--compact" : ""}`;
+
+    const compactPanel = compact ? this.renderCompactPanel() : null;
+    if (compactPanel) {
+      this.previewEl = null;
+      wrapper.appendChild(compactPanel);
+      this.opts.container.appendChild(wrapper);
+      this.opts.container.scrollTop = scrollTop;
+      this.updatePreview();
+      return;
+    }
 
     if (tabs.length > 1) {
       wrapper.appendChild(this.renderCategoryTabs(tabs));
@@ -104,9 +128,10 @@ export class CommandBuilder {
     const cmdList = document.createElement("div");
     cmdList.className = "command-builder__commands";
     wrapper.appendChild(cmdList);
-    this.renderCommandList(cmdList, categories);
+    if (compact) this.renderCompactCommandList(cmdList, categories, targets !== null);
+    else this.renderCommandList(cmdList, categories);
 
-    const spec = this.specs.find((s) => s.name === this.selectedName);
+    const spec = compact ? undefined : this.specs.find((s) => s.name === this.selectedName);
     if (spec) {
       const slotsWrap = document.createElement("div");
       slotsWrap.className = "command-builder__slots";
@@ -124,6 +149,155 @@ export class CommandBuilder {
     this.updatePreview();
   }
 
+  private isCompact(): boolean {
+    return this.opts.isCompact?.() ?? false;
+  }
+
+  private scrollToTop(): void {
+    this.opts.container.scrollTop = 0;
+  }
+
+  /** 段階式の2画面目。コマンド選択後の枠、または値を先に選んだときのコマンド一覧。
+   *  1画面目(コマンド一覧・ターゲット)を出すべきときは null。 */
+  private renderCompactPanel(): HTMLElement | null {
+    const spec = this.specs.find((s) => s.name === this.selectedName);
+    if (spec) {
+      // 「ターゲット」タブから値を選びに行っている間は、1画面目のターゲットを出す。
+      if (this.selectedCategory === TARGET_CATEGORY) return null;
+      const panel = this.renderStepPanel(spec.name, spec.summary);
+      if (spec.slots.some((s) => s.choices.length > 0 || s.allowFreeText || !s.optional)) {
+        const slotsWrap = document.createElement("div");
+        slotsWrap.className = "command-builder__slots";
+        spec.slots.forEach((slot, i) => slotsWrap.appendChild(this.renderSlot(slot, i)));
+        panel.appendChild(slotsWrap);
+      } else {
+        const note = document.createElement("div");
+        note.className = "command-builder__target-note";
+        note.textContent = "対象の指定は不要です。「実行」を押してください。";
+        panel.appendChild(note);
+      }
+      return panel;
+    }
+    if (this.pickedValue !== null) {
+      const value = this.pickedValue;
+      const panel = this.renderStepPanel(value, "この値を使うコマンドを選ぶ");
+      const list = document.createElement("div");
+      list.className = "command-builder__commands";
+      for (const candidate of this.commandsAccepting(value)) {
+        list.appendChild(this.renderCommandChip(candidate, () => this.selectCommandWithValue(candidate, value)));
+      }
+      panel.appendChild(list);
+      return panel;
+    }
+    return null;
+  }
+
+  private renderStepPanel(title: string, summary: string): HTMLElement {
+    const panel = document.createElement("div");
+    panel.className = "command-builder__step";
+    const header = document.createElement("div");
+    header.className = "command-builder__step-header";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "command-builder__back";
+    back.textContent = "← 一覧";
+    back.addEventListener("click", () => this.reset());
+    const text = document.createElement("div");
+    text.className = "command-builder__step-text";
+    const name = document.createElement("div");
+    name.className = "command-builder__step-title";
+    name.textContent = title;
+    const desc = document.createElement("div");
+    desc.className = "command-builder__step-summary";
+    desc.textContent = summary;
+    text.append(name, desc);
+    header.append(back, text);
+    panel.appendChild(header);
+    return panel;
+  }
+
+  private renderCommandChip(spec: BuilderCommand, onClick: () => void): HTMLButtonElement {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "cb-chip cb-chip--command";
+    chip.textContent = spec.name;
+    chip.title = spec.summary;
+    chip.addEventListener("click", onClick);
+    return chip;
+  }
+
+  private renderCompactCommandList(container: HTMLElement, categories: string[], hasTargets: boolean): void {
+    const inCategory = this.specs.filter((s) => categories.length <= 1 || s.category === this.selectedCategory);
+    const primary = inCategory
+      .filter((s) => s.primaryOrder !== undefined)
+      .sort((a, b) => a.primaryOrder! - b.primaryOrder!);
+    const rest = inCategory.filter((s) => s.primaryOrder === undefined);
+    // 並び順の指定が無いカテゴリは、登録順(調査 → 対応の流れ)のまま全件を出す。
+    const visible = primary.length === 0 || this.showAllCommands ? [...primary, ...rest] : primary;
+    for (const spec of visible) {
+      container.appendChild(this.renderCommandChip(spec, () => this.selectCommand(spec.name)));
+    }
+    if (primary.length > 0 && rest.length > 0) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "cb-chip cb-chip--more";
+      more.textContent = this.showAllCommands ? "閉じる" : `その他 (${rest.length})`;
+      more.addEventListener("click", () => {
+        this.showAllCommands = !this.showAllCommands;
+        this.render();
+      });
+      container.appendChild(more);
+    }
+    const hint = document.createElement("div");
+    hint.className = "command-builder__target-note";
+    hint.textContent = hasTargets
+      ? "上の画面に出たファイル名や IP をタップしても選べます"
+      : "上の画面に出た値をタップしても選べます";
+    container.after(hint);
+  }
+
+  private commandsAccepting(value: string): BuilderCommand[] {
+    return this.specs
+      .filter((spec) => spec.slots.some((slot) => matchChoice(slot.choices, value) !== null))
+      .sort((a, b) => (a.primaryOrder ?? Infinity) - (b.primaryOrder ?? Infinity) || 0);
+  }
+
+  /** 画面上の文字と照合する、いま操作に使える値の一覧(オプションや複数語の選択肢は除く)。 */
+  pickableValues(): string[] {
+    const specs = this.opts.getCommands();
+    const targets = this.opts.getTargets?.() ?? null;
+    const values = targets
+      ? [...targets.ips, ...targets.dirs, ...targets.files, ...targets.answers]
+      : specs.flatMap((s) => s.slots.flatMap((slot) => slot.choices));
+    return [...new Set(values)].filter((v) => !v.startsWith("-") && !v.includes(" ") && v !== "..");
+  }
+
+  /**
+   * 値を起点に選び始める。コマンド選択中でその値を受け取れるなら枠へ入れ、そうでなければ
+   * その値を使えるコマンドの一覧を出す。使い道の無い値なら何もせず false を返す。
+   */
+  pickValue(value: string): boolean {
+    this.specs = this.opts.getCommands();
+    const selected = this.specs.find((s) => s.name === this.selectedName);
+    if (selected && selected.slots.some((slot) => matchChoice(slot.choices, value) !== null)) {
+      this.fillFromTarget(selected, value);
+      return true;
+    }
+    if (this.commandsAccepting(value).length === 0) return false;
+    this.selectedName = null;
+    this.slotChoice = [];
+    this.slotFreeText = [];
+    this.pickedValue = value;
+    this.render();
+    this.scrollToTop();
+    return true;
+  }
+
+  private selectCommandWithValue(spec: BuilderCommand, value: string): void {
+    this.selectCommand(spec.name);
+    this.fillFromTarget(spec, value);
+  }
+
   /**
    * 「ターゲット」タブ。メール・ディレクトリ探索・ファイル閲覧などで「目にした」対象をまとめて置く。
    * コマンドを選択中なら、チップのタップでそのコマンドの最初の空きスロットへ値が入る
@@ -134,12 +308,16 @@ export class CommandBuilder {
     panel.className = "command-builder__target-panel";
 
     const spec = this.selectedName ? this.specs.find((s) => s.name === this.selectedName) : undefined;
+    // 段階式では、コマンドを選ぶ前でも値から選び始められる。
+    const valueFirst = !spec && this.isCompact();
 
     const note = document.createElement("div");
     note.className = "command-builder__target-note";
     note.textContent = spec
       ? `選択中: ${spec.name} — 値をタップすると空いている枠に入ります`
-      : "先にコマンドを選ぶと、ここの値をタップで枠に入れられます";
+      : valueFirst
+        ? "値をタップすると、使えるコマンドが出ます"
+        : "先にコマンドを選ぶと、ここの値をタップで枠に入れられます";
     panel.appendChild(note);
 
     const groups: { label: string; values: string[] }[] = [
@@ -172,9 +350,11 @@ export class CommandBuilder {
           chip.type = "button";
           chip.className = "cb-chip cb-chip--target";
           chip.textContent = value;
-          chip.disabled = !spec;
+          chip.disabled = !spec && !(valueFirst && this.commandsAccepting(value).length > 0);
           if (spec) {
             chip.addEventListener("click", () => this.fillFromTarget(spec, value));
+          } else if (valueFirst) {
+            chip.addEventListener("click", () => this.pickValue(value));
           }
           row.appendChild(chip);
         }
@@ -186,15 +366,20 @@ export class CommandBuilder {
     return panel;
   }
 
-  /** ターゲットタブのチップから、選択中コマンドの「最初の空きスロット」へ値を入れる。
-   *  空きが無ければ最後のスロットを上書きする。入れたらそのコマンドのカテゴリタブへ戻す。 */
+  /** ターゲットタブのチップや画面上の値を、選択中コマンドの枠へ入れる。その値を選択肢に持つ枠を
+   *  優先し(`ssh` なら IP ではなく `user@IP` が入る)、無ければ最初の空きスロットへそのまま入れる。
+   *  空きも無ければ最後のスロットを上書きする。入れたらそのコマンドのカテゴリタブへ戻す。 */
   private fillFromTarget(spec: BuilderCommand, value: string): void {
     if (spec.slots.length === 0) return;
-    let idx = spec.slots.findIndex(
-      (_, i) => !this.slotFreeText[i]?.trim() && !this.slotChoice[i],
-    );
-    if (idx === -1) idx = spec.slots.length - 1;
-    this.slotChoice[idx] = value;
+    let filled = value;
+    let idx = spec.slots.findIndex((slot) => matchChoice(slot.choices, value) !== null);
+    if (idx !== -1) {
+      filled = matchChoice(spec.slots[idx].choices, value)!;
+    } else {
+      idx = spec.slots.findIndex((_, i) => !this.slotFreeText[i]?.trim() && !this.slotChoice[i]);
+      if (idx === -1) idx = spec.slots.length - 1;
+    }
+    this.slotChoice[idx] = filled;
     this.slotFreeText[idx] = "";
     this.selectedCategory = spec.category;
     this.render();
@@ -204,7 +389,10 @@ export class CommandBuilder {
     this.selectedName = null;
     this.slotChoice = [];
     this.slotFreeText = [];
+    this.pickedValue = null;
+    this.showAllCommands = false;
     this.render();
+    if (this.isCompact()) this.scrollToTop();
   }
 
   private selectCommand(name: string): void {
@@ -214,7 +402,9 @@ export class CommandBuilder {
     const n = spec?.slots.length ?? 0;
     this.slotChoice = new Array(n).fill(null);
     this.slotFreeText = new Array(n).fill("");
+    this.pickedValue = null;
     this.render();
+    if (this.isCompact()) this.scrollToTop();
   }
 
   private selectCategory(category: string): void {
@@ -222,6 +412,7 @@ export class CommandBuilder {
     // 「ターゲット」タブとの行き来では選択中コマンドを保持する(タブでスロットを埋めて戻れるように)。
     const keepSelection = category === TARGET_CATEGORY || this.selectedCategory === TARGET_CATEGORY;
     this.selectedCategory = category;
+    this.showAllCommands = false;
     if (!keepSelection) {
       this.selectedName = null;
       this.slotChoice = [];
@@ -306,9 +497,11 @@ export class CommandBuilder {
       chip.className = `cb-chip${this.slotChoice[i] === choice ? " cb-chip--selected" : ""}`;
       chip.textContent = choice;
       chip.addEventListener("click", () => {
-        this.slotChoice[i] = choice;
+        // 省略可の枠は、選んだ値をもう一度タップすると外せる。
+        this.slotChoice[i] = slot.optional && this.slotChoice[i] === choice ? null : choice;
         this.slotFreeText[i] = "";
         this.render();
+        if (this.isCompact()) this.revealNextRequiredSlot();
       });
       chipsRow.appendChild(chip);
     }
@@ -340,6 +533,18 @@ export class CommandBuilder {
     }
 
     return group;
+  }
+
+  /** 次に埋めるべき必須の枠が画面の外にあれば、見える位置まで送る。 */
+  private revealNextRequiredSlot(): void {
+    const spec = this.specs.find((s) => s.name === this.selectedName);
+    const next = spec?.slots.findIndex(
+      (slot, i) => !slot.optional && !this.slotChoice[i] && !this.slotFreeText[i]?.trim(),
+    );
+    if (next === undefined || next === -1) return;
+    this.opts.container
+      .querySelectorAll<HTMLElement>(".command-builder__slot")
+      [next]?.scrollIntoView?.({ block: "nearest" });
   }
 
   /** 実行可能かどうかの厳密な組み立て。必須スロットが1つでも未入力ならnull。 */

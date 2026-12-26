@@ -52,6 +52,7 @@ import { TrainingConsole } from "./ui/trainingConsole";
 import { TrainingView } from "./ui/trainingView";
 import "./style.css";
 import "./ui/workstation.css";
+import "./ui/mobile.css";
 
 type ViewName = "mail" | "chat" | "bank" | "news" | "training" | "training-console" | "terminal" | "defense";
 
@@ -1602,6 +1603,9 @@ function main(): void {
   // ウィンドウ操作ボタンの「閉じる」: アプリ全体をデスクトップへ戻す(minimize/maximizeは
   // 実在のLinuxターミナルの見た目を再現するための装飾で、TERMINALウィンドウの同ボタン同様に機能は持たせない)。
   appCloseBtn.addEventListener("click", () => {
+    // スマホ幅ではコンソール自身のタイトルバーを出さないため、ヘッダーの × が起動元の画面へ戻る。
+    if (isNarrowViewport() && currentView === "terminal") return showView("mail");
+    if (isNarrowViewport() && currentView === "training-console") return showView("training");
     defenseConsole.stop();
     root.classList.add("hidden");
     desktop.show();

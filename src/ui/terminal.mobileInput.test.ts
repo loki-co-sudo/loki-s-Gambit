@@ -6,6 +6,7 @@ import { MissionManager } from "../missions/missionManager";
 import type { CommandContext } from "../shell/context";
 import { SessionState } from "../shell/session";
 import { report } from "../commands/training";
+import { runLine } from "../shell/interpreter";
 import { TrainingManager } from "../missions/trainingManager";
 import { createInitialGameStateData, GameState } from "../state/gameState";
 import { Terminal } from "./terminal";
@@ -322,5 +323,43 @@ describe("スマホ幅の TRAINING コンソールも同じ制約が働く", () 
     const choices = report.parts![0].getChoices(ctx);
     expect(choices).toContain("8080/tcp");
     expect(choices).not.toContain("open"); // 一般語は拾わない
+  });
+});
+
+describe.concurrent("スマホ幅では全ドリルをタップだけでクリアできる", () => {
+  beforeEach(() => setViewport(true));
+
+  const drills = new TrainingManager().drills;
+  it.each(drills.map((d) => [d.id, d] as const))("%s", async (_id, target) => {
+    const h = makeTrainingConsole();
+    const drill = h.training.drills.find((d) => d.id === target.id)!;
+    h.console.start(drill, () => {});
+    const ctx = (h.console as unknown as { ctx: CommandContext }).ctx;
+
+    await runLine(drill.syntax, ctx);
+    const choices = report.parts![0].getChoices(ctx);
+    // 候補のどれかが正解として受理されること(正解の表記ゆれは report 側が吸収する)。
+    const accepted = choices.filter((choice) => {
+      drill.completed = false;
+      void report.run([choice], ctx);
+      return drill.completed;
+    });
+    expect(accepted.length).toBeGreaterThan(0);
+  }, 20000);
+});
+
+describe("練習を始め直したときの選択状態", () => {
+  beforeEach(() => setViewport(true));
+
+  it("前の練習で選びかけたコマンドを、次の練習に持ち越さない", () => {
+    const h = makeTrainingConsole();
+    const builder = (h.console as unknown as { el: { builderContainerEl: HTMLElement } }).el.builderContainerEl;
+    h.console.start(h.training.drills[0], () => {});
+    const chip = [...builder.querySelectorAll<HTMLButtonElement>(".cb-chip--command")].find((c) => c.textContent === "nmap")!;
+    chip.click();
+    expect(builder.querySelector(".command-builder__step-title")?.textContent).toBe("nmap");
+
+    h.console.start(h.training.drills[3], () => {});
+    expect(builder.querySelector(".command-builder__step")).toBeNull();
   });
 });

@@ -35,9 +35,10 @@ export interface TrainingConsoleElements extends ConsoleBaseElements {
  * (DefenseConsoleと同様、TERMINALとは別の専用ウィンドウとして振る舞う)。
  */
 /** 「答えになり得る」トークンの抽出。数字を含む / パス / 6文字以上、を目安に拾う
- *  (nmap の "tcp"/"open" のような一般語を弾きつつ、ポート番号・パス・パスワードは残す)。 */
+ *  (nmap の "tcp"/"open" のような一般語を弾きつつ、ポート番号・パス・パスワードは残す)。
+ *  gobuster の答えは `/backup-2024` や `/.git` のように先頭の `/` を含むため、`/` 始まりも1語として拾う。 */
 function extractAnswerTokens(line: string): string[] {
-  const raw = line.match(/[A-Za-z0-9][A-Za-z0-9._/:@#-]{1,}/g) ?? [];
+  const raw = line.match(/(?:\/\.?)?[A-Za-z0-9][A-Za-z0-9._/:@#-]{1,}/g) ?? [];
   return raw
     .map((t) => t.replace(/[.,:;)\]]+$/, ""))
     .filter((t) => t.length >= 2 && (/\d/.test(t) || t.includes("/") || t.length >= 6));
@@ -111,6 +112,8 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     this.print("");
     // 狭い画面(スマホ幅)では setInputModeIntent の中で parts に落とし込まれる。
     this.setInputModeIntent("typed", { silent: true });
+    // 前回の途中で選んだコマンドや値を持ち越さない。
+    this.builder.reset();
     // 初期状態ではフォーカスを当てない(スマホでソフトキーボードが不用意に開くのを防ぐ)。
   }
 
@@ -155,6 +158,8 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
       usage: cmd.usage,
       // 練習対象コマンドは少数の一体化したセットのため、タブ分けせず単一の一覧のままにする。
       category: "コマンド",
+      // スマホ幅の一覧では、練習中のツールと報告を先頭に出す(全件に順番を付け「その他」には畳まない)。
+      primaryOrder: this.commandOrder(cmd.name),
       slots: (cmd.parts ?? []).map((slot) => ({
         label: slot.label,
         choices: slot.getChoices(ctx),
@@ -164,6 +169,12 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
         raw: slot.raw,
       })),
     }));
+  }
+
+  private commandOrder(name: string): number {
+    const order = [this.drill?.tool, "report", "ls", "cd", "cat", "pwd", "clear", "help"];
+    const index = order.indexOf(name);
+    return index === -1 ? order.length : index;
   }
 
   protected submitLine(value: string): void {

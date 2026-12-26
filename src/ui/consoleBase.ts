@@ -2,6 +2,7 @@ import { AssistanceMode } from "../state/gameState";
 import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, BuilderTargets, CommandBuilder } from "./commandBuilder";
 import { typewriteInto, TypewriterHandle } from "./typewriter";
+import { findValueAt, textAtPoint } from "./valuePicker";
 import { isNarrowViewport } from "./viewport";
 
 /** 入力欄の低レベルなUI状態。
@@ -65,7 +66,9 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
       executeBtn: this.el.builderExecuteBtn,
       cancelBtn: this.el.builderCancelBtn,
       getTargets: () => this.buildTargets(),
+      isCompact: () => this.narrow(),
     });
+    this.el.screenEl.addEventListener("click", (e) => this.pickValueFromScreen(e));
     setupAutoGrow(this.el.inputEl);
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
@@ -83,6 +86,17 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
    *  タブ自体が出ない(2026-07-31新設)。Terminalのみオーバーライドする。 */
   protected buildTargets(): BuilderTargets | null {
     return null;
+  }
+
+  /** スマホ幅で、画面に出ている値(ファイル名・IP・PID等)をタップしたら操作の選択へつなぐ。
+   *  対象は、いま候補として選べる値だけ(未発見の値には反応しない)。 */
+  private pickValueFromScreen(e: MouseEvent): void {
+    if (this.mode !== "parts" || !this.narrow()) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    const hit = textAtPoint(e.clientX, e.clientY);
+    if (!hit) return;
+    const value = findValueAt(hit.text, hit.offset, this.builder.pickableValues());
+    if (value !== null) this.builder.pickValue(value);
   }
 
   /** 現在アニメーション中のタイプライター演出(スキップ対象は常にこれだけ)。 */
@@ -221,6 +235,8 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     this.el.modeToggleEl.hidden = !this.canToggleMode();
     const target = this.effectiveMode();
     if (target !== this.mode) this.applyMode(target, { silent: true });
+    // モードが同じ(parts のまま)でも、幅によって一覧の見せ方が変わるため描き直す。
+    else if (this.mode === "parts") this.builder.render();
   }
 
   /**

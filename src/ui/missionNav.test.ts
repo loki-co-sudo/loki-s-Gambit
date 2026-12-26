@@ -100,4 +100,21 @@ describe("MissionNav", () => {
     expect(el.windowEl.classList.contains("mission-nav-window--collapsed")).toBe(false);
     expect(el.collapseBtnEl.textContent).toBe("▼");
   });
+
+  it("スマホ幅では畳んだ帯で出し、見出しのタップで開閉する", () => {
+    const saved = window.matchMedia;
+    window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia;
+    try {
+      const el = setup();
+      const nav = new MissionNav(el);
+      nav.show(makeMission(["手順1"]));
+      expect(el.windowEl.classList.contains("mission-nav-window--collapsed")).toBe(true);
+      expect(el.collapseBtnEl.textContent).toBe("▼");
+      el.titleEl.click();
+      expect(el.windowEl.classList.contains("mission-nav-window--collapsed")).toBe(false);
+      expect(el.collapseBtnEl.textContent).toBe("▲");
+    } finally {
+      window.matchMedia = saved;
+    }
+  });
 });

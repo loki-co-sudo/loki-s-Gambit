@@ -104,6 +104,7 @@ const ONBOARDING_INTRO_LINES_PARTS = [
   "  2. 続いて出てくる「対象」などの枠を、表示された候補から選んで埋める",
   "  3. 「実行」を押すと、その内容が1行のコマンドとして実行される",
   "文字入力は基本的に使いません。タップだけで進められます。",
+  "画面に出たファイル名や IP を直接タップして、使えるコマンドを選ぶこともできます。",
   "",
   "画面上側の入力欄の左に出ている",
   "  user@kali:~$",
@@ -224,6 +225,9 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     // 表示されるため、ここで重ねて汎用ヒントを出す必要はない(既定のエラー判定のみで十分)。
   },
 ];
+
+/** スマホ幅の一覧で先頭に出すコマンド。調査の流れ(見る → 移動 → 読む → 探す → 接続 → 報告)の順。 */
+const PRIMARY_COMMANDS = ["ls", "cd", "cat", "grep", "ssh", "exit", "sudo", "submit", "mail", "missions"];
 
 export interface TerminalUiExtras
   extends Omit<ConsoleBaseElements, "screenEl" | "inputEl" | "promptEl"> {
@@ -398,6 +402,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       summary: cmd.summary,
       usage: cmd.usage,
       category: cmd.category === "tool" ? "ツール" : "標準コマンド",
+      primaryOrder: PRIMARY_COMMANDS.includes(cmd.name) ? PRIMARY_COMMANDS.indexOf(cmd.name) : undefined,
       slots: (
         // parts 未定義のコマンドは引数なしで実行するだけ(自由入力欄は出さない)。
         cmd.parts ?? [{ label: "引数(任意)", getChoices: () => [], optional: true }]
@@ -867,6 +872,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     // 前のミッションのssh接続・カレントディレクトリを引き継がないようリセットする
     // (2026-07-31新設、ユーザー指摘: 新ミッションのTERMINALに前のミッションの接続状態が残っていた)。
     this.session.resetToBase();
+    // 前回の途中で選んだコマンドや値を持ち越さない。
+    this.builder.reset();
     this.updatePromptLabel();
     this.clearScreen();
     this.print(`── ${mission.title} ──`);
