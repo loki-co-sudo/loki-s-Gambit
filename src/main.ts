@@ -1207,8 +1207,9 @@ function main(): void {
     if (e.target === terminalOverlay) {
       showView("mail");
     } else {
-      // 画面タップにタイプライター演出のスキップも相乗りさせる(2026-07-27新設)。
-      terminal.skipTypewriters();
+      // コマンド出力の早送りは画面(出力)側のタップで行う(ConsoleBase)。ここに置くと、
+      // COMMAND BUILDER の「実行」のタップまで早送りとして効いてしまう。
+      terminal.skipThoughts();
       terminal.focus();
     }
   });
@@ -1293,7 +1294,6 @@ function main(): void {
     if (e.target === trainingOverlay) {
       showView("training");
     } else {
-      trainingConsole.skipTypewriters();
       trainingConsole.focus();
     }
   });

@@ -23,7 +23,7 @@ describe("ThoughtWindow", () => {
   it("skip() finishes the active line immediately and makes the rest of the sequence instant", async () => {
     const el = setup();
     const tw = new ThoughtWindow(el);
-    // 文字送り中に画面タップ相当のskip()を呼ぶ(ConsoleBase.skipTypewriters()の相乗り経路を模す)。
+    // 文字送り中に画面タップ相当のskip()を呼ぶ(Terminal.skipThoughts()の相乗り経路を模す)。
     const p = tw.playLine("a somewhat long line of monologue text");
     tw.skip();
     const start = Date.now();

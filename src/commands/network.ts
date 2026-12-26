@@ -1,7 +1,7 @@
 import { discoveredHostIps, findHostByIp } from "../fs/hosts";
 import { Command } from "../shell/context";
 import { registerDetectionEvent } from "../state/gameState";
-import { sleep } from "../util/sleep";
+import { between, burstGap, pace } from "../shell/pace";
 import { trainingChoices } from "./trainingChoices";
 
 /** 検知ゲージの警告・警報を、対応するメッセージとしてターミナルに出す(design memo「検知ゲージの仕様確定」参照)。 */
@@ -58,14 +58,14 @@ export const nmap: Command = {
     const elapsed = () => ((Date.now() - startedAt) / 1000).toFixed(2);
 
     ctx.print(`Starting Nmap 7.94SVN ( https://nmap.org ) at ${localTimestamp(now)}`);
-    await sleep(250);
+    await pace(ctx, between(400, 700));
     const host = findHostByIp(ip);
 
     if (!host) {
       // 実機のnmapも、応答がないホストにはまずPing Scanのフェーズを踏んでから諦める。
       ctx.print(`Initiating Ping Scan at ${hhmm}`);
       ctx.print(`Scanning ${ip} [4 ports]`);
-      await sleep(1400);
+      await pace(ctx, 1400);
       ctx.print(`Completed Ping Scan at ${hhmm}, ${elapsed()}s elapsed (1 total hosts)`);
       ctx.print(`Nmap scan report for ${ip} [host down]`);
       ctx.print("Note: Host seems down. If it is really up, but blocking our ping probes, try -Pn");
@@ -79,15 +79,15 @@ export const nmap: Command = {
     // (テーブル側は1行ずつ間を置いて出すのではなく、スキャン完了後に一括で表示するのが実機の挙動)。
     ctx.print(`Initiating SYN Stealth Scan at ${hhmm}`);
     ctx.print(`Scanning ${host.hostname} (${host.ip}) [1000 ports]`);
-    await sleep(300);
+    await pace(ctx, between(300, 600));
     // 発見順は実機同様ポート番号の昇順とは限らないため、表示用にシャッフルしたコピーを使う
     // (結果テーブル側はhost.portsの定義順=昇順のまま出す)。
     const discoveryOrder = [...host.ports].sort(() => Math.random() - 0.5);
     for (const p of discoveryOrder) {
-      await sleep(220 + Math.floor(Math.random() * 260));
+      await pace(ctx, burstGap());
       ctx.print(`Discovered open port ${p.port}/tcp on ${host.ip}`);
     }
-    await sleep(200);
+    await pace(ctx, between(500, 900));
     ctx.print(`Completed SYN Stealth Scan at ${hhmm}, ${elapsed()}s elapsed (1000 total ports)`);
     ctx.print(`Nmap scan report for ${host.hostname} (${host.ip})`);
     ctx.print(`Host is up (0.00${Math.floor(Math.random() * 9) + 1}s latency).`);
@@ -116,7 +116,8 @@ export const ping: Command = {
     ctx.print(`PING ${ip} (${ip}) 56(84) bytes of data.`);
     const times: number[] = [];
     for (let i = 0; i < 3; i++) {
-      await sleep(300);
+      // 実機と同じく、最初の応答はすぐ返り、以後は1秒おきに送る。
+      await pace(ctx, i === 0 ? 60 : 1000);
       if (host) {
         const time = Math.random() * 0.15 + 0.03;
         times.push(time);
@@ -128,7 +129,7 @@ export const ping: Command = {
     ctx.print(`--- ${ip} ping statistics ---`);
     const received = times.length;
     const loss = Math.round(((3 - received) / 3) * 100);
-    ctx.print(`3 packets transmitted, ${received} received, ${loss}% packet loss, time 902ms`);
+    ctx.print(`3 packets transmitted, ${received} received, ${loss}% packet loss, time 2003ms`);
     if (received > 0) {
       const min = Math.min(...times);
       const max = Math.max(...times);
@@ -171,7 +172,7 @@ export const dig: Command = {
   name: "dig",
   summary: "DNS問い合わせを行う",
   usage: "dig <domain>",
-  run(args, ctx) {
+  async run(args, ctx) {
     const domain = args[0];
     if (!domain) {
       ctx.printError("dig: usage: dig <domain>");
@@ -179,6 +180,7 @@ export const dig: Command = {
     }
     const id = Math.floor(Math.random() * 60000) + 1000;
     const queryTimeMs = Math.floor(Math.random() * 30) + 5;
+    await pace(ctx, 80 + queryTimeMs);
     ctx.print(`; <<>> DiG 9.18.24 <<>> ${domain}`);
     ctx.print(";; global options: +cmd");
     ctx.print(";; Got answer:");
@@ -202,12 +204,13 @@ export const whois: Command = {
   name: "whois",
   summary: "ドメインの登録情報を表示する",
   usage: "whois <domain>",
-  run(args, ctx) {
+  async run(args, ctx) {
     const domain = args[0];
     if (!domain) {
       ctx.printError("whois: usage: whois <domain>");
       return;
     }
+    await pace(ctx, between(500, 900));
     ctx.print(`Domain Name: ${domain.toUpperCase()}`);
     ctx.print("Registry Domain ID: 22334455667-FICT");
     ctx.print("Registrar WHOIS Server: whois.fictional-registrar.example");
@@ -244,7 +247,7 @@ export const curl: Command = {
       ctx.printError("curl: usage: curl <url>");
       return;
     }
-    await sleep(300);
+    await pace(ctx, 300);
     // ホスト+パス単位でページ本文を持つホスト(HostDef.httpPages)があれば、そちらを返す。
     // 未定義の組み合わせは従来通りの簡易フォールバックのまま(2026-07-28新設)。
     let hostPart = "";
@@ -284,14 +287,14 @@ export const wget: Command = {
     }
     ctx.print(`--${new Date().toISOString().replace("T", " ").slice(0, 19)}--  ${url}`);
     ctx.print(`Resolving ${host} (${host})... 10.0.2.15`);
-    await sleep(200);
+    await pace(ctx, 200);
     ctx.print(`Connecting to ${host} (${host})|10.0.2.15|:80... connected.`);
-    await sleep(200);
+    await pace(ctx, 200);
     ctx.print("HTTP request sent, awaiting response... 200 OK");
     ctx.print("Length: 612 [text/html]");
     ctx.print("Saving to: 'index.html'");
     ctx.print("");
-    await sleep(200);
+    await pace(ctx, 200);
     ctx.print("index.html          100%[===================>]     612  --.-KB/s    in 0s");
     ctx.print("");
     ctx.print(

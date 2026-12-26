@@ -1,7 +1,6 @@
 import { AssistanceMode } from "../state/gameState";
 import { setInputValue, setupAutoGrow } from "./autoGrow";
 import { BuilderCommand, BuilderTargets, CommandBuilder } from "./commandBuilder";
-import { typewriteInto, TypewriterHandle } from "./typewriter";
 import { findValueAt, textAtPoint } from "./valuePicker";
 import { isNarrowViewport } from "./viewport";
 
@@ -38,11 +37,6 @@ export interface ConsoleBaseElements {
  */
 export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseElements> {
   protected mode: InputMode = "typed";
-  /**
-   * category:"tool"のコマンド実行中だけtrueにし、出力をタイプライター演出(typewriteInto)で流す。
-   * 一度もtrueにしなければ常に即時表示(DefenseConsoleはこちら)になる。
-   */
-  protected slowPrint = false;
   protected readonly builder: CommandBuilder;
 
   /** v2の入力支援状態(`docs/08` `docs/10`)。既定は guided。`applyAssistanceMode()` で更新する。 */
@@ -68,7 +62,10 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
       getTargets: () => this.buildTargets(),
       isCompact: () => this.narrow(),
     });
-    this.el.screenEl.addEventListener("click", (e) => this.pickValueFromScreen(e));
+    this.el.screenEl.addEventListener("click", (e) => {
+      if (this.running) this.skipOutput();
+      else this.pickValueFromScreen(e);
+    });
     setupAutoGrow(this.el.inputEl);
     this.el.inputEl.addEventListener("keydown", (e) => this.onKeyDown(e));
     this.el.mobileExecBtn.addEventListener("click", () => this.submitCurrentInput());
@@ -99,16 +96,65 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     if (value !== null) this.builder.pickValue(value);
   }
 
-  /** 現在アニメーション中のタイプライター演出(スキップ対象は常にこれだけ)。 */
-  private activeTypewriters: TypewriterHandle[] = [];
-  /** タイプライター行を上から順に1本ずつ流すための直列キュー(2026-07-28新設)。
-   *  print()は同期的に呼ばれる(呼び出し元はawaitしない)ため、行ごとに独立して
-   *  typewriteIntoを起動すると、前の行の文字送りが終わる前に次の行が始まり、
-   *  複数行が同時に流れて見える不具合があった。 */
-  private typewriterChain: Promise<void> = Promise.resolve();
-  /** skipTypewriters()以降、このコマンドの出力分はキューに積まれた分も含めて即座に全文表示する。
-   *  resetTypewriterQueue()(新しいコマンドの実行開始時)でfalseに戻る。 */
-  private skipQueuedTypewriters = false;
+  /** コマンドの実行中か。実行中はプロンプトを隠し、次のコマンドを受け付けない。 */
+  protected running = false;
+  /** 画面タップ後、このコマンドの残りの間を飛ばす。次のコマンドで false に戻る。 */
+  private fastForward = false;
+  private readonly pendingWaits = new Map<ReturnType<typeof setTimeout>, () => void>();
+
+  /** `CommandContext.wait` の実体。 */
+  protected wait(ms: number): Promise<void> {
+    if (this.fastForward || ms <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.pendingWaits.delete(timer);
+        resolve();
+      }, ms);
+      this.pendingWaits.set(timer, resolve);
+    });
+  }
+
+  protected beginRun(): void {
+    this.running = true;
+    this.fastForward = false;
+    this.el.inputEl.disabled = true;
+    this.setPromptHidden(true);
+    this.el.windowStackEl.classList.add("window-stack--running");
+  }
+
+  protected endRun(): void {
+    this.running = false;
+    this.setPromptHidden(false);
+    this.el.windowStackEl.classList.remove("window-stack--running");
+    // パーツ選択モードでは実行中も含め常に無効化しておく(手打ちモードでのみ再度有効化)。
+    this.el.inputEl.disabled = this.mode === "parts";
+    if (this.mode === "parts") this.builder.render();
+  }
+
+  /** 実行中のコマンドをその場で打ち切る。待ちを解決せずに捨てるので、続きの出力や接続は起きない。 */
+  protected cancelRun(): void {
+    if (!this.running) return;
+    for (const timer of this.pendingWaits.keys()) clearTimeout(timer);
+    this.pendingWaits.clear();
+    this.endRun();
+  }
+
+  /** 実行中の行は、本物の端末と同じくプロンプトを出さない(パスワード入力中だけ出す)。 */
+  protected setPromptHidden(hidden: boolean): void {
+    this.el.inputRowEl.classList.toggle("input-row--running", hidden);
+  }
+
+  /** 実行中のコマンドを早送りし、残りの出力をまとめて出す。画面(出力)のタップで呼ばれる。 */
+  skipOutput(): void {
+    if (!this.running) return;
+    this.fastForward = true;
+    const waits = [...this.pendingWaits];
+    this.pendingWaits.clear();
+    for (const [timer, resolve] of waits) {
+      clearTimeout(timer);
+      resolve();
+    }
+  }
 
   focus(): void {
     // パーツ選択モード中は入力欄を操作不可にしているため、フォーカスも当てない
@@ -122,52 +168,13 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     this.el.promptEl.textContent = text;
   }
 
-  /** 進行中および これから始まるタイプライター演出を、残りを一括表示して即座に終える
-   *  (2026-07-27新設)。画面タップ(フォーカス)と同じ操作に相乗りさせ、専用ボタンを増やさない設計。 */
-  skipTypewriters(): void {
-    this.skipQueuedTypewriters = true;
-    for (const handle of this.activeTypewriters) handle.skip();
-  }
-
-  /** 新しいコマンドの出力を始める前に呼ぶ(Terminal/TrainingConsoleのdispatch冒頭)。
-   *  直列キューとスキップ状態を、コマンドの区切りごとにリセットする。
-   *  前のコマンドの出力がまだアニメーション中(例: 直前のprint()が呼ばれた直後にdispatchが
-   *  終わり、入力欄が再度有効になった瞬間にユーザーが即座に次のコマンドを打った場合)に
-   *  そのままキューだけ空にすると、古い行のタイプライターと新しいコマンドの1行目が同時に
-   *  流れてしまう。先に古い分を完了させてから(skipと同じ経路)キューを空にする(2026-07-28修正)。 */
-  protected resetTypewriterQueue(): void {
-    for (const handle of this.activeTypewriters) handle.skip();
-    this.typewriterChain = Promise.resolve();
-    this.skipQueuedTypewriters = false;
-  }
-
-  private runTypewriter(row: HTMLElement, line: string): void {
-    // 前の行の文字送りが終わるまでこの行の文字送りを始めない(直列化)。
-    this.typewriterChain = this.typewriterChain.then(() => {
-      if (this.skipQueuedTypewriters) {
-        row.textContent = line;
-        this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
-        return;
-      }
-      const handle = typewriteInto(row, line, this.el.screenEl);
-      this.activeTypewriters.push(handle);
-      return handle.promise.then(() => {
-        this.activeTypewriters = this.activeTypewriters.filter((h) => h !== handle);
-      });
-    });
-  }
-
   protected print(line = ""): void {
     const row = document.createElement("div");
     row.className = "line";
     // 入力行(プロンプト+入力欄)は常に画面最下部に留めるため、その直前に挿入する
     // (本物の端末のように、入力欄が出力と地続きの最終行として見えるようにする)。
     this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-    if (this.slowPrint && line.length > 0) {
-      this.runTypewriter(row, line);
-    } else {
-      row.textContent = line;
-    }
+    row.textContent = line;
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }
 
@@ -175,11 +182,7 @@ export abstract class ConsoleBase<TEl extends ConsoleBaseElements = ConsoleBaseE
     const row = document.createElement("div");
     row.className = "line line--error";
     this.el.screenEl.insertBefore(row, this.el.inputRowEl);
-    if (this.slowPrint && line.length > 0) {
-      this.runTypewriter(row, line);
-    } else {
-      row.textContent = line;
-    }
+    row.textContent = line;
     this.el.screenEl.scrollTop = this.el.screenEl.scrollHeight;
   }
 

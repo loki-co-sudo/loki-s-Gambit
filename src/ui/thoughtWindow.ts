@@ -15,9 +15,8 @@ export interface ThoughtWindowElements {
  */
 export class ThoughtWindow {
   private activeHandle: TypewriterHandle | null = null;
-  /** skip()以降、このシーケンス内でこれから始まる行も含めて即座に全文表示する
-   *  (`ConsoleBase.skipQueuedTypewriters`と同じ考え方)。clear()で新しいシーケンスの
-   *  開始時にリセットする。 */
+  /** skip()以降、このシーケンス内でこれから始まる行も含めて即座に全文表示する。
+   *  clear()で新しいシーケンスの開始時にリセットする。 */
   private skipRemaining = false;
 
   constructor(private readonly el: ThoughtWindowElements) {}
@@ -37,8 +36,8 @@ export class ThoughtWindow {
   }
 
   /** 進行中の行の文字送りを即座に終え、このシーケンス内でこれから始まる行も一括表示にする
-   *  (2026-07-28新設)。TERMINAL画面タップでの一括スキップ(`ConsoleBase.skipTypewriters`)に
-   *  相乗りさせる想定(`Terminal.skipTypewriters`参照)。専用のスキップボタンは設けない、
+   *  (2026-07-28新設)。TERMINAL画面タップでの一括スキップに
+   *  相乗りさせる想定(`Terminal.skipThoughts`参照)。専用のスキップボタンは設けない、
    *  という既存方針(README「タイプライター演出は画面タップでスキップできる」)をこの窓にも適用する。 */
   skip(): void {
     this.skipRemaining = true;

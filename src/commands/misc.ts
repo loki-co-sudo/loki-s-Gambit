@@ -2,7 +2,7 @@ import { discoveredHostIps, findHostByIp } from "../fs/hosts";
 import { printDetectionFlavor } from "./network";
 import { Command } from "../shell/context";
 import { registerDetectionEvent } from "../state/gameState";
-import { sleep } from "../util/sleep";
+import { burstGap, pace } from "../shell/pace";
 import { trainingChoices } from "./trainingChoices";
 
 export const ps: Command = {
@@ -69,12 +69,13 @@ export const searchsploit: Command = {
   summary: "Exploit-DBからエクスプロイトを検索する",
   usage: "searchsploit <keyword>",
   category: "tool",
-  run(args, ctx) {
+  async run(args, ctx) {
     const keyword = args.join(" ");
     if (!keyword) {
       ctx.printError("usage: searchsploit <keyword>");
       return;
     }
+    await pace(ctx, 500);
     ctx.print("------------------------------------------------------- ---------------------------------");
     ctx.print(" Exploit Title                                          |  Path");
     ctx.print("------------------------------------------------------- ---------------------------------");
@@ -102,9 +103,9 @@ export const john: Command = {
     }
     ctx.print("Using default input encoding: UTF-8");
     ctx.print("Loaded 1 password hash");
-    await sleep(500);
+    await pace(ctx, 500);
     ctx.print("Press 'q' or Ctrl-C to abort, almost any other key for status");
-    await sleep(500);
+    await pace(ctx, 500);
     ctx.print("このハッシュ形式の解析は未実装です (今後のアップデートで対応予定)");
   },
 };
@@ -116,7 +117,7 @@ export const hashcat: Command = {
   category: "tool",
   async run(_args, ctx) {
     ctx.print("hashcat (v6.2.6) starting...");
-    await sleep(400);
+    await pace(ctx, 400);
     ctx.print("このハッシュ形式の解析は未実装です (今後のアップデートで対応予定)");
   },
 };
@@ -133,7 +134,7 @@ export const sqlmap: Command = {
       return;
     }
     ctx.print(`[*] starting @ sqlmap against ${url}`);
-    await sleep(400);
+    await pace(ctx, 400);
     ctx.print("[*] このターゲットに対するSQLi検証は未実装です (今後のアップデートで対応予定)");
   },
 };
@@ -155,7 +156,7 @@ export const tcpdump: Command = {
   category: "tool",
   async run(_args, ctx) {
     ctx.print("tcpdump: listening on eth0, link-type EN10MB (Ethernet), capture size 262144 bytes");
-    await sleep(500);
+    await pace(ctx, 500);
     ctx.print("(パケットキャプチャの詳細シミュレーションは今後のアップデートで対応予定)");
   },
 };
@@ -166,11 +167,11 @@ export const msfconsole: Command = {
   category: "tool",
   async run(_args, ctx) {
     // 本物のmsfconsoleも起動時にASCIIバナーの読み込みで一呼吸あるため、その間を再現する。
-    await sleep(600);
+    await pace(ctx, 1800);
     ctx.print("       =[ metasploit v6 ]");
-    await sleep(200);
+    await pace(ctx, 200);
     ctx.print("+ -- --=[ このゲーム内では簡易シミュレーションのみ対応 ]");
-    await sleep(200);
+    await pace(ctx, 200);
     ctx.print("msf6 > (フル機能は今後のアップデートで対応予定)");
   },
 };
@@ -187,9 +188,9 @@ export const nikto: Command = {
       return;
     }
     ctx.print(`- Nikto v2.5.0 scanning ${target}`);
-    await sleep(400);
+    await pace(ctx, 800);
     ctx.print("+ Server may leak inodes via ETags");
-    await sleep(350);
+    await pace(ctx, 1100);
     ctx.print("+ /admin/: Admin login page found");
   },
 };
@@ -269,7 +270,7 @@ export const gobuster: Command = {
     ctx.print("===============================================================");
     ctx.print("Starting gobuster in directory enumeration mode");
     ctx.print("===============================================================");
-    await sleep(350);
+    await pace(ctx, 500);
 
     // URLのホスト部分(IPまたはホスト名)から既知ホストを引き、webPathsが定義されていれば
     // そのホスト固有の探索結果を返す。未定義のホスト(定義していないIP等)は、これまで通りの
@@ -284,9 +285,10 @@ export const gobuster: Command = {
 
     for (const entry of entries) {
       // 実機同様、スレッド並列処理により発見順・間隔には多少のばらつきが出る。
-      await sleep(120 + Math.floor(Math.random() * 200));
+      await pace(ctx, burstGap());
       ctx.print(formatGobusterLine(baseUrl, entry));
     }
+    await pace(ctx, 400);
 
     ctx.print("===============================================================");
     ctx.print("Finished");

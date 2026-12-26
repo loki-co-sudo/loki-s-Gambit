@@ -1,7 +1,7 @@
 import { discoveredSshTargets, findHostByIp } from "../fs/hosts";
 import { Command, CommandContext } from "../shell/context";
 import { registerDetectionEvent } from "../state/gameState";
-import { sleep } from "../util/sleep";
+import { between, pace } from "../shell/pace";
 import { localTimestamp, printDetectionFlavor } from "./network";
 import { trainingChoices } from "./trainingChoices";
 
@@ -33,6 +33,8 @@ export const ssh: Command = {
       return;
     }
     const host = findHostByIp(parsed.host);
+    // 接続と鍵交換にかかる間。
+    await pace(ctx, between(500, 900));
     if (!host) {
       ctx.printError(`ssh: connect to host ${parsed.host} port 22: Connection refused`);
       return;
@@ -44,6 +46,8 @@ export const ssh: Command = {
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const password = await ctx.requestLine(`${parsed.user}@${parsed.host}'s password: `, { mask: true });
+      // 認証の間。実機と同じく、失敗したときのほうが長く待たされる。
+      await pace(ctx, password === host.sshPassword ? between(300, 600) : 1200);
       if (password === host.sshPassword) {
         ctx.print(`Welcome to ${host.hostname}`);
         ctx.session.pushHost({
@@ -236,18 +240,18 @@ export const hydra: Command = {
         "service organizations, or for illegal purposes.",
     );
     ctx.print("");
-    await sleep(150);
+    await pace(ctx, 150);
     ctx.print(`Hydra (https://github.com/vanhauser-thc/thc-hydra) starting at ${localTimestamp(new Date())}`);
-    await sleep(150);
+    await pace(ctx, 150);
     ctx.print(
       `[DATA] max 16 tasks per 1 server, overall 16 tasks, ${passwords.length} login tries (l:1/p:${passwords.length}), ~1 try per task`,
     );
-    await sleep(150);
+    await pace(ctx, 150);
     ctx.print(`[DATA] attacking ssh://${ip}:22/`);
-    await sleep(200);
+    await pace(ctx, 200);
 
     if (!host) {
-      await sleep(400);
+      await pace(ctx, 400);
       ctx.printError(`[ERROR] could not connect to ssh://${ip}:22`);
       printDetectionFlavor(ctx, detectionEvent);
       return;
@@ -256,7 +260,8 @@ export const hydra: Command = {
     const attackStartedAt = Date.now();
     for (let i = 0; i < passwords.length; i++) {
       const password = passwords[i];
-      await sleep(150);
+      // 並列の試行がまとめて進むため、数件ずつ塊で出る。
+      if (i % 4 === 0) await pace(ctx, between(350, 700));
       ctx.print(`[ATTEMPT] login: "${user}"   password: "${password}"`);
       if (user === host.sshUser && password === host.sshPassword) {
         ctx.print(`[22][ssh] host: ${ip}   login: ${user}   password: ${password}`);

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CONTROL_LOG_PATH, controlSessionLog, createInitialFileSystem } from "../fs/world";
 import { BankManager } from "../missions/bankManager";
 import { INCIDENT_DRAFT, INCIDENT_DRAFT_PATH } from "../missions/chapter1";
@@ -16,9 +16,6 @@ import {
 import { allSuccessorTraceGathered } from "../state/routeDecision";
 import { BuilderCommand } from "./commandBuilder";
 import { Terminal } from "./terminal";
-
-// 演出の待ち時間だけを省く(コマンドの結果は変わらない)。
-vi.mock("../util/sleep", () => ({ sleep: () => Promise.resolve() }));
 
 /**
  * スマホ幅では手打ちができないため、答えが「タップできる候補」に出てこないミッションは詰む。
@@ -60,6 +57,8 @@ function setup() {
     mobileClearBtn: el("button"),
   }, gameState);
   const inner = terminal as unknown as { ctx: CommandContext; buildCommandSpecs(): BuilderCommand[] };
+  // 演出の待ち時間だけを省く(コマンドの結果は変わらない)。
+  inner.ctx.wait = () => Promise.resolve();
   return { terminal, screen, session, missions, chat, bank, gameState, ctx: inner.ctx, specs: () => inner.buildCommandSpecs() };
 }
 type World = ReturnType<typeof setup>;

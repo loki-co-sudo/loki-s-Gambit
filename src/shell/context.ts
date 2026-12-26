@@ -24,6 +24,9 @@ export interface TerminalIO {
   printError(line: string): void;
   clear(): void;
   requestLine(promptText: string, opts?: RequestLineOptions): Promise<string>;
+  /** 処理が進む間を置く(`shell/pace.ts` 経由で使う)。画面タップで早送り、中断すると以後は進まない。
+   *  未提供のコンテキスト(テスト等)では待たない。 */
+  wait?(ms: number): Promise<void>;
   /** ヘルプ・コマンドマニュアル画面を開く(2026-07-27新設)。TRAININGコンソールでは未提供。 */
   openHelp?: () => void;
 }

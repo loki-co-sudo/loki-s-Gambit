@@ -344,6 +344,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       },
       clear: () => this.clearScreen(),
       requestLine: (promptText: string, opts?: RequestLineOptions) => this.readLine(promptText, !!opts?.mask),
+      wait: (ms) => this.wait(ms),
       openHelp: onOpenHelp,
     };
 
@@ -351,10 +352,9 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.setInputModeIntent("typed", { silent: true });
   }
 
-  /** TERMINAL画面タップでのスキップに、独白窓(ThoughtWindow)の文字送りも相乗りさせる
+  /** TERMINALウィンドウのタップに、独白窓(ThoughtWindow)の文字送りのスキップを相乗りさせる
    *  (2026-07-28新設)。専用のスキップボタンを増やさない、という既存方針を独白窓にも適用する。 */
-  skipTypewriters(): void {
-    super.skipTypewriters();
+  skipThoughts(): void {
     this.thoughts?.skip();
   }
 
@@ -489,7 +489,30 @@ export class Terminal extends ConsoleBase<TerminalElements> {
     this.focus();
   }
 
+  /** パスワード待ちも含めて打ち切る。 */
+  protected cancelRun(): void {
+    if (!this.running) return;
+    this.pendingResolve = null;
+    this.cancelPendingPick = null;
+    this.maskedInput = false;
+    this.maskedValue = "";
+    if (this.modeBeforePrompt) {
+      const restore = this.modeBeforePrompt;
+      this.modeBeforePrompt = null;
+      this.applyMode(restore, { silent: true });
+    }
+    super.cancelRun();
+  }
+
   interrupt(): void {
+    // 処理中の Ctrl+C は、実機と同じくコマンドを打ち切ってプロンプトへ戻す。
+    if (this.running && !this.pendingResolve && !this.cancelPendingPick) {
+      this.print("^C");
+      this.cancelRun();
+      this.updatePromptLabel();
+      this.focus();
+      return;
+    }
     this.print(`${this.el.promptEl.textContent}${this.el.inputEl.value}`);
     this.print("^C");
     setInputValue(this.el.inputEl, "");
@@ -517,6 +540,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       return this.requestCredentialPick(label);
     }
     this.setPrompt(label);
+    this.setPromptHidden(false);
     this.maskedInput = masked;
     this.maskedValue = "";
     setInputValue(this.el.inputEl, "");
@@ -651,6 +675,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
       this.maskedInput = false;
       this.maskedValue = "";
       this.el.inputEl.disabled = true;
+      this.setPromptHidden(true);
       resolve(value);
       if (this.modeBeforePrompt) {
         const restore = this.modeBeforePrompt;
@@ -665,6 +690,7 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   protected submitLine(value: string): void {
+    if (this.running) return;
     this.print(`${this.el.promptEl.textContent}${value}`);
     if (value.trim().length > 0) {
       this.history.push(value);
@@ -674,23 +700,16 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   }
 
   private async dispatch(value: string): Promise<void> {
-    this.el.inputEl.disabled = true;
+    this.beginRun();
     // どちらのモードでコマンドが発火されたかは、ここ(実行前)で記録しておく必要がある
     // (パスワード入力等でrunLine実行中に一時的にモードが切り替わることがあるため)。
     const modeAtDispatch = this.mode;
     this.dispatchHadError = false;
-    const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
-    this.slowPrint = COMMANDS.get(commandName ?? "")?.category === "tool";
-    this.resetTypewriterQueue();
     try {
       await runLine(value, this.ctx);
     } finally {
-      // パーツ選択モードでは実行中も含め常に無効化しておく(手打ちモードでのみ再度有効化)。
-      this.el.inputEl.disabled = this.mode === "parts";
+      this.endRun();
       this.updatePromptLabel();
-      if (this.mode === "parts") {
-        this.builder.render();
-      }
       if (this.mode !== "parts") {
         this.focus();
       }
@@ -869,6 +888,8 @@ export class Terminal extends ConsoleBase<TerminalElements> {
   startMission(mission: Mission): void {
     if (this.lastMissionId === mission.id) return;
     this.lastMissionId = mission.id;
+    // 前のミッションで実行中だったコマンドの続きを、新しいミッションに出さない。
+    this.cancelRun();
     // 前のミッションのssh接続・カレントディレクトリを引き継がないようリセットする
     // (2026-07-31新設、ユーザー指摘: 新ミッションのTERMINALに前のミッションの接続状態が残っていた)。
     this.session.resetToBase();

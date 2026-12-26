@@ -10,8 +10,8 @@ export interface TypewriterHandle {
 }
 
 /**
- * 1行分のテキストを1文字ずつ表示するタイプライター演出。nmap/gobuster/hydra等の
- * ツール実行結果に使い、「ハッキングしている感」を出す(TerminalクラスとTrainingConsoleで共用)。
+ * 1行分のテキストを1文字ずつ表示するタイプライター演出。独白窓とエンディングで使う
+ * (コマンドの出力には使わない。`shell/pace.ts` 参照)。
  * 実行中に画面が流れ続けるよう、1文字描画するたびにスクロールコンテナを最下部に追従させる。
  */
 export function typewriteInto(

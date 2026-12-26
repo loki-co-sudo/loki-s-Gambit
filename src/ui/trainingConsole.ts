@@ -59,6 +59,8 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
   }
 
   start(drill: TrainingDrill, onFinish: () => void): void {
+    // 前の練習で実行中だったコマンドの続きを、新しい練習に出さない。
+    this.cancelRun();
     this.drill = drill;
     this.onFinish = onFinish;
     this.el.screenEl.querySelectorAll(".line").forEach((l) => l.remove());
@@ -97,6 +99,7 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
       // TRAININGモードのコマンド(nmap/gobuster/hydra/ls/cd/cat/pwd/clear/report)は
       // パスワード入力等の対話を発生させないため、requestLineは呼ばれない想定。
       requestLine: () => Promise.resolve(""),
+      wait: (ms) => this.wait(ms),
       training: { drill, onSolved: () => this.finish(), discoveredAnswers: this.discoveredAnswers },
     };
     this.updatePromptLabel();
@@ -181,25 +184,19 @@ export class TrainingConsole extends ConsoleBase<TrainingConsoleElements> {
     // drill.completedは「一度でもクリアしたか」を表すフラグ(次tierの解放判定に使う)であり、
     // ここでガードすると「もう一度挑戦する」で開き直した際に一切コマンドを実行できなくなる
     // 不具合になっていた(2026-07-27修正)。
-    if (!this.ctx || !this.drill) return;
+    if (!this.ctx || !this.drill || this.running) return;
     this.print(`${this.el.promptEl.textContent}${value}`);
     void this.dispatch(value);
   }
 
   private async dispatch(value: string): Promise<void> {
     if (!this.ctx) return;
-    this.el.inputEl.disabled = true;
-    const commandName = value.trim().split(/\s+/)[0]?.toLowerCase();
-    this.slowPrint = TRAINING_COMMANDS.get(commandName ?? "")?.category === "tool";
-    this.resetTypewriterQueue();
+    this.beginRun();
     try {
       await runLine(value, this.ctx, TRAINING_COMMANDS);
     } finally {
-      this.el.inputEl.disabled = this.mode === "parts";
+      this.endRun();
       this.updatePromptLabel();
-      if (this.mode === "parts") {
-        this.builder.render();
-      }
       if (this.mode !== "parts") {
         this.focus();
       }

@@ -793,6 +793,16 @@ button {
    実施するかどうかはユーザー判断待ち。 */
 
 /* スマホ表示専用の「実行」「削除」ボタン。デスクトップでは(物理Enterキーがあるため)不要なので隠す。 */
+/* コマンドの実行中は、本物の端末と同じくプロンプトを出さない(行の高さは保ち、画面を揺らさない)。 */
+.input-row--running { visibility: hidden; }
+
+/* 実行中は次のコマンドを選べない。一瞬で終わるコマンドでちらつかないよう、少し遅れて薄くする。 */
+.window-stack--running .builder-window {
+  pointer-events: none;
+  opacity: 0.55;
+  transition: opacity 0.15s 0.15s;
+}
+
 .input-row__mobile-actions {
   display: none;
   flex: 0 0 auto;
